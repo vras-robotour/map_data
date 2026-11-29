@@ -117,6 +117,41 @@ def test_default_config_files_exist():
     assert not missing, f"launch argument defaults name missing config files: {missing}"
 
 
+def test_map_files_are_forwarded_only_when_given():
+    """An empty launch argument must not override a ``mapdata_file`` set in the yaml."""
+    tree = _parse_launch_file()
+    given_args = {
+        _string_literal(node.args[1])
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and _call_name(node) == "given" and len(node.args) > 1
+    }
+    dict_keys = {
+        _string_literal(key)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Dict)
+        for key in node.keys
+        if key is not None
+    }
+
+    assert {"mapdata_file", "gpx_file"} <= given_args
+    assert not {"mapdata_file", "gpx_file"} & dict_keys
+
+
+def test_map_files_resolve_with_the_package_resolver():
+    """utils.config.resolve_data_file expands ``~`` and falls back to demo/, as route_planner."""
+    tree = _parse_launch_file()
+    functions = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+    imported = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "map_data.utils.config"
+        for alias in node.names
+    }
+
+    assert "_resolve_data_file" not in functions
+    assert "resolve_data_file" in imported
+
+
 def test_generate_launch_description_is_defined():
     tree = _parse_launch_file()
     top_level_funcs = {

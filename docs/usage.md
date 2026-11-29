@@ -177,8 +177,8 @@ ros2 launch map_data osm_cloud.launch.py \
 |----------|---------|-------------|
 | `osm_grid_params` | `osm_grid.yaml` | Parameter file in `config/` (or path) with OSM grid parameters |
 | `mapdata_path` | package share `data` | Directory where bare map filenames are resolved |
-| `mapdata_file` | `""` | Map data filename (resolved in `mapdata_path` or absolute) |
-| `gpx_file` | `""` | GPX fallback filename (resolved in `mapdata_path` or absolute) |
+| `mapdata_file` | `""` | Map data filename (a path, else resolved in `mapdata_path`, then the package `demo/`; empty = value from `osm_grid_params`) |
+| `gpx_file` | `""` | GPX fallback filename (a path, else resolved in `mapdata_path`, then the package `demo/`; empty = value from `osm_grid_params`) |
 | `grid_topic` | `osm_grid` | Topic name for the published point cloud |
 | `local_frame` | `""` | Override frame for the grid/intersections (empty = value from `osm_grid_params`) |
 | `utm_frame` | `""` | Override UTM frame name (empty = from yaml) |

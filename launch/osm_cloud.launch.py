@@ -1,38 +1,29 @@
 #!/usr/bin/env python3
 
-from pathlib import Path
-
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 from launch import LaunchDescription
+from map_data.utils.config import resolve_data_file
 from map_data.utils.launch import given, resolve_config_file, way_types
-
-
-def _resolve_data_file(name: str, mapdata_path: str) -> str:
-    """Join a relative *name* onto ``mapdata_path`` if that file exists, else return it as is."""
-    if not name:
-        return name
-    candidate = Path(name)
-    if candidate.is_absolute():
-        return name
-    joined = Path(mapdata_path) / name
-    return str(joined) if joined.exists() else name
 
 
 def launch_setup(context, *args, **kwargs):
     osm_grid_params = resolve_config_file(LaunchConfiguration("osm_grid_params").perform(context))
 
     mapdata_path = LaunchConfiguration("mapdata_path").perform(context)
-    mapdata_file = _resolve_data_file(
-        LaunchConfiguration("mapdata_file").perform(context), mapdata_path
-    )
-    gpx_file = _resolve_data_file(LaunchConfiguration("gpx_file").perform(context), mapdata_path)
+
+    def in_mapdata_path(name: str) -> str:
+        # Unresolved names go through as given; the node resolves them again and idles
+        # with an error if they are missing.
+        return str(resolve_data_file(name, mapdata_path) or name)
 
     # Forwarded only when set, so the yaml values apply otherwise (later sources win).
     optional_overrides = {
+        **given(context, "mapdata_file", cast=in_mapdata_path),
+        **given(context, "gpx_file", cast=in_mapdata_path),
         **given(context, "local_frame"),
         **given(context, "utm_frame"),
         **given(context, "earth_frame"),
@@ -51,8 +42,6 @@ def launch_setup(context, *args, **kwargs):
         parameters=[
             osm_grid_params,
             {
-                "mapdata_file": mapdata_file,
-                "gpx_file": gpx_file,
                 "grid_topic": LaunchConfiguration("grid_topic"),
                 # Always forwarded (default "auto"), so it overrides the yaml files.
                 "annotations": LaunchConfiguration("annotations"),
