@@ -28,7 +28,6 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 import map_data.map_data as md
 from map_data.annotations import edit_mapdata, load_mapdata_with_annotations, load_summary
-from map_data.pathsolver.route import MAX_GRID_CELLS
 from map_data.traversability import resolve_traversability_path
 from map_data.utils.densify import densify_ways
 from map_data.utils.geodesy import apply_transform, ecef_to_latlon, utm_to_local_via_ecef
@@ -42,6 +41,9 @@ MIN_ECEF_NORM = 1.0e6
 # Parameter limits: a finer grid or a wider path band makes clouds too big to build.
 MIN_GRID_RES = 0.05
 MAX_PATH_DIST = 50.0
+# create_grid() holds a 1-byte mask over the whole bounding box (100 MB here) and keeps only
+# the cells near the ways. Auto bounds of a Robotour-sized map at 0.25 m are ~2e7 cells.
+MAX_GRID_BBOX_CELLS = 100_000_000
 # How far the placement transform has to move before the map is rebuilt; a periodically
 # re-broadcast /tf_static usually repeats the same numbers.
 PLACEMENT_EPS = 1e-6
@@ -414,15 +416,17 @@ class OSMCloud(Node):
         for name in ("grid_min", "grid_max"):
             if name in values and len(values[name]) != 2:
                 return f"{name} must have 2 values (x, y), got {len(values[name])}"
-        if "grid_min" in values or "grid_max" in values or not self.grid_bounds_auto:
+        # Only a change to the grid's size is capped: the bounds the node already runs with
+        # (yaml or auto) must not block unrelated changes.
+        if values.keys() & {"grid_min", "grid_max", "grid_res"}:
             lo = np.asarray(values.get("grid_min", self.grid_min), dtype=float)
             hi = np.asarray(values.get("grid_max", self.grid_max), dtype=float)
             res = values.get("grid_res", self.grid_res)
             cells = float(np.prod(np.abs(hi - lo))) / res**2
-            if cells > MAX_GRID_CELLS:
+            if cells > MAX_GRID_BBOX_CELLS:
                 return (
-                    f"the grid would have {cells:.3g} cells, more than {MAX_GRID_CELLS:.0e}; "
-                    "use a coarser grid_res or smaller bounds"
+                    f"the grid's bounding box would have {cells:.3g} cells, more than "
+                    f"{MAX_GRID_BBOX_CELLS:.0e}; use a coarser grid_res or smaller bounds"
                 )
         return ""
 

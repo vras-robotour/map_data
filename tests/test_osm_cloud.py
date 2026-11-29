@@ -839,10 +839,30 @@ class TestOSMCloudParameterCallback:
         assert node.grid_cloud is old_cloud
 
     def test_a_finer_grid_res_over_explicit_bounds_is_rejected_by_cell_count(self, node):
-        node.grid_min, node.grid_max, node.grid_bounds_auto = [0.0, 0.0], [500.0, 500.0], False
+        node.grid_min, node.grid_max, node.grid_bounds_auto = [0.0, 0.0], [2000.0, 2000.0], False
 
-        assert node.parameter_callback(self._change(grid_res=0.25)).successful is True
-        assert node.parameter_callback(self._change(grid_res=0.1)).successful is False
+        with patch.object(node, "get_cloud", return_value=MagicMock(name="cloud")):
+            assert node.parameter_callback(self._change(grid_res=0.25)).successful is True
+            assert node.parameter_callback(self._change(grid_res=0.1)).successful is False
+
+    def test_freezing_auto_bounds_of_a_real_map_is_accepted(self, node):
+        """Stromovka's auto bbox (1805 x 719 m) is 2.1e7 cells at 0.25 m: the node built it."""
+        with patch.object(node, "get_cloud", return_value=MagicMock(name="cloud")):
+            result = node.parameter_callback(
+                self._change(grid_min=[-902.5, -359.5], grid_max=[902.5, 359.5])
+            )
+
+        assert result.successful is True
+
+    def test_an_unrelated_change_over_large_explicit_bounds_is_accepted(self, node):
+        """The yaml's bounds were never capped; neighbor_cost must not re-check them."""
+        node.grid_min, node.grid_max, node.grid_bounds_auto = [0.0, 0.0], [1e4, 1e4], False
+
+        with patch.object(node, "get_cloud", return_value=MagicMock(name="cloud")):
+            result = node.parameter_callback(self._change(neighbor_cost="quadratic"))
+
+        assert result.successful is True
+        assert node.neighbor_cost == "quadratic"
 
     def test_any_rebuild_error_restores_the_old_values(self, node):
         with patch.object(node, "get_cloud", side_effect=KeyError("boom")):
