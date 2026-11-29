@@ -51,7 +51,7 @@ md = MapData.load("route.mapdata")
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | int or str | OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings), `"<id>:<index>"` for a split segment in an export |
+| `id` | int or str | OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings: `-(relation_id * 1000 + k)` for the k-th chain of a relation, stable across re-downloads), `"<id>:<index>"` for a split segment in an export |
 | `is_area` | bool | `true` if `line` is a polygon |
 | `nodes` | list[int] | Ordered list of OSM node IDs |
 | `tags` | object | OSM tag key-value pairs |

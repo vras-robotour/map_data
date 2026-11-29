@@ -633,6 +633,56 @@ def test_parse_osm_rels_route_relation_keeps_member_ways():
     assert ways[120].tags == {"highway": "footway"}
 
 
+# ── parse_osm_rels: ids of merged member chains ─────────────────────────────
+
+
+def _half_ring_relation(rel_id: int, base: int) -> list[dict]:
+    """A multipolygon *rel_id* whose outer ring is split into two untagged ways."""
+    lat = _LAT + base * 1e-5
+    corners = [(0, 0), (0.001, 0), (0.001, 0.001), (0, 0.001)]
+    nodes = [
+        {"type": "node", "id": base + i, "lat": lat + dlat, "lon": _LON + dlon}
+        for i, (dlat, dlon) in enumerate(corners)
+    ]
+    ways = [
+        {"type": "way", "id": base + 10, "nodes": [base, base + 1, base + 2]},
+        {"type": "way", "id": base + 11, "nodes": [base + 2, base + 3, base]},
+    ]
+    rel = {
+        "type": "relation",
+        "id": rel_id,
+        "members": [{"type": "way", "ref": w["id"], "role": "outer"} for w in ways],
+        "tags": {"type": "multipolygon", "natural": "water"},
+    }
+    return [*nodes, *ways, rel]
+
+
+def _merged_ids(*relations: list[dict]) -> list[int]:
+    data = json.dumps({"version": 0.6, "elements": [e for r in relations for e in r]})
+    ways = _ways_from_json(data)
+    parse_osm_rels(_api().parse_json(data), ways)
+    return sorted(wid for wid in ways if wid < 0)
+
+
+def test_parse_osm_rels_merged_id_derived_from_relation():
+    """A merged ring keeps its id when another relation merges before it on re-download."""
+    rel_a = _half_ring_relation(400, 1000)
+    rel_b = _half_ring_relation(500, 2000)
+
+    assert _merged_ids(rel_b) == [-500_001]
+    assert _merged_ids(rel_a, rel_b) == [-500_001, -400_001]
+
+
+def test_combine_ways_merged_id_skips_taken_ids():
+    """Without a relation the ids stay -1, -2, ...; a taken id is never reused."""
+    ways = {
+        1: Way(id=1, nodes=[10, 11], line=LineString([(0, 0), (1, 0)])),
+        2: Way(id=2, nodes=[11, 12], line=LineString([(1, 0), (2, 0)])),
+        -1: Way(id=-1),
+    }
+    assert combine_ways([1, 2], ways) == [-2]
+
+
 # ── parse_osm_ways: degenerate ways are skipped ─────────────────────────────
 
 

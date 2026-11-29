@@ -130,8 +130,8 @@ def parse_osm_rels(osm_rels_data: overpy.Result, ways: dict[int, Way]) -> None:
                 elif member.role == "inner":
                     inner_ids.append(int(member.ref))
 
-        outer_ids = combine_ways(outer_ids, ways, consumed=consumed_ids)
-        inner_ids = combine_ways(inner_ids, ways, consumed=consumed_ids)
+        outer_ids = combine_ways(outer_ids, ways, consumed=consumed_ids, rel_id=rel.id)
+        inner_ids = combine_ways(inner_ids, ways, consumed=consumed_ids, rel_id=rel.id)
         kept_ids.update(outer_ids)
         kept_ids.update(inner_ids)
         rel_tags = dict(rel.tags) if rel.tags else {}
@@ -208,12 +208,15 @@ def combine_ways(
     ids: list[int],
     ways: dict[int, Way],
     consumed: set[int] | None = None,
+    rel_id: int = 0,
 ) -> list[int]:
     """
     Merge chains of member ways into new ways added to *ways* under negative ids.
 
     Returns the ids standing for *ids* afterwards. *consumed* collects the ids of
-    member ways a merged way replaces.
+    member ways a merged way replaces. The k-th merged chain of relation *rel_id*
+    gets the first free id from ``-(rel_id * 1000 + k)`` down, so annotation edits
+    on it survive a re-download that merges other relations in another order.
     """
     if not ids:
         return ids
@@ -286,7 +289,7 @@ def combine_ways(
                 merged_ids.extend(used_ways_this_loop)
                 continue
 
-            new_id = -1
+            new_id = -(rel_id * 1000 + 1)
             while new_id in ways:
                 new_id -= 1
 
