@@ -104,6 +104,9 @@ cold.
 | `grid_astar`: unroll the 8-neighbour loop | astar stromovka 3107 ± 69 -> 2754 ± 13 ms; buchlovice 1561 ± 22 -> 1334 ± 65; all 6 maps −6…−15% | kept | Tuple building/unpacking per neighbour was ~10% of the search |
 | RRT `_segment_cost`: numpy over the Bresenham cells (`cumsum` keeps the float32 running total) | rrt stromovka 540 ± 15 -> 628 ± 11 ms; stromovka_full 598 ± 11 -> 696 ± 13 | reverted | ~10 cells per segment: array overhead beats the scalar loop |
 | `GraphPlanner`: build all edge `LineString`s with one `shapely.linestrings` call | graph cold strom 82 ± 2 -> 54 ± 13 ms; kralovska_obora 65 ± 1 -> 41 ± 1; stromovka 23 ± 1 -> 16 ± 1 | kept | 20 k single-geometry constructions were ~40% of a cold build |
+| `grid_astar`: build the padded flat/diagonal step-cost tables once per grid (`grid_step_costs`, cached on `ReplanPath` like `_regions`); only the heuristic stays per leg | microbench, 10 short legs on one filled 0.25 m grid, median per leg: stromovka 11.3 M cells 466 -> 93 ms, buchlovice 5.7 M cells 218 -> 50 ms; multi-leg `plan_route` (6 waypoints, median of 9): stromovka 1557 -> 1508 ms, buchlovice 2028 -> 1893 ms; `--quick` (single-leg) within noise, 0 routes changed | kept | `tolist()` alone was ~112 ms and ~128 MB per leg at 4 M cells; the gain grows with obstructed legs and grid size, and the bench's single-leg routes cannot show it |
+| `burn_obstacles`: block every cell an obstacle touches, any geometry type (correctness fix, centre test plus exact box-intersects near the boundary) | `--quick`, 12 goals: grid per goal stromovka 1574 -> 1669 ms, buchlovice 1639 -> 1776 ms (+6-8 %); `--goals 8` astar: 6 routes changed by < 0.7 m, no new failures | kept | Routes slipped through thin walls at cell >= 1 m; the cost is at noise level and cheaper than `contains_xy` on a buffered obstacle (0.80 vs 1.3-1.5 s for the full stromovka grid) |
+| `GraphPlanner`: snap aware of connected components (correctness fix) | `--algorithms graph --goals 30`, cold +0.5-5 ms (union-find labelling), per goal +0.1-0.85 ms; on 300 random pairs per map every previously planned route identical except one 0.7 m tie, 19 pairs newly plannable | kept | Waypoints near an isolated stub failed as unreachable |
 
 End to end (baseline -> all kept changes, same run conditions as above):
 
@@ -122,6 +125,20 @@ Left alone: `grid_astar` is near its pure-Python floor (heap operations alone ar
 ~25%); a bigger win needs a different search (fewer expansions changes which of several
 equal-cost routes is returned) or native code, both out of scope here. `MapData.get_points`
 (~30 ms per grid goal) belongs to map loading.
+
+## Edit merge (`apply_store`)
+
+Metric: `apply_store` on demo/buchlovice.mapdata with synthetic stores, its own sidecar
+store not loaded, 15 runs, median (MAD); master (`3186e55`) vs branch on the same venv.
+A SHA-1 over all way ids, node lists, line WKB, crossroads and `nodes_cache` is identical
+before and after for every scenario. `scripts/bench/mapload.py` cannot see these costs:
+the tracked stores have no moved nodes.
+
+| Idea | Baseline -> Result | Verdict | Why |
+|---|---|---|---|
+| `apply_node_position_overrides`: project a moved way's buffer geometry to lat/lon only on the rare fallback, not every vertex eagerly | 100 moved ways (one node each): 286.3 -> 59-66 ms (4.5x) | kept | ~10 k scalar `utm.to_latlon` calls whose result OSM ways never read |
+| `merge_annotations`: one vectorised `get_points()` feeds `centre_line` and `join_ways` instead of a scalar `utm.from_latlon` per node | 10 drawn paths: 94.9 -> 66-69 ms (-29 %) | kept | The same nodes were projected twice, one at a time |
+| `apply_way_edits`: group `deleted_nodes`/`added_nodes` by way id once | 195 added + 195 deleted on buchlovice: 69.2 -> 64-66 ms (noise); synthetic 3000 ways, 500 + 500 entries: 138.7 -> 57.8 ms | kept | Removes an O(ways x entries) rescan; free on small stores |
 
 ## Viewer frontend
 

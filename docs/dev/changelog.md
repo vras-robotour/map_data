@@ -6,9 +6,43 @@
 
 - Viewer: the PLANNER tab is disabled, with a tooltip saying why, until a `.mapdata` file is loaded; clearing the map leaves planner mode
 
+- Grid planner (astar/rrt) blocks every cell an obstacle touches, of any geometry type, not only cells whose centre lies inside a polygon; some grid routes change and narrow gaps may close at coarse cell sizes
+- Grid planner applies the traversability rules and `exclude_highway` like the graph planner (refused ways no longer lower cell costs or open barriers; rule costs are added, capped below the off-path cost); `route_planner` passes both to grid goals and the viewer's cost-grid overlay matches; `PathGrid.fill`, `ReplanPath.fill_grid`/`fill_grid_lazily` take `traversability`
+- Graph planner: a waypoint whose nearest edge is an isolated fragment snaps up to 5 m farther onto the network the other waypoints share instead of failing as unreachable
+- Merged multipolygon member chains get ids derived from their relation (`-(relation_id * 1000 + k)`), so edits on them survive a re-download (ids change once on the first re-download); `create_mapdata` warns when it overwrites a `.mapdata` that has an annotation store
+- Tag tables: `tunnel=culvert` waterways and `building=roof` are no longer barriers; the `man_made`/`amenity` exemptions of `not_barrier_tags.csv` also apply to obstacle nodes
+- `route_planner`: `~/goal` is subscribed volatile (reliable, depth 10), so default-QoS publishers connect and a respawn no longer replays a stale latched goal
+- `route_planner`, `osm_cloud`: runtime changes to parameters read only at startup are refused (`<name> is read at startup; restart the node`); `osm_cloud` refuses all changes while still starting
+- Auto-named route GPX files carry milliseconds (`route_YYYYmmdd-HHMMSS-mmm.gpx`); `route_planner`, `map_data_plan --save` and the viewer's wormhole share write GPX atomically
+- Viewer: node edits (move, delete, add, split) on a MultiPolygon way are refused with 400; stored ones leave the way unchanged with a warning
+- Viewer: Socket.IO is pinned to `async_mode="threading"`; saved maps are hard-linked into place and take the next free name if another process wrote the same name meanwhile
+- Pre-commit runs ruff on the whole repo like CI; the docs and demo workflows also run on `config/**` (and the demo on all of `map_data/**`)
+- Performance: Grid A* builds its step-cost tables once per grid instead of per leg (`grid_step_costs`, `grid_astar(costs=...)`); `apply_store` with moved nodes is ~4.5x faster; see PERF.md
 ### Fixed
 
 - Viewer: OpenStreetMap tiles were blocked (403) because responses sent `Referrer-Policy: no-referrer`; now `strict-origin-when-cross-origin`, which still keeps paths and `access_token` out of cross-site requests; tiles load from `tile.openstreetmap.org` without the deprecated subdomains
+- Grid A* checks for cancel during the search; a cancel took up to a whole leg (7 s measured), now ~0.1 s
+- A malformed package `config/traversability.yaml` raises `TraversabilityError` instead of silently making every way traversable
+- Moving or deleting a node of a MultiPolygon way made the whole map fail to load or dropped the way; areas with holes keep their holes after a node edit
+- New synthetic node ids stay below the map's own negative ids, so edits on an exported map no longer fuse unrelated ways; deleting a negative node of an exported map is recorded
+- `join_ways` junctions only paths drawn in the store, not merged relation chains across bridges and tunnels
+- Annotation store locks are created atomically; a store quarantined during a read loads as empty instead of a 409
+- Overpass: the slot wait understands the real busy status page of overpass-api.de and waits for the first free slot (it queried straight into a 429); a truncated status probe no longer aborts the download
+- Tag-table CSVs: an empty table no longer crashes `MapData`, spaces around fields are stripped
+- `MapData`: a waypoint area near the equator no longer raises `OutOfRangeError`; one across the antimeridian raises a clear `ValueError` instead of querying the whole globe
+- `map_data_info` resolves map names through `data/` and `demo/` like the other CLIs
+- `osm_cloud`: a parameter change while waiting for TF at startup crashed the node; the grid-size cap (now 1e8 cells, checked only on grid size changes) rejected bounds auto mode already publishes and then blocked every later change
+- `osm_cloud`: bare map names resolve like `route_planner`'s; a missing map or failed Overpass download logs and idles instead of respawn-looping; `osm_cloud.launch.py` no longer overrides yaml `mapdata_file`/`gpx_file` with empty launch arguments
+- `route_planner`: a `NavSatFix` with `STATUS_NO_FIX` is no longer used as the start; cached graph planners are dropped when the map reloads
+- `route_planner`, `osm_cloud`: Python logging is configured, so library logs (Overpass retries, RRT fallback, traversability summary) reach the console
+- Viewer Tracker: Nav2 action feedback is subscribed as `<Action>.Impl.FeedbackMessage`, the type `_action/feedback` carries (the subscription never matched before)
+- Viewer: in Tracker mode a way click could edit or delete it; mode switches now leave edit/delete mode and clear the selection; the draw toolbar no longer reappears in View mode after a Planner round trip
+- Viewer: path-tool snapping worked only for the first path per page load
+- Viewer: failed or unreachable way edits show the server's error and undo the local change (a failed node move is rolled back); the Changes panel is resynced from the server (no phantom undo rows)
+- Viewer: Clear cancels a map load in flight and leaves edit mode; an unreadable store gives one status message instead of two racing 409s
+- Viewer: `/api/mapdata` ETag is salted per process, so a restarted or upgraded viewer no longer answers a stale 304
+- Viewer: `/api/upload_gpx` answers 400 for a malformed GPX or invalid options instead of 500; wormhole share fails at once with the CLI's message when `wormhole send` exits early (was a 15 s wait), and cancel no longer races cleanup into a 500
+- Viewer Tracker: mission lines and intersection rings are re-set only when their geometry changed (also fixes stale rings after a replan with the same count)
 
 ## [4.0.0] — 2026-11-01
 
