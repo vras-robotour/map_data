@@ -48,11 +48,13 @@ Each tag is checked independently: a feature with one excepted tag and another m
 
 The `highway` check runs first, so a way tagged both `highway=*` and `barrier=*` is a road or footway.
 
-`anti_barrier_tags.csv` holds `location,underground`, `location,underwater` and `location,overhead`: tunnels and overhead lines that share keys with surface barriers.
+`anti_barrier_tags.csv` holds `location,underground`, `location,underwater`, `location,overhead` and `tunnel,culvert`: tunnels, culverted waterways and overhead lines that share keys with surface barriers. `not_barrier_tags.csv` exempts `building,roof`, so open-sided roofs (carports, fuel-station canopies) stay passable.
 
 ## Obstacle nodes
 
 `parse_osm_nodes` checks nodes that are not part of any parsed way. A node that passes `is_barrier` with the obstacle tables becomes a circle of radius `obstacle_radius` (default 2 m) and is added to `barriers_list`.
+
+`not_obstacle_tags.csv` repeats the `man_made` and `amenity` exemptions of `not_barrier_tags.csv` that apply to nodes (`manhole`, `embankment`, `cutline`, `pier`, `parking`, `parking_space`, `marketplace`, `school`, `university`), so the same tag is passable whether it is mapped as a way or a node.
 
 `anti_obstacle_tags.csv` holds passable openings in walls (`barrier,entrance`, `barrier,coupure`, `barrier,sally_port`, `historic,city_gate`).
 

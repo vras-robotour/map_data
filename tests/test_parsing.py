@@ -773,3 +773,44 @@ def test_mapdata_bbox_crossing_the_equator(lat):
     md = _mapdata_at(lat, 14.0)
     assert md.min_lat < 0 < md.max_lat
     assert md.max_lat - md.min_lat == pytest.approx(2 * 150 / 111_000, rel=0.05)
+
+
+# ── shipped tag tables ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"waterway": "stream", "tunnel": "culvert"},
+        {"waterway": "drain", "tunnel": "culvert", "layer": "-1"},
+        {"building": "roof"},
+    ],
+)
+def test_shipped_tables_passable_ways(tags):
+    md = _mapdata_at(_LAT, _LON)
+    tables = (md.BARRIER_TAGS, md.NOT_BARRIER_TAGS, md.ANTI_BARRIER_TAGS)
+    assert not Way(tags=tags).is_barrier(*tables)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("man_made", "manhole"),
+        ("man_made", "embankment"),
+        ("man_made", "cutline"),
+        ("man_made", "pier"),
+        ("amenity", "parking"),
+        ("amenity", "parking_space"),
+        ("amenity", "marketplace"),
+        ("amenity", "school"),
+        ("amenity", "university"),
+    ],
+)
+def test_shipped_tables_node_exemptions_match_way_exemptions(key, value):
+    """A wildcard exemption for ways also keeps the same tag on a node passable."""
+    md = _mapdata_at(_LAT, _LON)
+    way_tables = (md.BARRIER_TAGS, md.NOT_BARRIER_TAGS, md.ANTI_BARRIER_TAGS)
+    node_tables = (md.OBSTACLE_TAGS, md.NOT_OBSTACLE_TAGS, md.ANTI_OBSTACLE_TAGS)
+    feature = Way(tags={key: value})
+    assert not feature.is_barrier(*way_tables)
+    assert not feature.is_barrier(*node_tables)

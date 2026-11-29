@@ -1,6 +1,15 @@
 man_made,surveillance
 man_made,survey_point
 man_made,torii
+man_made,manhole
+man_made,embankment
+man_made,cutline
+man_made,pier
+amenity,parking
+amenity,parking_space
+amenity,marketplace
+amenity,school
+amenity,university
 historic,archaeological_site
 historic,battlefield
 historic,city_gate
