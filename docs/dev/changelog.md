@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Docs: README, install steps (`uv run`, rosdep, the `ros2_numpy` clone, smoke-test path, ODbL notice), viewer, planner, REST API and data-format pages, and docstrings checked against the code and corrected; API pages no longer show Sphinx roles as raw text
+- Viewer: the Traversability Rules dialog says the rules apply to both planner modes and the cost-grid overlay
+
 ## [4.1.0] — 2026-11-29
 
 Existing `.mapdata` files keep loading. Re-downloading a map changes the ids of merged multipolygon ways once, so re-check annotation edits on those ways afterwards. Grid routes can change slightly (obstacles burn every touched cell, the traversability rules apply to the grid).
