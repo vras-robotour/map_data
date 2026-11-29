@@ -376,7 +376,7 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
 def join_ways(
     md: MapData,
     store: dict[str, Any],
-    drawn_ids: Collection[int] = (),
+    drawn_ids: Collection[int],
     *,
     xy: dict[int, np.ndarray] | None = None,
 ) -> None:
