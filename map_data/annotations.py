@@ -29,7 +29,6 @@ from map_data.edits import (
     apply_node_position_overrides,
     edited_nodes_cache,
     geojson_geom_to_utm,
-    get_deleted_node_ids,
     get_deleted_way_ids,
     get_detached_node_ids,
     get_node_position_overrides,
@@ -139,19 +138,27 @@ def apply_way_edits(md: MapData, store: dict[str, Any], *, recompute: bool = Tru
     has_added_nodes = bool(store.get("added_nodes"))
 
     if deleted_way_ids or has_node_dels or has_splits or has_added_nodes:
+        # Grouped by way once: scanning the store's lists per way is O(ways x entries).
+        del_by_way: dict[int | str, set[int]] = {}
+        for d in store.get("deleted_nodes", []):
+            del_by_way.setdefault(d["way_id"], set()).add(d["node_id"])
+        added_by_way: dict[int, list[dict[str, Any]]] = {}
+        for a in store.get("added_nodes", []):
+            added_by_way.setdefault(a.get("way_id"), []).append(a)
         for lst_name in ("roads_list", "footways_list", "barriers_list"):
             cat = _CAT_FOR_LIST[lst_name]
             new_lst = []
             for w in getattr(md, lst_name):
                 if w.id in deleted_way_ids:
                     continue
-                del_nids = get_deleted_node_ids(store, w.id)
+                del_nids = del_by_way.get(w.id)
                 if del_nids:
                     w = rebuild_way_without_nodes(w, del_nids, zn, zl, nodes_cache, category=cat)
                     if w is None:
                         continue
 
-                w = apply_added_nodes(w, store, zn, zl)
+                added = added_by_way.get(int(str(w.id).split(":")[0]), [])
+                w = apply_added_nodes(w, store, zn, zl, added)
 
                 split_nids = get_split_node_ids(store, w.id)
                 if split_nids:
@@ -165,7 +172,7 @@ def apply_way_edits(md: MapData, store: dict[str, Any], *, recompute: bool = Tru
                         seg.id = virtual_id
                         if virtual_id in deleted_way_ids:
                             continue
-                        seg_del_nids = get_deleted_node_ids(store, virtual_id)
+                        seg_del_nids = del_by_way.get(virtual_id)
                         if seg_del_nids:
                             seg = rebuild_way_without_nodes(
                                 seg,

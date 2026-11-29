@@ -620,6 +620,7 @@ def apply_added_nodes(
     store: dict[str, Any],
     zone_number: int,
     zone_letter: str,
+    added: list[dict[str, Any]] | None = None,
 ) -> "Way":
     """
     Return a copy of *way* with its user-added synthetic nodes spliced in.
@@ -630,10 +631,15 @@ def apply_added_nodes(
     the node list is skipped. A ``LineString`` gets the coordinate too; a
     ``Polygon`` keeps its geometry, since its ring is the buffer outline.
     Returns *way* itself when nothing was inserted, the geometry is another
-    type, or the new line is invalid.
+    type, or the new line is invalid. *added* is the way's own entries, for a
+    caller that grouped them already; by default they are looked up in *store*.
     """
     original_id = int(str(way.id).split(":")[0])
-    added_for_way = [a for a in store.get("added_nodes", []) if a.get("way_id") == original_id]
+    added_for_way = (
+        [a for a in store.get("added_nodes", []) if a.get("way_id") == original_id]
+        if added is None
+        else added
+    )
     if not added_for_way:
         return way
 
