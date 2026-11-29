@@ -353,7 +353,7 @@ def plan_route(
                 highway_costs=highway_costs,
                 surface_costs=surface_costs,
             )
-        snap = [planner.snap_distance(p) for p in utm_path]
+        snap = planner.snap_distances(utm_path)
         too_far = [i for i, d in enumerate(snap) if not d <= max_snap_distance]  # also NaN
         if too_far:
             i = too_far[0]

@@ -226,7 +226,7 @@ def _plan_node(md=None, path=None):
         ),
         outside_map_tolerance=100.0,
         default_goal_max_snap=30.0,
-        exclude_highway=sorted(route_planner.NON_ROUTABLE_HIGHWAY_VALUES),
+        exclude_highway=sorted(stubbed.NON_ROUTABLE_HIGHWAY_VALUES),
         traversability_file="",
     )
 
@@ -340,6 +340,42 @@ def test_a_fix_without_a_position_is_not_the_robots(status, kept):
     msg = SimpleNamespace(latitude=0.0, longitude=0.0, status=SimpleNamespace(status=status))
     stubbed.RoutePlanner._fix_cb(node, msg)
     assert (node._fix is msg) is kept
+
+
+def test_the_goal_limit_checks_the_snap_the_planner_makes(footway_network_mapdata, monkeypatch):
+    """A goal 28 m from an isolated stub but 31 m from the network is past the 30 m limit."""
+    path, lat0, lon0 = footway_network_mapdata
+    md, _ = load_mapdata_with_annotations(path)
+    e0, n0, _, _ = utm.from_latlon(lat0, lon0)
+    for nid, dx in ((301, 48.0), (302, 52.0)):
+        lat, lon = _latlon(lat0, lon0, dx, 3.0)
+        md.nodes_cache[nid] = {"lat": lat, "lon": lon, "tags": {}}
+    stub = LineString([(e0 + 48.0, n0 + 3.0), (e0 + 52.0, n0 + 3.0)])
+    md.footways_list.append(Way(id=4, nodes=[301, 302], tags={"highway": "footway"}, line=stub))
+
+    def planned(*_args, **_kwargs):
+        raise RoutePlanningError("planned", "passed the goal limit")
+
+    monkeypatch.setattr(stubbed, "plan_route", planned)
+    points = [_latlon(lat0, lon0, 150.0, 0.0), _latlon(lat0, lon0, 50.0, 31.0)]
+    goal = SimpleNamespace(
+        mapdata_file="",
+        start_from_robot=False,
+        waypoints=[SimpleNamespace(latitude=lat, longitude=lon) for lat, lon in points],
+        algorithm="",
+        highway_types=[],
+        spacing=0.0,
+        max_snap_distance=0.0,
+        cell_size=0.0,
+        inflate_obstacles=0.0,
+        simplify_path=True,
+        smooth_path=True,
+    )
+    node = _plan_node(md, path)
+    node.default_keep_goal = True
+    result = stubbed.RoutePlanner._plan(node, goal, None)
+    assert (result.success, result.reason) == (False, "snap_too_far")
+    assert "the goal is 31.0 m" in result.message
 
 
 def test_a_reloaded_map_drops_the_planners_of_the_old_one(footway_network_mapdata):

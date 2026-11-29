@@ -501,7 +501,9 @@ class RoutePlanner(Node):
             planner = None
             if algorithm == GRAPH_ALGORITHM:
                 planner = self._graph_planner(path, md, highway_types, kwargs["max_snap_distance"])
-                goal_snap = planner.snap_distance(goal_utm)
+                # The goal's snap among all waypoints: plan() may pass an isolated nearer edge.
+                utm_path = latlon_to_utm_path(points, md.zone_number, md.zone_letter)
+                goal_snap = planner.snap_distances(utm_path)[-1]
                 if not goal_snap <= self.default_goal_max_snap:  # also NaN
                     return fail(
                         "snap_too_far",

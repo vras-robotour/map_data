@@ -132,6 +132,22 @@ def test_plan_route_graph_unreachable(footway_network_mapdata):
     assert e.value.reason == "unreachable"
 
 
+def test_plan_route_reports_the_snap_it_made_not_the_nearest_edge(footway_network_mapdata):
+    """An isolated stub 4 m from the start does not shorten its reported 7 m snap."""
+    path, lat0, lon0 = footway_network_mapdata
+    md, _ = load_mapdata_with_annotations(path)
+    e0, n0, _, _ = utm.from_latlon(lat0, lon0)
+    for nid, dx in ((301, 48.0), (302, 52.0)):
+        lat, lon = _latlon(lat0, lon0, dx, 3.0)
+        md.nodes_cache[nid] = {"lat": lat, "lon": lon, "tags": {}}
+    stub = LineString([(e0 + 48.0, n0 + 3.0), (e0 + 52.0, n0 + 3.0)])
+    md.footways_list.append(Way(id=4, nodes=[301, 302], tags={"highway": "footway"}, line=stub))
+
+    res = plan_route(md, [_latlon(lat0, lon0, 50.0, 7.0), _latlon(lat0, lon0, 150.0, 0.0)])
+
+    assert res.snap_distances == pytest.approx([7.0, 0.0], abs=1e-3)
+
+
 def test_plan_route_graph_snap_too_far(footway_network_mapdata):
     path, lat0, lon0 = footway_network_mapdata
     md, _ = load_mapdata_with_annotations(path)

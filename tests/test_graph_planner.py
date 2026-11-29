@@ -796,6 +796,17 @@ def test_waypoint_nearest_an_isolated_stub_snaps_to_the_network(reverse):
     assert all(p[1] != pytest.approx(3.0) for p in route)
 
 
+def test_snap_distances_measure_the_snap_plan_makes():
+    """(50, 7) is 4 m from the stub but plans from the main way, 7 m away."""
+    planner = GraphPlanner(_stub_map())
+    waypoints = np.array([[50.0, 7.0], [100.0, 50.0]])
+
+    route = planner.plan(waypoints)
+
+    assert route[0] == pytest.approx([50.0, 0.0])
+    assert planner.snap_distances(waypoints) == pytest.approx([7.0, 0.0])
+
+
 def test_waypoint_inside_an_area_shares_its_component_with_the_network():
     """A start inside an area joined to the main way pulls the goal off the stub."""
     coords = {4: (100.0, -20.0), 5: (120.0, -20.0), 6: (120.0, 0.0)}

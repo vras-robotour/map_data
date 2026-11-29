@@ -400,14 +400,26 @@ class GraphPlanner:
         """
         Distance (m) from ``point_utm`` (``[easting, northing]``) to the nearest
         graph edge, 0 inside a walkable area, or ``inf`` when the graph has no
-        edges. This is the distance :meth:`plan` compares against
-        ``max_snap_distance``.
+        edges. :meth:`plan` can snap farther (see :meth:`snap_distances`).
         """
         point = np.asarray(point_utm, dtype=float)[:2]
         if self._area_at(point) is not None:
             return 0.0
         _, dist = self._find_closest_edge(point)
         return float(dist)
+
+    def snap_distances(self, path_utm: np.ndarray) -> list[float]:
+        """
+        Distance (m) each of the ``(N, 2)`` waypoints is snapped by :meth:`plan`: onto
+        an edge of the component they all reach, so up to :data:`MAX_SNAP_DETOUR`
+        beyond the nearest edge. 0 inside a walkable area, ``inf`` with no edges.
+        These are the distances :meth:`plan` compares against ``max_snap_distance``.
+        """
+        points = [np.asarray(p, dtype=float)[:2] for p in path_utm]
+        return [
+            0.0 if self._area_at(p) is not None else float(self._find_closest_edge(p, e)[1])
+            for p, e in zip(points, self._pick_edges(np.asarray(points)), strict=True)
+        ]
 
     def _component_snaps(self, point: np.ndarray) -> dict[int, tuple[float, int | None]]:
         """
