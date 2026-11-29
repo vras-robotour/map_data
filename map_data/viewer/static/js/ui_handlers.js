@@ -748,7 +748,7 @@ function renderChangesPanel() {
     const count = document.getElementById('changes-count');
     syncUndoButtons();
     if (!panel || !list || !count) return;
-    if (!changeLog.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!changeLog.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     // Count what is listed, so an entry type without a row cannot inflate it.
     const items = changeLog.filter(d => CHANGE_TYPES[d.type]).reverse();
@@ -837,7 +837,7 @@ function renderHiddenPanel() {
     const list = document.getElementById('hidden-list');
     const count = document.getElementById('hidden-count');
     if (!panel || !list || !count) return;
-    if (!hiddenWays.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!hiddenWays.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     count.textContent = `(${hiddenWays.length})`;
     list.textContent = '';
@@ -1051,7 +1051,7 @@ function renderAnnotationList() {
     const count = document.getElementById('ann-count');
     if (!panel || !el || !count) return;
     const addedNodeEntries = changeLog.filter(c => c.type === 'add_node');
-    if (!annotations.length && !addedNodeEntries.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!annotations.length && !addedNodeEntries.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     count.textContent = `(${annotations.length + addedNodeEntries.length})`;
     el.innerHTML = '';
