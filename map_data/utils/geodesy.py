@@ -55,7 +55,8 @@ def ecef_to_latlon(x: float, y: float, z: float) -> tuple[float, float, float]:
     """
     Convert an ECEF point to WGS84 (lat_deg, lon_deg, alt_m) using Bowring's closed form.
     """
-    return tuple(map(float, ecef_to_latlon_array(np.array([[x, y, z]]))[0]))  # type: ignore[return-value]
+    lat, lon, alt = ecef_to_latlon_array(np.array([[x, y, z]]))[0]
+    return float(lat), float(lon), float(alt)
 
 
 def ecef_to_latlon_array(xyz: np.ndarray) -> np.ndarray:

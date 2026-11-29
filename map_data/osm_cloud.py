@@ -568,6 +568,7 @@ class OSMCloud(Node):
 
     def _log_local_origin(self) -> None:
         """Log the ``local_frame`` origin of the geodetic placement as lat/lon/alt."""
+        # Optional only before placement; every caller has just set ecef_to_local.
         origin = np.linalg.inv(self.ecef_to_local)[:3, 3]  # type: ignore[arg-type]
         lat, lon, alt = ecef_to_latlon(*origin)
         self.get_logger().info(
@@ -618,6 +619,7 @@ class OSMCloud(Node):
                 "Map placement transform unavailable; the node was shutting down "
                 "before it could be resolved."
             )
+        # The matrices are Optional; _transform_ready() above has checked the one used here.
         if self.transform_mode != "geodetic":
             return transform_points(points, self.utm_to_local, 0.0)  # type: ignore[arg-type]
         if not points:
@@ -629,7 +631,7 @@ class OSMCloud(Node):
             arr[:, 1],
             self.map_data.zone_number,
             self.map_data.zone_letter,
-            self.ecef_to_local,  # type: ignore[arg-type]
+            self.ecef_to_local,  # type: ignore[arg-type]  # checked by _transform_ready()
         )
         local[:, 2] = 0.0
         return {pid: local[k].reshape(3, 1) for k, pid in enumerate(ids)}
