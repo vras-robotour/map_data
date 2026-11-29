@@ -225,7 +225,8 @@ rules:
 
 - Rules are evaluated in order and the **first match wins**. A way that matches no rule receives `default`.
 - `traversable: false` removes the way: it is never routed over, its junctions receive no intersection rings, and it is excluded from `osm_cloud`.
-- `cost:` is optional and **additive on top of** `highway`/`surface` costs from `config/planner_defaults.yaml`: graph edge weights are `(1 + way cost + rule cost) × length`.
+- `cost:` is optional and **additive on top of** `highway`/`surface` costs from `config/planner_defaults.yaml`: graph edge weights are `(1 + way cost + rule cost) × length`; the grid prices the way at `min(path_cost_cap, way cost + rule cost)`.
+- `plan_route` applies the rules (with `exclude_highway`) to both planners, also on a map loaded without them (the viewer's): the graph planner leaves refused ways out, and the grid planner neither lowers the cost near them nor lets them cut an opening in a barrier.
 - Rule and tag values are compared as strings (`informal: yes` matches `informal: "yes"`).
 - Shipped defaults refuse stairs, soft surfaces (`grass`, `mud`, `sand`), boardwalk bridges (`bridge: boardwalk`), rough surfaces, and non-accessible ways.
 
@@ -247,7 +248,8 @@ path within the polygon boundary between entry and exit points.
 Discretizes the area around the route into a uniform grid and runs A\* on it.
 Each cell carries a cost (see [Cost grid](#cost-grid)); cells inside barrier polygons are impassable.
 Grid A\* is complete (finds a path if one exists) and provides predictable runtime. Resolution
-and obstacle inflation are tuned via `--cell-size` and `--inflate-obstacles`.
+and obstacle inflation are tuned via `--cell-size` and `--inflate-obstacles`. A cancel stops the
+search within about 65 000 cell expansions (a fraction of a second), not only between legs.
 
 ### RRT\*
 
@@ -265,13 +267,13 @@ one value per grid cell representing a `cell_size × cell_size` meter patch.
 
 **Cell cost assignment:**
 
-1. Barrier polygons (inflated by `inflate_obstacles`, minus the ways of `highway_types` that cross them, such as a footway through a gate) are rasterized as impassable (`cost = inf`).
+1. Barriers (inflated by `inflate_obstacles`, minus the ways of `highway_types` that cross them, such as a footway through a gate) are rasterized as impassable (`cost = inf`). Every cell whose square touches a barrier is blocked, not only those whose centre lies inside it, so a path between free cell centres never crosses a thin wall or fence, at any `cell_size`. Ways the [traversability rules](#traversability-rules) refuse are left out of this step and the next.
 2. For each remaining cell, the distance to the nearest way centerline is computed.
 3. If that distance is $\le$ `max_path_dist`, the cell receives a blended cost:
 
     $$\text{cost} = \text{way\_cost} + (\text{default\_off\_path\_cost} - \text{way\_cost}) \times \left(\frac{\text{dist}}{\text{max\_path\_dist}}\right)^2$$
 
-    where $\text{way\_cost} = \min(\text{path\_cost\_cap}, \text{highway\_cost} + \text{surface\_cost})$.
+    where $\text{way\_cost} = \min(\text{path\_cost\_cap}, \text{highway\_cost} + \text{surface\_cost} + \text{rule\_cost})$.
 
 4. Cells beyond `max_path_dist` from any way receive `default_off_path_cost` (default `0.9`).
 
