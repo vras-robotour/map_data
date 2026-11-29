@@ -327,11 +327,11 @@ The `map_data` package has four layers: **data ingestion**, **representation**, 
 
 ## MapData
 
-`MapData` (`map_data/map_data.py`) is the central data class. It takes a `.gpx` file (waypoints or a track) or a UTM coordinate array, downloads the OSM data around it and parses it into `Way` lists.
+`MapData` (`map_data/map_data.py`) is the central data class. It takes a `.gpx` file (waypoints or a track) or a Universal Transverse Mercator (UTM) coordinate array. It downloads the OpenStreetMap (OSM) data around it and parses it into `Way` lists.
 
 **Bounding box.** The waypoints' axis-aligned UTM bounding box, expanded by `grid_margin` (default 150 m, `config/planner_defaults.yaml`) on every side. `MapData(..., grid_margin=...)` overrides it.
 
-**Overpass query.** `run_queries()` sends one union query for the box: every way, its nodes, the relations that reference it, and every node. Nothing is filtered server-side; `run_parse()` classifies client-side. `OverpassClient` (`map_data/utils/overpass.py`) rotates endpoints, retries, and rejects error bodies.
+**Overpass query.** `run_queries()` sends one union query for the box to the Overpass API (a read-only OSM query service). It asks for every way in the box, the ways' nodes, the relations that reference those ways, and every node in the box. Nothing is filtered server-side; `run_parse()` classifies client-side. `OverpassClient` (`map_data/utils/overpass.py`) rotates endpoints, retries, and rejects error bodies.
 
 **Parsing.** `run_parse()`:
 
@@ -354,11 +354,18 @@ The `map_data` package has four layers: **data ingestion**, **representation**, 
 | `waypoints` | `np.ndarray` | `(N, 2)` UTM input waypoints |
 | `min_x`, `max_x`, `min_y`, `max_y` | `float` | UTM bounding box including `grid_margin` |
 
-**OSM cache.** The raw Overpass response is saved as `<stem>.osm_cache.json` next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and it is younger than 30 days (`OSM_CACHE_MAX_AGE`). `run_queries()` uses it by default (`osm_cloud` with `download`, and the viewer's GPX upload, which keeps it beside the new map; the viewer's *Fetch area* has no source file and never caches); `run_all()` bypasses it, and `create_mapdata` uses it only with `--cache`.
+**OSM cache.** The raw Overpass response is saved as `<stem>.osm_cache.json` next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and the file is younger than 30 days (`OSM_CACHE_MAX_AGE`). Callers use it as follows:
+
+- `run_queries()` uses it by default. This covers `osm_cloud` with `download` and the viewer's **GPX** upload, which keeps the cache beside the new map.
+- The viewer's **FETCH** tool has no source file and never caches.
+- `run_all()` bypasses it.
+- `create_mapdata` uses it only with `--cache`.
 
 **Serialization.** `MapData.save()` writes JSON (`.mapdata`) atomically; `MapData.load()` reads it and recomputes the node-based crossroads. See [Data formats](data_formats.md).
 
-**Traversability.** `MapData.apply_traversability(rules)` removes the roads and footways the [traversability rules](../planning.md#traversability-rules) refuse and recomputes the crossroads. It runs at load time (`load_mapdata_with_annotations`), not at parse time, so the `.mapdata` file keeps the full OSM classification. The viewer does not call it: it passes the rules to `plan_route`, whose graph planner and grid apply them on each plan, so refused ways stay visible on the map.
+**Traversability.** `MapData.apply_traversability(rules)` removes the roads and footways the [traversability rules](../planning.md#traversability-rules) refuse and recomputes the crossroads. It runs at load time (`load_mapdata_with_annotations`), not at parse time, so the `.mapdata` file keeps the full OSM classification.
+
+The viewer does not call it, so refused ways stay visible on the map. It passes the rules to `plan_route` instead, and the graph and grid planners apply them on each plan.
 
 ---
 
@@ -377,24 +384,35 @@ Every OSM feature is a `Way` (`map_data/utils/way.py`):
 
 ## Annotations and edits
 
-Viewer edits live in `<stem>.annotations.json` next to the `.mapdata` file, which is never modified.
+Viewer edits live in the annotation store (`<stem>.annotations.json`) next to the `.mapdata` file, which is never modified.
 
-- `map_data/edits.py`: the annotation store (load, quarantine of an unreadable store, the locked `annotation_store()` context manager) and the way-edit pipeline that rebuilds a way's `nodes` and `line` from deleted, moved, added and split nodes.
-- `map_data/annotations.py`: `apply_store(md, store)` merges a store into a `MapData` (way edits, tag overrides, drawn paths and obstacles, `join_ways`). `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call; `edit_mapdata()` does the same for an already loaded map. `map_data_plan`, `route_planner` and `osm_cloud` use it. The viewer merges with `apply_store` (cached, `routes/common.py:get_merged_mapdata`) and passes the rules to `plan_route`, so it plans on the same network but still displays refused ways.
+- `map_data/edits.py`: the annotation store (load, quarantine of an unreadable store, the locked `annotation_store()` context manager). It also holds the way-edit pipeline, which rebuilds a way's `nodes` and `line` from deleted, moved, added and split nodes.
+- `map_data/annotations.py`:
+    - `apply_store(md, store)` merges a store into a `MapData` (way edits, tag overrides, drawn paths and obstacles, `join_ways`).
+    - `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call. `edit_mapdata()` does the same for an already loaded map. `map_data_plan`, `route_planner` and `osm_cloud` load maps through these two.
+    - The viewer merges with `apply_store` instead (cached, `routes/common.py:get_merged_mapdata`) and passes the rules to `plan_route`. It plans on the same network but still displays refused ways.
 
-`join_ways` gives ways that meet without a shared node ID a junction node: a drawn path's loose end or a moved end node within `JOIN_DISTANCE_M` (5 m) of another way, and every crossing of a drawn path.
+`join_ways` gives a junction node to ways that meet without sharing a node ID:
+
+- a drawn path's loose end within `JOIN_DISTANCE_M` (5 m) of another way;
+- a moved end node within `JOIN_DISTANCE_M` of another way;
+- every crossing of a drawn path.
 
 ---
 
 ## Pathsolvers
 
-`map_data/pathsolver/route.py` is the shared entry point: `plan_route(md, points_latlon, algorithm=...)` validates the request, runs the graph or grid planner and returns a `RouteResult`, or raises `RoutePlanningError` with a machine-readable `reason`. The viewer, `map_data_plan` and `route_planner` all call it.
+`map_data/pathsolver/route.py` is the shared entry point. `plan_route(md, points_latlon, algorithm=...)` validates the request and runs the graph or grid planner. It returns a `RouteResult`, or raises `RoutePlanningError` with a machine-readable `reason`. The viewer, `map_data_plan` and `route_planner` all call it.
 
 ### GraphPlanner
 
 `map_data/pathsolver/graph_planner.py`
 
-A* over the OSM way network (`footway` and/or `road`). Ways connect by shared node ID. An edge weighs `length × (1 + way cost + rule cost)` (see [Planner configuration](planner_config.md)); reported lengths stay geometric. Waypoints snap to the nearest edge through an STRtree, except that a waypoint whose nearest edge is on an isolated fragment takes an edge up to `MAX_SNAP_DETOUR` (5 m) farther on a connected component that every waypoint reaches (components are labelled once per graph build); a waypoint farther than `max_snap_distance` fails with `snap_too_far`. Open pedestrian areas (`WalkableArea`, `walkable_area.py`) are crossed through a visibility graph instead of walked around their rim.
+A* over the OSM way network (`footway` and/or `road`). Ways connect by shared node ID. An edge weighs `length × (1 + way cost + rule cost)` (see [Planner configuration](planner_config.md)). Reported lengths stay geometric.
+
+Waypoints snap to the nearest edge through Shapely's Sort-Tile-Recursive tree (STRtree), a spatial index. If a waypoint's nearest edge is on an isolated fragment, it can instead take an edge up to `MAX_SNAP_DETOUR` (5 m) farther away, on a connected component that every waypoint reaches. Components are labelled once per graph build. A waypoint farther than `max_snap_distance` fails with `snap_too_far`.
+
+Open pedestrian areas (`WalkableArea`, `walkable_area.py`) are crossed through a visibility graph instead of walked around their rim.
 
 ### ReplanPath
 
@@ -410,7 +428,13 @@ Cost-grid planning over a box around the waypoints:
 | `smoothing.py` | `smooth_path` | Gradient-descent smoothing with collision checks |
 | `way_cost.py` | `way_cost`, `load_cost_tables` | `highway`/`surface` cost shared with `GraphPlanner` |
 
-`replan()` plans each leg between consecutive waypoints. A straight leg that hits no obstacle is kept. Otherwise blocked ends are moved to the nearest free cell within `SNAP_RADIUS_M` (2 m), and the leg fails fast when start and goal lie in disconnected free regions. RRT* falls back to A* when it finds no path. The result is then smoothed (optional) and simplified. On failure it returns `None` and sets `failure_reason` (`no_path`, `start_blocked`, `goal_blocked`, `cancelled`).
+`replan()` plans each leg between consecutive waypoints:
+
+1. A straight leg that hits no obstacle is kept.
+2. Otherwise, blocked ends are moved to the nearest free cell within `SNAP_RADIUS_M` (2 m). The leg fails fast when start and goal lie in disconnected free regions.
+3. A rapidly-exploring random tree (RRT\*) search falls back to A\* when it finds no path.
+
+The result is then smoothed (optional) and simplified. On failure, `replan()` returns `None` and sets `failure_reason` (`no_path`, `start_blocked`, `goal_blocked`, `cancelled`).
 
 Defaults come from `grid_defaults()`; see [Planner configuration](planner_config.md).
 
@@ -425,11 +449,20 @@ Defaults come from `grid_defaults()`; see [Planner configuration](planner_config
 | Module | Responsibility |
 |---|---|
 | `app.py` | App factory, Socket.IO, CLI (`map_data_viewer`), optional ROS 2 thread |
-| `routes/` | The `viewer` blueprint: `files` (page, file list, map, fetch, uploads, export), `annotations`, `ways` (way and node edits), `planning` (planner defaults, traversability, cost grid, replan), `sharing` (goal QR codes, wormhole), `common` (JSON errors, path helpers, way resolution, validators, `get_merged_mapdata`) |
+| `routes/` | The `viewer` blueprint, one module per concern (listed below the table) |
 | `helpers.py` | GeoJSON conversion |
 | `cache.py` | Read caches keyed on file signature and annotation-store digest |
-| `ros_node.py` | `TrackerNode`, the Tracker's ROS 2 subscriber |
+| `ros_node.py` | `TrackerNode`, the ROS 2 subscriber behind Tracker mode |
 | `tracker_routes.py`, `tracker_config.py` | Tracker settings API and its parameter file |
+
+The `routes/` modules:
+
+- `files`: page, file list, map, fetch, uploads, export
+- `annotations`
+- `ways`: way and node edits
+- `planning`: planner defaults, traversability, cost grid, replan
+- `sharing`: goal QR codes, wormhole
+- `common`: JSON errors, path helpers, way resolution, validators, `get_merged_mapdata`
 
 Every error is JSON `{"error": message}`; see [Viewer REST API](../api/viewer_routes.md).
 
@@ -447,12 +480,12 @@ Every error is JSON `{"error": message}`; see [Viewer REST API](../api/viewer_ro
 
 | Executable | File | Kind | Purpose |
 |------|------|------|---------|
-| `create_mapdata` | `map_data/create_mapdata.py` | CLI | Build a `.mapdata` from a GPX file |
+| `create_mapdata` | `map_data/create_mapdata.py` | CLI | Build a `.mapdata` file from a GPX file |
 | `map_data_info` | `map_data/info.py` | CLI | Statistics and validation of a `.mapdata` file |
 | `map_data_plan` | `map_data/plan_route_cli.py` | CLI | Plan a route offline (`plan_route`) |
 | `map_data_viewer` | `map_data/viewer/app.py` | CLI, optional ROS 2 | Web viewer; with ROS 2 also runs `TrackerNode` |
-| `osm_cloud` | `map_data/osm_cloud.py` | ROS 2 node | Publishes the way network as a cost-grid `PointCloud2`, intersections as `PoseArray` and markers |
-| `route_planner` | `map_data/route_planner.py` | ROS 2 node | `PlanRoute` action server on `~/plan_route`; publishes the route latched |
+| `osm_cloud` | `map_data/osm_cloud.py` | ROS 2 node | Publishes the way network as a `PointCloud2` point cloud, intersections as `PoseArray` and markers |
+| `route_planner` | `map_data/route_planner.py` | ROS 2 node | `PlanRoute` action server on `~/plan_route`; publishes the route latched (transient-local durability: late subscribers still get the last message) |
 
 The `PlanRoute` action is defined in the nested `map_data_interfaces/` package.
 
@@ -460,10 +493,10 @@ The `PlanRoute` action is defined in the nested `map_data_interfaces/` package.
 
 ## Data flow
 
-1. **Create the map:** `create_mapdata -f <file>.gpx -d`, or *Fetch area* / GPX upload in the viewer, writes `<name>.mapdata`.
+1. **Create the map:** `create_mapdata -f <file>.gpx -d`, or the viewer's **FETCH** tool or **GPX** upload, writes `<name>.mapdata`.
 2. **Inspect and annotate:** the viewer renders the map; edits go to `<name>.annotations.json`.
-3. **Plan:** the viewer's Planner, `map_data_plan` or a `PlanRoute` goal to `route_planner` load the map with its annotations and traversability rules and call `plan_route`.
-4. **Drive:** `osm_cloud` publishes the same map for the navigation stack; the viewer's Tracker shows the robot and its route.
+3. **Plan:** the viewer's Planner mode, `map_data_plan` or a `PlanRoute` goal to `route_planner` load the map with its annotations and traversability rules and call `plan_route`.
+4. **Drive:** `osm_cloud` publishes the same map for the navigation stack; the viewer's Tracker mode shows the robot and its route.
 
 ---
 

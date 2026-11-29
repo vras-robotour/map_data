@@ -31,7 +31,9 @@ md = MapData.load("route.mapdata")
 }
 ```
 
-`format_version` is the schema version (`FORMAT_VERSION` in `map_data/utils/serialization.py`, `1`). A file without the key is read as version 0; a file with a newer version than the build knows raises `ValueError`. Every way key is optional on load; a missing key takes the `Way` default.
+`format_version` is the schema version (`FORMAT_VERSION` in `map_data/utils/serialization.py`, `1`). A file without the key is read as version 0. A file with a newer version than the build knows raises `ValueError`.
+
+Every way key is optional on load. A missing key takes the `Way` default.
 
 `MapData.load()` recomputes the node-based crossroads, so the saved `crossroads` list only matters for drawn-path intersections (`type=annotation_intersection`).
 
@@ -39,11 +41,11 @@ md = MapData.load("route.mapdata")
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `zone_number` | int | UTM zone number |
+| `zone_number` | int | Universal Transverse Mercator (UTM) zone number |
 | `zone_letter` | str | UTM zone letter |
 | `min_x` / `max_x` | float | UTM easting bounding box (includes margins) |
 | `min_y` / `max_y` | float | UTM northing bounding box (includes margins) |
-| `min_lat` / `max_lat` | float | WGS-84 latitude bounding box |
+| `min_lat` / `max_lat` | float | World Geodetic System 1984 (WGS-84) latitude bounding box |
 | `min_long` / `max_long` | float | WGS-84 longitude bounding box |
 | `coords_file` | str or null | Path of the source GPX file, or `null` if built from an array |
 
@@ -51,12 +53,14 @@ md = MapData.load("route.mapdata")
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | int or str | OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings: `-(relation_id * 1000 + k)` for the k-th chain of a relation, stable across re-downloads), `"<id>:<index>"` for a split segment in an export |
+| `id` | int or str | OpenStreetMap (OSM) way or node ID; negative for synthetic ways (drawn annotations, merged relation rings); `"<id>:<index>"` for a split segment in an export |
 | `is_area` | bool | `true` if `line` is a polygon |
 | `nodes` | list[int] | Ordered list of OSM node IDs |
 | `tags` | object | OSM tag key-value pairs |
-| `line` | str or null | WKT geometry in UTM, 6 decimals. Roads, footways, open barrier lines and closed linear barriers (fence/wall rings) are buffered `POLYGON`s |
+| `line` | str or null | Well-Known Text (WKT) geometry in UTM, 6 decimals. Roads, footways, open barrier lines and closed linear barriers (fence/wall rings) are buffered `POLYGON`s |
 | `in_out` | str | `"outer"` or `"inner"` for members of multipolygon and boundary relations, else `""` |
+
+A merged relation ring has the ID `-(relation_id * 1000 + k)` for the k-th chain of its relation. This ID is stable across re-downloads.
 
 ### Export
 
@@ -66,11 +70,13 @@ The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same sch
 
 ## `.annotations.json` sidecar format
 
-`<stem>.annotations.json` next to the `.mapdata` file holds every viewer edit; the `.mapdata` file is never modified. `apply_store()` in `map_data/annotations.py` merges it; `map_data_plan`, `route_planner` and `osm_cloud` load maps with it (`load_mapdata_with_annotations`), the viewer with `apply_store` directly.
+The annotation store (`<stem>.annotations.json`) next to the `.mapdata` file holds every viewer edit. The `.mapdata` file is never modified.
 
-A store that exists but is not a readable JSON object makes `load_annotations` raise `AnnotationStoreError` and is never overwritten; the viewer answers 409 and moves it aside to `<path>.corrupt-<timestamp>` (`quarantine_annotation_store`).
+`apply_store()` in `map_data/annotations.py` merges the store into the map. `map_data_plan`, `route_planner` and `osm_cloud` load maps with the store through `load_mapdata_with_annotations`. The viewer calls `apply_store` directly.
 
-Outside the viewer, `load_mapdata_with_annotations` / `edit_mapdata` (used by `map_data_plan`, `route_planner` and `osm_cloud`) only log `Ignoring unreadable annotation store ...` and use the unedited map: deletions, moves and drawn obstacles are not applied. Repair or remove the store before planning.
+If a store exists but is not a readable JSON object, `load_annotations` raises `AnnotationStoreError`, and the store is never overwritten. The viewer answers 409 and moves the store aside to `<path>.corrupt-<timestamp>` (`quarantine_annotation_store`).
+
+Outside the viewer, `load_mapdata_with_annotations` / `edit_mapdata` (used by `map_data_plan`, `route_planner` and `osm_cloud`) only log `Ignoring unreadable annotation store ...` and use the unedited map. Deletions, moves and drawn obstacles are not applied. Repair or remove the store before planning.
 
 ### Top-level keys
 
@@ -108,7 +114,10 @@ Each entry is a GeoJSON Feature-like object:
 }
 ```
 
-`id` is a uuid4. `type` is `"path"` (a drawn way: a road or footway, buffered by half its `width` property, default 1.5 m; `highway` defaults to `path`) or anything else, usually `"obstacle"` (a barrier, tagged `barrier=wall` unless its properties set `barrier`).
+`id` is a uuid4. `type` is one of:
+
+- `"path"`: a drawn way, a road or footway. It is buffered by half its `width` property (default 1.5 m). Its `highway` defaults to `path`.
+- anything else, usually `"obstacle"`: a barrier, tagged `barrier=wall` unless its properties set `barrier`.
 
 ### `deleted_ways` list
 
@@ -124,7 +133,7 @@ Same structure as `deleted_ways`, by original way ID. Hiding only affects render
 
 ### `tag_overrides` object
 
-Keys are way IDs as strings; values are dicts of tag key-value pairs merged over the original OSM tags: a key in the override replaces that tag, and a key missing from it keeps its OSM value, so a tag cannot be removed:
+Keys are way IDs as strings. Values are dicts of tag key-value pairs, merged over the original OSM tags. A key in the override replaces that tag. A key missing from the override keeps its OSM value, so a tag cannot be removed:
 
 ```json
 {
@@ -147,7 +156,9 @@ Keys are way IDs as strings; values are lists of OSM node IDs at which the way i
 A split made in the viewer detaches the segments. The segment after the split
 starts at its own copy of the split node, with a negative synthetic `id`. This
 means each end can be moved on its own, and the planner does not route across
-the split. Splits without an entry (older stores) keep sharing the node.
+the split.
+
+Splits without an entry (older stores) keep sharing the node.
 Undoing the split removes the entry and the position overrides of both ends.
 
 ```json
@@ -161,7 +172,7 @@ planner uses.
 
 ### `added_nodes` list
 
-Nodes inserted with the viewer's *add node* tool. `id` is negative, below every node ID of the map (an exported map carries negative ones too), and shared with the `detached_nodes` ID space (`next_synthetic_node_id`); the node goes after `after_node_id` in the way's node list.
+Nodes inserted with the viewer's *add node* tool. Each node goes after `after_node_id` in the way's node list. Its `id` is negative and below every node ID of the map, including the negative ones an exported map carries. The `id` shares the `detached_nodes` ID space (`next_synthetic_node_id`).
 
 ```json
 [
@@ -193,13 +204,15 @@ Keys are way IDs as strings; values are dicts mapping node IDs (as strings) to c
 ```
 
 A move applies to that way only. When the node is also used by another way, the merged map
-gives the moved way its own copy of the node under a fresh negative id (minted at merge time,
-not stored) and the other ways keep the original position, so the ways no longer join there.
+gives the moved way its own copy of the node under a fresh negative id. That id is minted at
+merge time, not stored. The other ways keep the original position, so the ways no longer join
+there.
+
 Ways that put the node within 0.5 m of each other keep sharing it; when all of them do, the
 node simply moves. A move recorded on a way that no longer uses the node is ignored.
 
-A moved **end** node that lands within 5 m of another way is joined to it at merge time
-(`join_ways` in `map_data/annotations.py`): the junction, a node of that way or a new one on
+A moved end node that lands within 5 m of another way is joined to it at merge time
+(`join_ways` in `map_data/annotations.py`). The junction, a node of that way or a new one on
 its edge, is put after the end in the way's node list. The stored position is not changed.
 
 ### `change_log` list
@@ -221,7 +234,7 @@ The viewer's change list, in order. Each entry has a `type`, its key fields and 
 
 ## GPX waypoint format
 
-`MapData` reads GPX 1.1 files (`create_mapdata`, the viewer's GPX upload, `osm_cloud`'s `gpx_file` parameter). It reads `<wpt>` elements if the file has any; otherwise it falls back to track points (`<trkpt>`) from `<trk>` elements, and then to route points (`<rtept>`) from `<rte>` elements. Loading fails if none of the three are present.
+`MapData` reads GPX 1.1 files (`create_mapdata`, the viewer's **GPX** upload, `osm_cloud`'s `gpx_file` parameter). It reads `<wpt>` elements if the file has any. Otherwise it falls back to track points (`<trkpt>`) from `<trk>` elements, and then to route points (`<rtept>`) from `<rte>` elements. Loading fails if none of the three are present.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
