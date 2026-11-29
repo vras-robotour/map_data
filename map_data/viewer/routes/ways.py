@@ -665,7 +665,7 @@ def undo_way_split() -> Response:
 @bp.route("/api/ways/<way_id>/hide", methods=["PUT"])
 def hide_way(way_id: str) -> Response:
     """
-    Hide a whole way in the viewer (idempotent); export and planning ignore it.
+    Hide a whole way in the viewer (idempotent); export and planning still use it.
 
     Query: ``file``; optional JSON body ``category``/``label``. Recorded in
     ``store["hidden_ways"]`` by original ID, with no ``change_log`` entry:

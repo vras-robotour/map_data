@@ -8,6 +8,7 @@ All endpoints are served by `map_data_viewer`. Handlers live in `map_data.viewer
 ## Conventions
 
 - **Errors** are JSON `{"error": "<message>"}` with the HTTP status, for every endpoint.
+- **403**: a POST, PUT or DELETE without an `X-Requested-With` (any value) or `X-Access-Token` header, e.g. `curl -H 'X-Requested-With: curl'`. **401**: missing or wrong access token when one is configured (`X-Access-Token` header, `?access_token=` or the cookie). See [Deployment security](../viewer.md#deployment-security).
 - **413**: a JSON body over 10 MB, or any request over 100 MB (the multipart uploads).
 - Every response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (origin only cross-site; OSM tiles require a Referer) and `Content-Security-Policy: frame-ancestors 'none'`.
 - **409**: the file's annotation store exists but is not a readable JSON object. It is moved aside to `<store>.corrupt-<timestamp>` and never overwritten; reload to continue with an empty store.
@@ -64,7 +65,8 @@ The task record, polled by the client:
 
 | `status` | Other fields |
 |---|---|
-| `pending`, `querying`, `parsing` | `detail` (progress text) |
+| `pending` | none |
+| `querying`, `parsing` | `detail` (progress text) |
 | `done` | `result`: `{"filename", "roads", "footways", "barriers", "crossroads"}` |
 | `failed` | `error` |
 
@@ -138,7 +140,7 @@ The edited way or segment as a GeoJSON Feature (properties as in `/api/mapdata`)
 
 ### `DELETE /api/ways/<way_id>`
 
-Marks a way, or one segment, as deleted (idempotent). Optional body `{"category", "label"}` for the change list. **204**.
+Marks a way, or one segment, as deleted (idempotent). JSON body required (`{}` is enough); its optional `category`, `label` go to the change list. **204**. **400**: no JSON body.
 
 ### `PUT /api/ways/<way_id>/restore`
 
@@ -160,7 +162,7 @@ Removes the tag override. **204**.
 
 ### `PUT /api/ways/<way_id>/hide`, `PUT /api/ways/<way_id>/show`
 
-Hides or shows a whole way in the viewer. Export and planning still use hidden ways. Optional body `{"category", "label"}`. **204**.
+Hides or shows a whole way in the viewer. Export and planning still use hidden ways. JSON body required for `hide` (`{}` is enough; optional `category`, `label`); `show` takes none. **204**.
 
 ### `GET /api/ways/<way_id>/segments`
 
@@ -172,7 +174,7 @@ Body `{"way_id": 123456, "node_id": 789012}` (an interior node). The segment aft
 
 ### `DELETE /api/ways/split?way_id=<id>&node_id=<id>`
 
-Removes one split point; the detached copy and the moves of both ends are dropped. Returns `{"segments": [...]}`.
+Removes one split point (`way_id` must be the plain OSM way ID, not a segment ID); the detached copy and the moves of both ends are dropped. Returns `{"segments": [...]}`. **400**: a parameter missing or not an integer.
 
 ---
 
@@ -357,3 +359,7 @@ Applies a subset of settings to the running tracker, which resubscribes. With `s
 ### `DELETE /api/tracker/trail`
 
 Clears the robot trail kept on the tracker node. Returns `{"dropped": <number of fixes>}`.
+
+### Socket.IO `telemetry` event
+
+On connect the server emits `telemetry` with the full tracker state (`TrackerNode.snapshot()`), then only what changed at `--telemetry-rate`. Needs the access token like HTTP requests.
