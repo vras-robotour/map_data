@@ -27,7 +27,7 @@ function addAnnotationToLayer(ann) {
         const cat = ann.type === 'path' ? 'path' : 'annotation';
 
         layer.on('click', e => {
-            if (currentAppMode === 'planner') return;
+            if (currentAppMode !== 'viewer') return;
             L.DomEvent.stopPropagation(e);
             if (currentMode === 'view') {
                 selectAnnotation(ann, layer);
@@ -35,7 +35,7 @@ function addAnnotationToLayer(ann) {
         });
 
         layer.on('contextmenu', e => {
-            if (currentAppMode === 'planner') return;
+            if (currentAppMode !== 'viewer') return;
             L.DomEvent.stopPropagation(e);
             L.DomEvent.preventDefault(e);
             if (currentMode === 'view') {
@@ -136,7 +136,7 @@ function setupWayLayer(feature, layer, cat) {
     layer._featureRef = feature;
 
     layer.on('click', e => {
-        if (currentAppMode === 'planner') return;
+        if (currentAppMode !== 'viewer') return;
         L.DomEvent.stopPropagation(e);
         if (currentMode === 'view') {
             selectWay(feature, layer, cat);
@@ -152,7 +152,7 @@ function setupWayLayer(feature, layer, cat) {
     });
 
     layer.on('contextmenu', e => {
-        if (currentAppMode === 'planner') return;
+        if (currentAppMode !== 'viewer') return;
         L.DomEvent.stopPropagation(e);
         L.DomEvent.preventDefault(e);
         if (currentMode === 'view' && cat !== 'crossroad') {
@@ -387,14 +387,14 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
                 pointToLayer: (_, latlng) => L.circleMarker(latlng, STYLES.waypoint),
                 onEachFeature: (feature, layer) => {
                     layer.on('click', e => {
-                        if (currentAppMode === 'planner') return;
+                        if (currentAppMode !== 'viewer') return;
                         L.DomEvent.stopPropagation(e);
                         if (currentMode === 'view') {
                             selectWay(feature, layer, 'waypoint');
                         }
                     });
                     layer.on('contextmenu', e => {
-                        if (currentAppMode === 'planner') return;
+                        if (currentAppMode !== 'viewer') return;
                         L.DomEvent.stopPropagation(e);
                         L.DomEvent.preventDefault(e);
                     });

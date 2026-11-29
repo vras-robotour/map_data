@@ -53,14 +53,14 @@ function setAppMode(mode) {
         syncUndoButtons();
     }
 
-    if (mode === 'planner') {
+    if (!viewer) {
         // Leaving whatever viewer edit mode was active, and clear its selection
         if (currentMode !== 'view') setMode('view');
         deselectCurrent();
     }
 
     if (drawControl) {
-        if (viewer) map.addControl(drawControl);
+        if (viewer && currentMode === 'add') map.addControl(drawControl);
         else map.removeControl(drawControl);
     }
 
@@ -148,7 +148,7 @@ function selectAnnotation(ann, layer) {
 }
 
 function showWayContextMenu(feature, layer, latlng, cat) {
-    if (currentAppMode === 'planner') return;
+    if (currentAppMode !== 'viewer') return;
     // Select it first so sidebar matches
     selectWay(feature, layer, cat);
 
@@ -168,7 +168,7 @@ function showWayContextMenu(feature, layer, latlng, cat) {
 }
 
 function showAnnotationContextMenu(ann, layer, latlng) {
-    if (currentAppMode === 'planner') return;
+    if (currentAppMode !== 'viewer') return;
     // Select it first so sidebar matches
     selectAnnotation(ann, layer);
     showMenu(latlng, [
