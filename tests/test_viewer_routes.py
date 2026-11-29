@@ -864,6 +864,11 @@ def test_max_content_length_configured(app_client):
     assert MAX_CONTENT_LENGTH == 100 * 1024 * 1024
 
 
+def test_socketio_is_pinned_to_threading():
+    # The telemetry broadcaster and the ROS spin are OS threads that emit.
+    assert viewer_app.socketio.server_options.get("async_mode") == "threading"
+
+
 # ── access token auth / CSRF ──────────────────────────────────────────────────
 
 

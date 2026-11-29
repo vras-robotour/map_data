@@ -48,8 +48,9 @@ def _resolve_cors_origins() -> str | list[str] | None:
 
 # manage_session=False: the Socket.IO handlers never use the Flask session, and a managed
 # one breaks connecting on Flask >= 3.0.2 with Flask-SocketIO 5.3 (it assigns the
-# read-only RequestContext.session).
-socketio = SocketIO(manage_session=False)
+# read-only RequestContext.session). async_mode pinned: OS threads (telemetry, ROS) emit,
+# and an importable eventlet/gevent would otherwise be picked without monkey-patching.
+socketio = SocketIO(manage_session=False, async_mode="threading")
 tracker_node = None
 _ros_thread: threading.Thread | None = None
 # Serializes the one-time ROS init in create_app: the node and its spin/telemetry
