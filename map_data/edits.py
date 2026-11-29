@@ -12,7 +12,6 @@ import json
 import logging
 import os
 import threading
-from collections import defaultdict
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -51,8 +50,10 @@ def _to_utm(lat: float, lon: float, zone_number: int, zone_letter: str) -> tuple
 
 
 # Per-file lock for thread-safe annotation access, held by annotation_store()
-# across a whole load -> mutate -> save cycle.
-_annotation_locks: defaultdict[str, threading.RLock] = defaultdict(threading.RLock)
+# across a whole load -> mutate -> save cycle. Fetched with dict.setdefault, which is
+# atomic: a defaultdict runs the RLock factory in Python, so two first callers could
+# each get their own lock.
+_annotation_locks: dict[str, threading.RLock] = {}
 
 
 class AnnotationStoreError(Exception):
@@ -101,7 +102,7 @@ def quarantine_annotation_store(path: str) -> Path | None:
         The backup path, or ``None`` if the store is readable (or gone).
 
     """
-    with _annotation_locks[path]:
+    with _annotation_locks.setdefault(path, threading.RLock()):
         try:
             load_annotations(path)
             return None
@@ -123,7 +124,7 @@ def annotation_store(path: str) -> Iterator[dict[str, Any]]:
     nothing is saved. An unreadable store raises :class:`AnnotationStoreError`
     before the body runs, so it is never overwritten.
     """
-    with _annotation_locks[path]:
+    with _annotation_locks.setdefault(path, threading.RLock()):
         store = load_annotations(path)
         yield store
         atomic_write_json(path, store, indent=2)
