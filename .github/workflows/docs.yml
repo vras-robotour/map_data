@@ -7,6 +7,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "map_data/**"
+      - "config/**"
       - ".github/workflows/docs.yml"
       - "pyproject.toml"
   pull_request:
@@ -16,6 +17,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "map_data/**"
+      - "config/**"
       - ".github/workflows/docs.yml"
       - "pyproject.toml"
 

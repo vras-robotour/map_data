@@ -5,8 +5,8 @@ on:
     branches:
       - master
     paths:
-      - "map_data/viewer/**"
-      - "map_data/*.py"
+      - "map_data/**"
+      - "config/**"
       - "demo/**"
       - "scripts/build_static_demo.sh"
       - ".github/workflows/demo.yml"
@@ -15,8 +15,8 @@ on:
     branches:
       - master
     paths:
-      - "map_data/viewer/**"
-      - "map_data/*.py"
+      - "map_data/**"
+      - "config/**"
       - "demo/**"
       - "scripts/build_static_demo.sh"
       - ".github/workflows/demo.yml"

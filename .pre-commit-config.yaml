@@ -5,12 +5,12 @@ repos:
         name: ruff check
         language: system
         entry: uv run ruff check
-        files: ^(map_data|tests)/.*\.py$
+        files: \.py$
       - id: ruff-format
         name: ruff format
         language: system
         entry: uv run ruff format --check
-        files: ^(map_data|tests)/.*\.py$
+        files: \.py$
 
   - repo: local
     hooks:
