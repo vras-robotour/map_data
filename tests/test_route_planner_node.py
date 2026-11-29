@@ -1,24 +1,143 @@
-"""route_planner's PlanRoute goal handling: cancels reach the grid planner by goal UUID."""
+"""
+route_planner's PlanRoute goal handling: cancels reach the grid planner by goal UUID.
 
+The tests marked ``needs_ros`` use the real node module. The others run everywhere, on
+a copy of the module imported against stubbed ROS packages (as test_osm_cloud does).
+"""
+
+import importlib
+import sys
 import threading
 import uuid
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 import utm
 from shapely.geometry import LineString
 
-route_planner = pytest.importorskip(
-    "map_data.route_planner", reason="needs ROS 2 (rclpy, map_data_interfaces, ...)"
-)
-from geographic_msgs.msg import GeoPoint  # noqa: E402
+from map_data.annotations import load_mapdata_with_annotations
+from map_data.map_data import MapData
+from map_data.pathsolver import replan
+from map_data.pathsolver.graph_planner import GraphPlanner
+from map_data.pathsolver.route import RoutePlanningError
+from map_data.utils.way import Way
 
-from map_data.annotations import load_mapdata_with_annotations  # noqa: E402
-from map_data.map_data import MapData  # noqa: E402
-from map_data.pathsolver import replan  # noqa: E402
-from map_data.pathsolver.graph_planner import GraphPlanner  # noqa: E402
-from map_data.pathsolver.route import RoutePlanningError  # noqa: E402
-from map_data.utils.way import Way  # noqa: E402
+try:
+    route_planner = importlib.import_module("map_data.route_planner")
+except ImportError:
+    route_planner = None
+needs_ros = pytest.mark.skipif(
+    route_planner is None, reason="needs ROS 2 (rclpy, map_data_interfaces, ...)"
+)
+
+_ROS_STUBS = (
+    "rclpy",
+    "rclpy.action",
+    "rclpy.callback_groups",
+    "rclpy.executors",
+    "rclpy.node",
+    "rclpy.qos",
+    "builtin_interfaces.msg",
+    "geographic_msgs.msg",
+    "geometry_msgs.msg",
+    "nav_msgs.msg",
+    "rcl_interfaces.msg",
+    "ros2_numpy",
+    "sensor_msgs.msg",
+    "std_msgs.msg",
+    "tf2_msgs.msg",
+    "tf2_ros",
+    "map_data_interfaces",
+    "map_data_interfaces.action",
+)
+
+
+class _Shutdown(Exception):
+    """Stand-in for rclpy.executors.ExternalShutdownException."""
+
+
+class _FakeNode:
+    """
+    Just enough of rclpy.node.Node to construct a RoutePlanner.
+
+    As in rclpy, a parameter declared after an on-set callback is registered goes
+    through that callback, and a rejection fails the declaration.
+    """
+
+    overrides: dict = {}  # noqa: RUF012 - set per test, read by __init__
+
+    def __init__(self, name):
+        self.params: dict = {}
+        self.subscriptions: dict = {}
+        self.param_callbacks: list = []
+        self._logger = MagicMock()
+
+    def declare_parameter(self, name, default=None):
+        value = self.overrides.get(name, default)
+        for callback in self.param_callbacks:
+            result = callback([SimpleNamespace(name=name, value=value)])
+            if not result.successful:
+                raise ValueError(result.reason)
+        self.params[name] = value
+        return SimpleNamespace(value=value)
+
+    def get_parameter(self, name):
+        return SimpleNamespace(value=self.params[name])
+
+    def add_on_set_parameters_callback(self, callback):
+        self.param_callbacks.append(callback)
+
+    def create_publisher(self, *_args):
+        return MagicMock()
+
+    def create_subscription(self, msg_type, topic, callback, qos, **_kw):
+        self.subscriptions[topic] = qos
+        return MagicMock()
+
+    def create_timer(self, *_args):
+        return MagicMock()
+
+    def get_logger(self):
+        return self._logger
+
+
+def _import_with_ros_stubs():
+    """map_data.route_planner imported against stubs; sys.modules is left as it was."""
+    saved = {name: sys.modules.get(name) for name in (*_ROS_STUBS, "map_data.route_planner")}
+    stubs = {name: MagicMock() for name in _ROS_STUBS}
+    stubs["rclpy.node"].Node = _FakeNode
+    stubs["rclpy"].executors.ExternalShutdownException = _Shutdown
+    stubs["rclpy.qos"].QoSProfile = lambda **kw: SimpleNamespace(**kw)
+    stubs["rcl_interfaces.msg"].SetParametersResult = lambda successful, reason="": SimpleNamespace(
+        successful=successful, reason=reason
+    )
+    stubs["sensor_msgs.msg"].NavSatStatus = SimpleNamespace(STATUS_NO_FIX=-1, STATUS_FIX=0)
+    sys.modules.update(stubs)
+    sys.modules.pop("map_data.route_planner", None)
+    try:
+        return importlib.import_module("map_data.route_planner")
+    finally:
+        for name, module in saved.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
+
+
+stubbed = _import_with_ros_stubs()
+
+
+@pytest.fixture
+def make_node(tmp_path):
+    """A RoutePlanner on the fake Node, with *overrides* as its startup parameters."""
+
+    def make(**overrides):
+        _FakeNode.overrides = {"preload": False, "mission_dir": str(tmp_path)} | overrides
+        return stubbed.RoutePlanner()
+
+    yield make
+    _FakeNode.overrides = {}
 
 
 def _latlon(lat0, lon0, dx, dy):
@@ -46,6 +165,7 @@ class _Handle:
         self.state = "aborted"
 
 
+@needs_ros
 def test_cancel_reaches_the_grid_planner_by_goal_uuid():
     handle = _Handle()
     tid = route_planner._transfer_id(handle)
@@ -56,6 +176,7 @@ def test_cancel_reaches_the_grid_planner_by_goal_uuid():
         replan._discard_cancelled(tid)
 
 
+@needs_ros
 @pytest.mark.parametrize(
     ("reason", "success", "cancel_requested", "state"),
     [
@@ -107,11 +228,14 @@ def _plan_node(md=None, path=None):
 
 
 def _goal(*points):
+    from geographic_msgs.msg import GeoPoint  # ROS-only
+
     goal = route_planner.PlanRoute.Goal()
     goal.waypoints = [GeoPoint(latitude=lat, longitude=lon) for lat, lon in points]
     return goal
 
 
+@needs_ros
 def test_plan_fails_busy_instead_of_waiting_for_the_running_plan():
     """A plan waiting for the lock holds an executor thread, starving cancels and fixes."""
     node = _plan_node()
@@ -121,6 +245,7 @@ def test_plan_fails_busy_instead_of_waiting_for_the_running_plan():
     assert node._lock.locked()  # still the running plan's
 
 
+@needs_ros
 def test_a_topic_goal_waits_for_the_running_plan(footway_network_mapdata):
     """~/goal has no retry, so it waits (e.g. for the startup preload) instead of failing."""
     path, lat0, lon0 = footway_network_mapdata
@@ -134,6 +259,7 @@ def test_a_topic_goal_waits_for_the_running_plan(footway_network_mapdata):
     assert not node._lock.locked()
 
 
+@needs_ros
 def test_plan_goal_too_far_from_any_footway_fails_with_snap_too_far(footway_network_mapdata):
     path, lat0, lon0 = footway_network_mapdata
     md, _ = load_mapdata_with_annotations(path)
@@ -145,6 +271,7 @@ def test_plan_goal_too_far_from_any_footway_fails_with_snap_too_far(footway_netw
     assert not node._lock.locked()
 
 
+@needs_ros
 def test_a_grid_goal_uses_the_nodes_rules(footway_network_mapdata, tmp_path, monkeypatch):
     """exclude_highway/traversability_file reach the grid planner, not just the graph one."""
     path, lat0, lon0 = footway_network_mapdata
@@ -171,3 +298,25 @@ def test_a_grid_goal_uses_the_nodes_rules(footway_network_mapdata, tmp_path, mon
     goal.algorithm, goal.cell_size = "astar", 0.5
     result = route_planner.RoutePlanner._plan(node, goal, None)
     assert result.reason == "planned"
+
+
+# ── stubbed-ROS tests: run without ROS ─────────────────────────────────────────
+
+
+def test_node_constructs_against_the_stubs(make_node):
+    node = make_node()
+    assert node.params["algorithm"] == "graph"
+
+
+def test_main_configures_python_logging(monkeypatch):
+    """Library loggers (RRT fallback, traversability summary) are lost without a handler."""
+    setup = MagicMock()
+    executor = MagicMock()
+    executor.return_value.spin.side_effect = KeyboardInterrupt
+    monkeypatch.setattr(stubbed, "setup_logging", setup)
+    monkeypatch.setattr(stubbed, "RoutePlanner", MagicMock())
+    monkeypatch.setattr(stubbed, "MultiThreadedExecutor", executor)
+
+    stubbed.main()
+
+    setup.assert_called_once_with()

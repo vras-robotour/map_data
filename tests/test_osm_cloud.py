@@ -504,6 +504,17 @@ class TestOSMCloudInit:
         idle.destroy_node.assert_called_once()
         rclpy.try_shutdown.assert_called()
 
+    def test_main_configures_python_logging(self):
+        """Library loggers (Overpass retries, traversability summary) need a handler."""
+        osm_cloud_module.rclpy.spin.side_effect = KeyboardInterrupt
+        with (
+            patch("map_data.osm_cloud.OSMCloud", return_value=MagicMock()),
+            patch("map_data.osm_cloud.setup_logging") as setup,
+        ):
+            osm_cloud_module.main()
+
+        setup.assert_called_once_with()
+
     def test_main_shuts_down_cleanly_on_ctrl_c(self):
         rclpy = osm_cloud_module.rclpy
         rclpy.spin.side_effect = _ExternalShutdown  # what rclpy raises on SIGINT

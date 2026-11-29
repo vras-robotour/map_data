@@ -118,7 +118,12 @@ from map_data.pathsolver.route import (
     plan_route,
 )
 from map_data.traversability import resolve_traversability_path
-from map_data.utils.config import package_share, resolve_client_data_file, resolve_data_file
+from map_data.utils.config import (
+    package_share,
+    resolve_client_data_file,
+    resolve_data_file,
+    setup_logging,
+)
 from map_data.utils.geodesy import latlon_to_ecef
 from map_data.utils.gpx import create_gpx_track, mission_gpx_path
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
@@ -616,6 +621,7 @@ def _transfer_id(handle) -> str:
 
 
 def main() -> None:
+    setup_logging()  # rclpy does not forward Python logging, used by the library code
     rclpy.init()
     node = RoutePlanner()
     executor = MultiThreadedExecutor(num_threads=3)

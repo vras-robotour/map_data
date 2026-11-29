@@ -29,6 +29,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 import map_data.map_data as md
 from map_data.annotations import edit_mapdata, load_mapdata_with_annotations, load_summary
 from map_data.traversability import resolve_traversability_path
+from map_data.utils.config import setup_logging
 from map_data.utils.densify import densify_ways
 from map_data.utils.geodesy import apply_transform, ecef_to_latlon, utm_to_local_via_ecef
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
@@ -835,6 +836,7 @@ def split_ways_to_points(
 
 
 def main() -> None:
+    setup_logging()  # rclpy does not forward Python logging, used by the library code
     rclpy.init()
     node = None
     try:
