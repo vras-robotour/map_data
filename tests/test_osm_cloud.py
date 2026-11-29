@@ -109,6 +109,7 @@ from map_data.osm_cloud import (  # noqa: E402
     split_ways_to_points,
     transform_points,
 )
+from map_data.traversability import TraversabilityError  # noqa: E402
 from map_data.utils.way import Way  # noqa: E402
 
 for _name, _module in _REAL_MODULES.items():
@@ -506,10 +507,14 @@ class TestOSMCloudInit:
 
     @pytest.mark.parametrize(
         "error",
-        [FileNotFoundError("typo.mapdata"), osm_cloud_module.MapDownloadError("Overpass down")],
+        [
+            FileNotFoundError("typo.mapdata"),
+            osm_cloud_module.MapDownloadError("Overpass down"),
+            TraversabilityError("typo.yaml not found"),
+        ],
     )
     def test_main_idles_when_the_map_cannot_be_loaded(self, error):
-        """A missing file or a failed download repeats on every respawn, ~1 s apart."""
+        """A missing file, bad rules or a failed download repeat on every respawn, ~1 s apart."""
         rclpy = osm_cloud_module.rclpy
         rclpy.spin.side_effect = KeyboardInterrupt
         rclpy.spin.reset_mock()

@@ -28,7 +28,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 import map_data.map_data as md
 from map_data.annotations import edit_mapdata, load_mapdata_with_annotations, load_summary
-from map_data.traversability import resolve_traversability_path
+from map_data.traversability import TraversabilityError, resolve_traversability_path
 from map_data.utils.config import resolve_data_file, setup_logging
 from map_data.utils.densify import densify_ways
 from map_data.utils.geodesy import apply_transform, ecef_to_latlon, utm_to_local_via_ecef
@@ -84,6 +84,10 @@ class NoMapInputError(ValueError):
 
 class MapDownloadError(RuntimeError):
     """Overpass returned no data for the ``gpx_file`` area."""
+
+
+# Map inputs that fail the same way on every respawn: main() idles on them instead.
+MAP_INPUT_ERRORS = (NoMapInputError, FileNotFoundError, MapDownloadError, TraversabilityError)
 
 
 class OSMCloud(Node):
@@ -191,7 +195,7 @@ class OSMCloud(Node):
             else:
                 msg = "No mapdata_file or gpx_file parameter given"
                 raise NoMapInputError(msg)
-        except (NoMapInputError, FileNotFoundError, MapDownloadError):
+        except MAP_INPUT_ERRORS:
             self.destroy_node()  # main() idles in a fresh node of this name
             raise
         self.get_logger().info(str(self.map_data))
@@ -873,12 +877,15 @@ def main() -> None:
     try:
         try:
             node = OSMCloud()
-        except (NoMapInputError, FileNotFoundError, MapDownloadError) as e:
+        except MAP_INPUT_ERRORS as e:
             # Idle rather than exit: under launch's respawn an exit only restarts into the
-            # same missing parameter or file (or another round of Overpass queries), a
-            # tight loop that can never fix itself.
+            # same missing parameter, file or rule (or another round of Overpass queries),
+            # a tight loop that can never fix itself.
             node = rclpy.create_node("osm_cloud")
-            node.get_logger().error(f"{e}; idling, fix mapdata_file/gpx_file and restart")
+            node.get_logger().error(
+                f"{e}; idling, fix the map parameters (mapdata_file/gpx_file/"
+                "traversability_file) and restart"
+            )
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
