@@ -321,6 +321,46 @@ def test_rebuild_way_without_nodes_keeps_a_multipolygon():
     assert rebuild_way_without_nodes(way, {2}, _ZN, _ZL, nodes_cache, category="barrier") is way
 
 
+def _building_with_courtyard():
+    """A 100 x 100 m building (nodes 1-5, 5 mid-edge) around a 40 x 40 m courtyard."""
+    outer = [
+        (_E0, _N0),
+        (_E0 + 50, _N0),
+        (_E0 + 100, _N0),
+        (_E0 + 100, _N0 + 100),
+        (_E0, _N0 + 100),
+    ]
+    nodes_cache = {
+        nid: dict(zip(("lat", "lon"), utm.to_latlon(e, n, _ZN, _ZL), strict=True), tags={})
+        for nid, (e, n) in enumerate(outer, 1)
+    }
+    hole = [(_E0 + 30, _N0 + 30), (_E0 + 70, _N0 + 30), (_E0 + 70, _N0 + 70), (_E0 + 30, _N0 + 70)]
+    line = Polygon(outer, [hole])
+    way = Way(id=-1, nodes=[1, 2, 3, 4, 5, 1], line=line, tags={"building": "yes"}, in_out="")
+    return way, nodes_cache
+
+
+def test_apply_node_position_overrides_keeps_the_holes():
+    way, nodes_cache = _building_with_courtyard()
+    lat, lon = utm.to_latlon(_E0 - 1, _N0, _ZN, _ZL)
+
+    result = apply_node_position_overrides(
+        way, {1: {"lat": lat, "lon": lon}}, _ZN, _ZL, nodes_cache, category="barrier"
+    )
+
+    assert len(result.line.interiors) == 1
+    assert not result.line.covers(Point(_E0 + 50, _N0 + 50))
+
+
+def test_rebuild_way_without_nodes_keeps_the_holes():
+    way, nodes_cache = _building_with_courtyard()
+
+    result = rebuild_way_without_nodes(way, {2}, _ZN, _ZL, nodes_cache, category="barrier")
+
+    assert len(result.line.interiors) == 1
+    assert result.line.area == pytest.approx(100 * 100 - 40 * 40, rel=1e-3)
+
+
 # ── mapdata_to_geojson ────────────────────────────────────────────────────────
 
 

@@ -264,6 +264,13 @@ class _PolygonTooSmall(Exception):
     """Too few coordinates to rebuild a closed ring or flat polygon."""
 
 
+def _flat_polygon(geom: "BaseGeometry", ring: list[tuple[float, float]]) -> _SPoly:
+    """A flat area on *ring* that keeps *geom*'s holes (a courtyard), unless they no longer fit."""
+    holes = [hole.coords for hole in getattr(geom, "interiors", ())]
+    poly = _SPoly(ring, holes)
+    return poly if not holes or poly.is_valid else _SPoly(ring)
+
+
 def _rebuild_polygon(
     geom: "BaseGeometry",
     utm_coords: list[tuple[float, float]],
@@ -276,7 +283,8 @@ def _rebuild_polygon(
     Rebuild a ``Polygon`` way's geometry from new ring/centerline coords.
 
     A closed barrier (except a linear one such as a fence), or a closed
-    ``area=yes`` way, is a flat area rebuilt directly from *utm_coords*;
+    ``area=yes`` way, is a flat area rebuilt directly from *utm_coords*
+    (keeping *geom*'s holes while they still fit inside);
     anything else is a centerline re-buffered by :func:`_buffer_radius`. For a
     closed way that is not flat, *utm_coords* is closed in place.
 
@@ -297,7 +305,7 @@ def _rebuild_polygon(
             if len(ring) < 4:
                 raise _PolygonTooSmall
             try:
-                return _SPoly(ring)
+                return _flat_polygon(geom, ring)
             except (ValueError, TypeError):
                 raise _PolygonTooSmall from None
         is_area_way = (tags or {}).get("area") == "yes"
@@ -307,7 +315,7 @@ def _rebuild_polygon(
             if len(utm_coords) < 4:
                 raise _PolygonTooSmall
             try:
-                return _SPoly(utm_coords)
+                return _flat_polygon(geom, utm_coords)
             except (ValueError, TypeError):
                 raise _PolygonTooSmall from None
     ls = _LineString(utm_coords)
