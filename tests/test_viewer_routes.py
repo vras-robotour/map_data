@@ -1424,6 +1424,20 @@ def test_upload_mapdata_valid(app_client):
     assert (tmp_path / "uploaded.mapdata").is_file()
 
 
+def test_upload_mapdata_without_hard_links(app_client, monkeypatch):
+    # FAT and some FUSE mounts refuse os.link.
+    client, tmp_path = app_client
+    monkeypatch.setattr(os, "link", MagicMock(side_effect=PermissionError("EPERM")))
+    resp = client.post(
+        "/api/upload_mapdata",
+        data={"file": (io.BytesIO(_mapdata_bytes(tmp_path)), "fat.mapdata")},
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["filename"] == "fat.mapdata"
+    assert (tmp_path / "fat.mapdata").is_file()
+
+
 def test_upload_mapdata_invalid_extension_rejected(app_client):
     client, tmp_path = app_client
     resp = client.post(

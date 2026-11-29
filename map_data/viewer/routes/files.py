@@ -172,6 +172,11 @@ def _publish_mapdata(tmp: Path, dest: Path) -> Path:
                 return dest
             except FileExistsError:
                 dest = _free_mapdata_path(dest.parent, dest.stem)
+            except OSError:
+                # shortcut: no hard links here (FAT, some FUSE), so another process writing
+                # the same name meanwhile is overwritten; fine for a single viewer
+                os.replace(tmp, dest)
+                return dest
     finally:
         tmp.unlink(missing_ok=True)
 
