@@ -864,6 +864,16 @@ class TestOSMCloudParameterCallback:
         assert node.grid_cloud is old_cloud
         assert (node.poses, node.markers) == (old_poses, old_markers)
 
+    def test_a_change_while_starting_is_rejected(self, node):
+        """_poll_tf() spins __init__ before the grid exists; a param set must not kill it."""
+        del node.grid_cloud
+        node.initialized = False
+
+        result = node.parameter_callback(self._change(max_path_dist=2.0))
+
+        assert (result.successful, result.reason) == (False, "still starting")
+        assert node.max_path_dist == pytest.approx(1.0)
+
     def test_a_valid_change_is_applied_and_republished(self, node):
         grid_pub = dict(node.created_publishers)[node.grid_topic]
 

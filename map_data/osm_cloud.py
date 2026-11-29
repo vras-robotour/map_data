@@ -339,6 +339,9 @@ class OSMCloud(Node):
         )
 
     def parameter_callback(self, params: list[rclpy.Parameter]) -> SetParametersResult:
+        # _poll_tf() spins inside __init__, which serves parameter sets before the grid exists.
+        if not self.initialized:
+            return SetParametersResult(successful=False, reason="still starting")
         reason = self._invalid_params({p.name: p.value for p in params})
         if reason:
             self.get_logger().error(f"Rejected parameter change: {reason}")
