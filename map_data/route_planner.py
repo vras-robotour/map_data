@@ -39,8 +39,8 @@ simplify_path, smooth_path : bool
     Used for ``~/goal`` goals only: a PlanRoute goal's bools are taken as sent.
     They are also the initial state of the viewer's planner toggles.
 exclude_highway : str[]
-    ``highway`` tag values never routed over (default ``["steps"]``: a wheeled
-    robot cannot take stairs).
+    ``highway`` tag values the graph never routes over; the grid crosses them as
+    open ground (default ``["steps"]``: a wheeled robot cannot take stairs).
 traversability_file : str
     Tag rules deciding which ways may be driven on and what they cost
     (``""`` = the package's ``config/traversability.yaml``). The parameter is

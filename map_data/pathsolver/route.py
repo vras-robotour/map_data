@@ -102,8 +102,9 @@ class RouteResult:
     zone_letter: str
     #: Route length in metres.
     length_m: float
-    #: Distance (m) from every requested waypoint to the nearest allowed way
-    #: (graph planner only; empty for the grid planners).
+    #: Distance (m) each requested waypoint is snapped by the graph planner
+    #: (:meth:`GraphPlanner.snap_distances`: onto the network all waypoints reach, so
+    #: possibly past a nearer isolated way); empty for the grid planners.
     snap_distances: list[float] = field(default_factory=list)
     #: ``True`` when the route differs from the polyline through the requested
     #: waypoints by more than :data:`SIGNIFICANT_CHANGE_TOLERANCE` anywhere.
