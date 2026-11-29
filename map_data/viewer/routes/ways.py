@@ -565,7 +565,7 @@ def split_way_endpoint() -> Response:
             way_splits.append(node_id_int)
             new_splits = list(way_splits)
 
-            detached_id = next_synthetic_node_id(store)
+            detached_id = next_synthetic_node_id(store, md.nodes_cache)
             store.setdefault("detached_nodes", []).append(
                 {"way_id": int(original_way_id), "node_id": node_id_int, "id": detached_id}
             )
@@ -759,7 +759,7 @@ def add_way_node() -> Response:
     with annotation_store(ann_path) as store:
         if after_node_id not in _way_node_ids(md, store, way_id_int):
             abort(400, f"Node {after_node_id} is not on way {way_id_int}")
-        synth_id = next_synthetic_node_id(store)
+        synth_id = next_synthetic_node_id(store, md.nodes_cache)
 
         store.setdefault("added_nodes", []).append(
             {

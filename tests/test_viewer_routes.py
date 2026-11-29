@@ -2132,6 +2132,42 @@ def test_deleting_an_added_node_keeps_the_one_added_after_it(app_client_with_fil
     assert [n["id"] for n in nodes] == [101, b["id"], 102]
 
 
+def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
+    # An exported map already carries negative node ids (here -5, from an added node).
+    e, n, zn, zl = utm.from_latlon(50.0, 14.0)
+    md = MapData([np.array([[e, n], [e + 100, n + 100]]), int(zn), zl], coords_type="array")
+    pts = {101: (e, n), -5: (e + 25, n + 25), 102: (e + 50, n + 50)}
+    md.footways_list.append(
+        Way(
+            id=1,
+            is_area=False,
+            nodes=list(pts),
+            tags={"highway": "footway"},
+            line=LineString(list(pts.values())),
+            in_out="",
+        )
+    )
+    md.nodes_cache = {
+        nid: dict(zip(("lat", "lon"), utm.to_latlon(x, y, int(zn), zl), strict=True), tags={})
+        for nid, (x, y) in pts.items()
+    }
+    md.save(str(tmp_path / "exported.mapdata"))
+    app = create_app(data_dir=str(tmp_path))
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    resp = client.post("/api/ways/split?file=exported.mapdata", json={"way_id": 1, "node_id": -5})
+    assert resp.status_code == 200
+    added = client.post(
+        "/api/way_node?file=exported.mapdata&way_id=1",
+        json={"after_node_id": 101, "lat": 50.0001, "lon": 14.0001},
+    ).get_json()
+
+    store = json.loads((tmp_path / "exported.annotations.json").read_text())
+    assert store["detached_nodes"][0]["id"] == -6
+    assert added["id"] == -7
+
+
 # ── hardening ────────────────────────────────────────────────────────────────
 
 _GPX = (

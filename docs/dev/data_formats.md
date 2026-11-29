@@ -159,7 +159,7 @@ planner uses.
 
 ### `added_nodes` list
 
-Nodes inserted with the viewer's *add node* tool. `id` is negative and shared with the `detached_nodes` ID space (`next_synthetic_node_id`); the node goes after `after_node_id` in the way's node list.
+Nodes inserted with the viewer's *add node* tool. `id` is negative, below every node ID of the map (an exported map carries negative ones too), and shared with the `detached_nodes` ID space (`next_synthetic_node_id`); the node goes after `after_node_id` in the way's node list.
 
 ```json
 [

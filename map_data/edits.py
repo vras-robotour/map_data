@@ -176,11 +176,19 @@ def get_detached_node_ids(store: dict[str, Any], way_id: int | str) -> dict[int,
     }
 
 
-def next_synthetic_node_id(store: dict[str, Any]) -> int:
-    """Next free negative node ID, shared by added nodes and detached split ends."""
+def next_synthetic_node_id(
+    store: dict[str, Any], nodes_cache: dict[int, Any] | None = None
+) -> int:
+    """
+    Next free negative node ID, shared by added nodes and detached split ends.
+
+    Below the store's own synthetic IDs and every ID in the map's *nodes_cache*:
+    an exported map already carries negative node IDs, and reusing one would join
+    unrelated ways at that node.
+    """
     ids = [a["id"] for a in store.get("added_nodes", [])]
     ids += [d["id"] for d in store.get("detached_nodes", [])]
-    return min([0, *ids]) - 1
+    return min([0, *ids, *(nodes_cache or ())]) - 1
 
 
 def edited_nodes_cache(
