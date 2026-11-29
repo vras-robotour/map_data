@@ -257,7 +257,9 @@ def test_fill_grid_prices_and_drops_ways_by_the_traversability_rules():
 
     def footway_cost(**rule):
         rp = ReplanPath([], **_make_args((_E0, _N0), (_E0 + 20, _N0 + 20)))
-        rules = TraversabilityRules.from_dict({"rules": [{"match": {"highway": "footway"}, **rule}]})
+        rules = TraversabilityRules.from_dict(
+            {"rules": [{"match": {"highway": "footway"}, **rule}]}
+        )
         rp.fill_grid(_make_md_with_footway(), traversability=rules)
         return float(rp.path_grid.grid_2d_cache[20, 20]), rp
 

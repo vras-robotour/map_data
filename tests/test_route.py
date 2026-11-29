@@ -245,9 +245,13 @@ def test_plan_route_grid_does_not_take_excluded_stairs_through_a_wall(footway_ne
 
     # Rules that allow everything bring the hole in the wall back.
     res = plan_route(
-        md, [start, goal], algorithm="astar", cell_size=0.5, exclude_highway=(),
+        md,
+        [start, goal],
+        algorithm="astar",
+        cell_size=0.5,
+        exclude_highway=(),
         traversability=TraversabilityRules(),
-    )  # fmt: skip
+    )
     assert res.latlon[-1] == pytest.approx(goal, abs=1e-5)
 
 
