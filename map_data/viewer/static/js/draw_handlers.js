@@ -435,9 +435,10 @@ async function _onOsmDragUp(e) {
             }
         });
         const isLine = currentClickedFeature?.geometry?.type === 'LineString';
-        if (isLine && origLayerLatLngs && currentClickedLayer) {
+        // A whole-way drag has a snapshot of the layer; a node drag reloads the way
+        if (origLayerLatLngs && currentClickedLayer) {
             currentClickedLayer.setLatLngs(origLayerLatLngs);
-            if (osmDragGhost) osmDragGhost.setLatLngs(origLayerLatLngs);
+            if (isLine && osmDragGhost) osmDragGhost.setLatLngs(origLayerLatLngs);
         } else {
             await _reloadWay(wayId);
         }
