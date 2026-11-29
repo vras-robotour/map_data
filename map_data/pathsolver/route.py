@@ -51,7 +51,7 @@ from shapely import geometry
 
 from map_data.pathsolver.graph_planner import DEFAULT_MAX_SNAP_DISTANCE, GraphPlanner
 from map_data.pathsolver.replan import SNAP_RADIUS_M, ReplanPath, grid_defaults
-from map_data.traversability import TraversabilityRules
+from map_data.traversability import TraversabilityRules, load_traversability
 from map_data.utils.parsing import ways_to_shapely
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
 
@@ -292,11 +292,13 @@ def plan_route(
     network is actually reached. The off-network leg is resampled by ``spacing``
     like the rest of the route.
 
-    ``exclude_highway`` is the ``highway`` tag values the graph planner never
-    routes over (stairs by default), and ``traversability`` the tag rules that
-    decide the same question from the map's own tags (``None`` = the package's
-    ``config/traversability.yaml``); both are ignored when ``planner`` is
-    given, which brings its own.
+    ``exclude_highway`` is the ``highway`` tag values neither planner routes over
+    (stairs by default), and ``traversability`` the tag rules that decide the same
+    question from the map's own tags (``None`` = the package's
+    ``config/traversability.yaml``). The graph planner leaves refused ways out of its
+    network; the grid planner neither lowers the cost near them nor lets them open a
+    barrier, and adds a rule's ``cost`` to a way's (capped below the off-path cost).
+    The graph planner ignores both when ``planner`` is given, which brings its own.
 
     ``highway_costs``/``surface_costs`` price the ``highway``/``surface`` tags
     for *both* planners: the grid planner's cells and the graph planner's edge
@@ -395,7 +397,9 @@ def plan_route(
             simplify_path=simplify_path,
             smooth_path=smooth_path,
         )
-        replanner.fill_grid_lazily(md, highway_types=highway_types)
+        # The graph planner's rules, so both modes refuse (and price) the same ways.
+        rules = load_traversability(traversability).extend(exclude_highway)
+        replanner.fill_grid_lazily(md, highway_types=highway_types, traversability=rules)
         res = replanner.replan(utm_path, algorithm=sub_algorithm)
         snap = []
         if res is None:

@@ -247,3 +247,25 @@ def test_burn_obstacles_burns_every_cell_a_line_touches():
     cells = {(y, x) for y in range(10) for x in range(10)}
     touched = {c for c in cells if fence.intersects(geom.box(c[1], c[0], c[1] + 1, c[0] + 1))}
     assert {tuple(c) for c in np.argwhere(np.isinf(grid_2d))} == touched
+
+
+# ── traversability rules ────────────────────────────────────────────────────
+
+
+def test_fill_grid_prices_and_drops_ways_by_the_traversability_rules():
+    from map_data.traversability import TraversabilityRules
+
+    def footway_cost(**rule):
+        rp = ReplanPath([], **_make_args((_E0, _N0), (_E0 + 20, _N0 + 20)))
+        rules = TraversabilityRules.from_dict({"rules": [{"match": {"highway": "footway"}, **rule}]})
+        rp.fill_grid(_make_md_with_footway(), traversability=rules)
+        return float(rp.path_grid.grid_2d_cache[20, 20]), rp
+
+    plain, _ = footway_cost(cost=0.0)
+    extra, rp = footway_cost(cost=0.1)
+    capped, _ = footway_cost(cost=50.0)
+    dropped, _ = footway_cost(traversable=False)
+
+    assert plain + 0.09 < extra < plain + 0.1  # the cell centre is 0.25 m off the way
+    assert extra < capped < rp.default_off_path_cost  # still cheaper than off-path
+    assert dropped == pytest.approx(rp.default_off_path_cost)

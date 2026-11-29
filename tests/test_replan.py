@@ -173,7 +173,7 @@ def test_fill_grid_lazily_builds_the_grid_only_for_a_colliding_leg():
     replanner = ReplanPath([], **ARGS)
     fills = []
 
-    def fill(map_data, highway_types=None, max_path_dist=2.0):
+    def fill(map_data, highway_types=None, max_path_dist=2.0, traversability=None):
         fills.append(map_data)
         replanner.path_grid.grid_2d_cache = np.zeros((20, 20), dtype=float)
 

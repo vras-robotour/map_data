@@ -17,6 +17,7 @@ from map_data.utils.densify import densify_ways
 
 if TYPE_CHECKING:
     from map_data.map_data import MapData
+    from map_data.traversability import TraversabilityRules
 
 
 class PathGrid:
@@ -76,6 +77,7 @@ class PathGrid:
         obstacles: list[sh.geometry.base.BaseGeometry],
         highway_types: list[str] | None = None,
         max_path_dist: float = 2.0,
+        traversability: "TraversabilityRules | None" = None,
     ) -> list[sh.geometry.base.BaseGeometry]:
         """
         Compute the cell costs and store them in :attr:`grid_2d_cache`.
@@ -96,6 +98,10 @@ class PathGrid:
             Defaults to ``["footway"]``.
         max_path_dist : float
             Radius of influence of a way centerline (m).
+        traversability : TraversabilityRules, optional
+            Ways it refuses neither lower the cost nor open a barrier, and a rule's
+            ``cost`` is added to the way's (capped at ``path_cost_cap``), as in the
+            graph planner. ``None`` keeps every way at its table cost.
 
         Returns
         -------
@@ -128,6 +134,8 @@ class PathGrid:
             all_ways.extend(
                 [w for w in map_data.roads_list if w.line and w.line.intersects(bbox_buffered)],
             )
+        if traversability is not None:
+            all_ways = [w for w in all_ways if traversability.is_traversable(w)]
 
         path_geoms = [w.line for w in all_ways]
         effective_obstacles = obstacles
@@ -144,8 +152,14 @@ class PathGrid:
             effective_obstacles = new_obstacles
 
         # Same helper as the graph planner's edge weights, so both planners price a way alike.
+        # The rule's extra is capped too, so a way stays cheaper than open ground.
+        extra = traversability.extra_cost if traversability is not None else lambda _: 0.0
         costs = [
-            way_cost(way.tags, self.highway_costs, self.surface_costs, self.path_cost_cap)
+            min(
+                way_cost(way.tags, self.highway_costs, self.surface_costs, self.path_cost_cap)
+                + extra(way),
+                self.path_cost_cap,
+            )
             for way in all_ways
         ]
         path_points, way_index = densify_ways(points, [w.nodes for w in all_ways], self.cell_size)

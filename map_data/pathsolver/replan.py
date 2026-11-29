@@ -26,6 +26,7 @@ from .smoothing import smooth_path
 
 if TYPE_CHECKING:
     from map_data.map_data import MapData
+    from map_data.traversability import TraversabilityRules
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +162,9 @@ class ReplanPath:
         else:
             self.obstacles = obstacles or []
 
-        self._deferred_fill: tuple[MapData, list[str] | None, float | None] | None = None
+        self._deferred_fill: (
+            tuple[MapData, list[str] | None, float | None, TraversabilityRules | None] | None
+        ) = None
 
         # Spatial index for faster collision checking
         self.obstacles_tree = sh.STRtree(self.obstacles) if self.obstacles else None
@@ -293,9 +296,9 @@ class ReplanPath:
 
     def _grid(self) -> np.ndarray:
         if self.path_grid.grid_2d_cache is None and self._deferred_fill is not None:
-            map_data, highway_types, max_path_dist = self._deferred_fill
+            fill_args = self._deferred_fill
             self._deferred_fill = None
-            self.fill_grid(map_data, highway_types, max_path_dist)
+            self.fill_grid(*fill_args)
         grid = self.path_grid.grid_2d_cache
         assert grid is not None, "fill_grid() must run before replan()"
         return grid
@@ -344,17 +347,21 @@ class ReplanPath:
         map_data: "MapData",
         highway_types: list[str] | None = None,
         max_path_dist: float | None = None,
+        traversability: "TraversabilityRules | None" = None,
     ) -> None:
         """
         Populate the grid with costs based on map data.
 
         ``max_path_dist`` ``None`` takes ``max_path_dist`` from ``planner_defaults.yaml``.
+        ``traversability`` drops the ways it refuses and adds its ``cost`` (see
+        :meth:`PathGrid.fill <map_data.pathsolver.grid_constructor.PathGrid.fill>`).
         """
         effective = self.path_grid.fill(
             map_data,
             self.obstacles,
             highway_types=highway_types,
             max_path_dist=self.max_path_dist if max_path_dist is None else max_path_dist,
+            traversability=traversability,
         )
         # The grid lets a path through a barrier it crosses; so must the segment checks.
         self.obstacles_tree = sh.STRtree(effective) if effective else None
@@ -364,10 +371,11 @@ class ReplanPath:
         map_data: "MapData",
         highway_types: list[str] | None = None,
         max_path_dist: float | None = None,
+        traversability: "TraversabilityRules | None" = None,
     ) -> None:
         """
         :meth:`fill_grid`, deferred until the first leg that hits an obstacle needs the
         grid: legs that don't are checked against the obstacle geometries alone, so an
         unobstructed route never pays for building it (~1 s on a large map).
         """
-        self._deferred_fill = (map_data, highway_types, max_path_dist)
+        self._deferred_fill = (map_data, highway_types, max_path_dist, traversability)

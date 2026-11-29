@@ -13,6 +13,7 @@ from map_data.pathsolver.route import (
     path_length,
     plan_route,
 )
+from map_data.traversability import TraversabilityRules
 from map_data.utils.gpx import create_gpx_track
 from map_data.utils.way import Way
 
@@ -220,6 +221,33 @@ def test_plan_route_grid_goal_just_outside_map(footway_network_mapdata):
     start, goal = _latlon(lat0, lon0, 100.0, 250.0), _latlon(lat0, lon0, 100.0, 340.0)
     res = plan_route(md, [start, goal], algorithm="astar", cell_size=2.0)
     assert len(res.latlon) > 2  # went around the wall
+    assert res.latlon[-1] == pytest.approx(goal, abs=1e-5)
+
+
+def _walled_with_steps(footway_network_mapdata):
+    """The network as the viewer loads it (no rules applied), cut by a wall at y=50
+    that only the T-branch, retagged as stairs, crosses."""
+    path, lat0, lon0 = footway_network_mapdata
+    md = MapData.load(str(path))
+    e0, n0, _, _ = utm.from_latlon(lat0, lon0)
+    wall = LineString([(e0 - 1000.0, n0 + 50.0), (e0 + 1000.0, n0 + 50.0)]).buffer(1.0)
+    md.barriers_list.append(Way(id=9, is_area=True, nodes=[], tags={}, line=wall, in_out=""))
+    next(w for w in md.footways_list if w.id == 2).tags["highway"] = "steps"
+    return md, _latlon(lat0, lon0, 100.0, 10.0), _latlon(lat0, lon0, 100.0, 90.0)
+
+
+def test_plan_route_grid_does_not_take_excluded_stairs_through_a_wall(footway_network_mapdata):
+    md, start, goal = _walled_with_steps(footway_network_mapdata)
+
+    with pytest.raises(RoutePlanningError) as e:
+        plan_route(md, [start, goal], algorithm="astar", cell_size=0.5)
+    assert e.value.reason == "no_path"
+
+    # Rules that allow everything bring the hole in the wall back.
+    res = plan_route(
+        md, [start, goal], algorithm="astar", cell_size=0.5, exclude_highway=(),
+        traversability=TraversabilityRules(),
+    )  # fmt: skip
     assert res.latlon[-1] == pytest.approx(goal, abs=1e-5)
 
 
