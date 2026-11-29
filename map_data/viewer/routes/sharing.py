@@ -20,6 +20,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 
 from map_data.utils.qr import geo_uri, qr_png, qr_svg
+from map_data.utils.serialization import atomic_write_text
 
 from .common import (
     _json_object,
@@ -126,7 +127,7 @@ class WormholeManager:
         transfer_id = str(uuid.uuid4())
         temp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         file_path = Path(temp_dir.name) / "path.gpx"
-        file_path.write_text(gpx_data)
+        atomic_write_text(file_path, gpx_data)
 
         cmd = ["wormhole", "send", str(file_path)]
         try:
