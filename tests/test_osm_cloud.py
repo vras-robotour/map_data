@@ -932,6 +932,20 @@ class TestOSMCloudParameterCallback:
         assert node.grid_cloud is old_cloud
         assert (node.poses, node.markers) == (old_poses, old_markers)
 
+    @pytest.mark.parametrize("name", ["mapdata_file", "transform_mode", "grid_topic"])
+    def test_a_parameter_read_only_at_startup_is_rejected(self, node, name):
+        """Accepting it would show the new value in ``ros2 param get`` with no effect."""
+        result = node.parameter_callback(self._change(**{name: "other"}))
+
+        assert (result.successful, result.reason) == (
+            False,
+            f"{name} is read at startup; restart the node",
+        )
+
+    def test_use_sim_time_stays_settable(self, node):
+        """rclpy's TimeSource applies it at runtime."""
+        assert node.parameter_callback(self._change(use_sim_time=True)).successful is True
+
     def test_a_change_while_starting_is_rejected(self, node):
         """_poll_tf() spins __init__ before the grid exists; a param set must not kill it."""
         del node.grid_cloud

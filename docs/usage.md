@@ -155,6 +155,12 @@ rejected (`SetParametersResult(successful=False)`).
 | `publish_intersections` | `false` | Whether to publish footway intersections (`true` in `osm_grid.yaml`) |
 | `republish_period` | `0.0` | Periodic re-publish interval (s); `0.0` publishes once (latched) and on changes |
 
+At runtime `ros2 param set` applies `max_path_dist`, `neighbor_cost`, `highway_types`, `grid_res`,
+`grid_min`, `grid_max` and `publish_intersections` (rebuilding and re-publishing the grid); a
+change that would make the grid's bounding box larger than 1e8 cells is refused. The other
+parameters are read at startup, so setting one is refused with `<name> is read at startup;
+restart the node`.
+
 ### Static transform placement
 
 `osm_cloud` listens to `/tf_static` for its placement transform rather than subscribing to

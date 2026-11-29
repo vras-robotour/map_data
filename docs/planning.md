@@ -104,7 +104,8 @@ ros2 action send_goal /route_planner/plan_route map_data_interfaces/action/PlanR
 
 Parameters in `PLANNER_PARAMETERS` (`algorithm`, `highway_types`, `spacing`, `max_snap_distance`,
 `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`) are re-read on every goal,
-allowing dynamic updates via `ros2 param set`.
+allowing dynamic updates via `ros2 param set`. The other parameters are read at startup, so
+`ros2 param set` refuses them (`<name> is read at startup; restart the node`).
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|

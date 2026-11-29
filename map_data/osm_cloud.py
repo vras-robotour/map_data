@@ -62,6 +62,20 @@ _REBUILD_ATTRS = (
     "publish_intersections",
     "cloud_degenerate",
 )
+# Parameters parameter_callback() applies; the others are read only at startup, and
+# use_sim_time is applied by rclpy's TimeSource.
+RUNTIME_PARAMETERS = frozenset(
+    {
+        "max_path_dist",
+        "neighbor_cost",
+        "highway_types",
+        "grid_res",
+        "grid_max",
+        "grid_min",
+        "publish_intersections",
+        "use_sim_time",
+    }
+)
 
 
 class NoMapInputError(ValueError):
@@ -356,6 +370,10 @@ class OSMCloud(Node):
         # _poll_tf() spins inside __init__, which serves parameter sets before the grid exists.
         if not self.initialized:
             return SetParametersResult(successful=False, reason="still starting")
+        for param in params:
+            if param.name not in RUNTIME_PARAMETERS:
+                reason = f"{param.name} is read at startup; restart the node"
+                return SetParametersResult(successful=False, reason=reason)
         reason = self._invalid_params({p.name: p.value for p in params})
         if reason:
             self.get_logger().error(f"Rejected parameter change: {reason}")

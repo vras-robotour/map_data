@@ -61,6 +61,7 @@ fix_max_age : float
 The eight planner parameters (``algorithm`` ... ``smooth_path``, see
 :data:`PLANNER_PARAMETERS`) are read on every goal, so ``ros2 param set`` applies to
 the next one, and their names are a stable interface for clients such as the viewer.
+The other parameters are read at startup: setting one at runtime is refused.
 ``cell_size``, ``inflate_obstacles``, ``simplify_path`` and ``smooth_path`` default to
 ``config/planner_defaults.yaml``.
 
@@ -88,6 +89,7 @@ from builtin_interfaces.msg import Time as TimeMsg
 from geographic_msgs.msg import GeoPath, GeoPointStamped, GeoPoseStamped
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Path as PathMsg
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
@@ -195,6 +197,8 @@ class RoutePlanner(Node):
         self.outside_map_tolerance = float(
             p("outside_map_tolerance", OUTSIDE_MAP_TOLERANCE_M).value
         )
+        # After every declaration: rclpy runs a declaration through this callback too.
+        self.add_on_set_parameters_callback(self._parameters_cb)
 
         self._fix: NavSatFix | None = None
         self._fix_time = 0.0
@@ -263,6 +267,15 @@ class RoutePlanner(Node):
         if self.fix_max_age > 0 and (time.monotonic() - self._fix_time) > self.fix_max_age:
             return None
         return self._fix.latitude, self._fix.longitude
+
+    def _parameters_cb(self, params: list[rclpy.Parameter]) -> SetParametersResult:
+        """Refuse a change to a parameter read only at startup, so none is silently ignored."""
+        for param in params:
+            # use_sim_time is applied by rclpy's TimeSource.
+            if param.name not in (*PLANNER_PARAMETERS, "use_sim_time"):
+                reason = f"{param.name} is read at startup; restart the node"
+                return SetParametersResult(successful=False, reason=reason)
+        return SetParametersResult(successful=True)
 
     def _planner_defaults(self) -> dict:
         """The planner parameters' current values (the goal_plan_kwargs defaults)."""

@@ -359,3 +359,28 @@ def test_a_reloaded_map_drops_the_planners_of_the_old_one(footway_network_mapdat
     os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
     assert stubbed.RoutePlanner._load_map(node, path) is not first
     assert node._planner_cache == {}
+
+
+def _set(node, **values):
+    params = [SimpleNamespace(name=name, value=value) for name, value in values.items()]
+    results = [callback(params) for callback in node.param_callbacks]
+    return all(r.successful for r in results), [r.reason for r in results if not r.successful]
+
+
+def test_startup_parameters_reach_the_node(make_node):
+    node = make_node(mapdata_file="kn.mapdata", algorithm="astar")
+    assert node.mapdata_file == "kn.mapdata"
+    assert node.params["algorithm"] == "astar"
+
+
+@pytest.mark.parametrize("name", ["mapdata_file", "fix_max_age", "goal_topic", "annotations"])
+def test_a_parameter_read_only_at_startup_is_rejected(make_node, name):
+    """Accepting it would show the new value in ``ros2 param get`` with no effect."""
+    node = make_node()
+    assert _set(node, **{name: "x"}) == (False, [f"{name} is read at startup; restart the node"])
+
+
+@pytest.mark.parametrize("name", [*stubbed.PLANNER_PARAMETERS, "use_sim_time"])
+def test_planner_parameters_stay_settable(make_node, name):
+    """They are read on every goal (use_sim_time by rclpy's TimeSource)."""
+    assert _set(make_node(), **{name: "x"}) == (True, [])
