@@ -6,6 +6,7 @@
 
 - Docs: README, install steps (`uv run`, rosdep, the `ros2_numpy` clone, smoke-test path, ODbL notice), viewer, planner, REST API and data-format pages, and docstrings checked against the code and corrected; API pages no longer show Sphinx roles as raw text
 - Viewer: the Traversability Rules dialog says the rules apply to both planner modes and the cost-grid overlay
+- Docs: reworded for readability: shorter sentences, lists for list-like content, abbreviations expanded on first use, one term per concept
 
 ## [4.1.0] — 2026-11-29
 
