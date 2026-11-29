@@ -507,7 +507,7 @@ class RoutePlanner(Node):
                 if not goal_snap <= self.default_goal_max_snap:  # also NaN
                     return fail(
                         "snap_too_far",
-                        f"the goal is {goal_snap:.1f} m from the nearest "
+                        f"the goal is {goal_snap:.1f} m from the reachable "
                         f"{'/'.join(highway_types)} (goal limit "
                         f"{self.default_goal_max_snap:.0f} m); pick a point nearer a path",
                     )

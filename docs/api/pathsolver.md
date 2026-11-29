@@ -40,6 +40,7 @@ else:
         - __init__
         - plan
         - snap_distance
+        - snap_distances
         - edge_factor
 
 ### Walkable areas

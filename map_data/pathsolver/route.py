@@ -361,7 +361,7 @@ def plan_route(
             i = too_far[0]
             raise RoutePlanningError(
                 "snap_too_far",
-                f"waypoint {i} is {snap[i]:.1f} m from the nearest "
+                f"waypoint {i} is {snap[i]:.1f} m from the reachable "
                 f"{'/'.join(highway_types)} (limit {max_snap_distance:.0f} m)",
             )
         res = planner.plan(utm_path, keep_start=keep_start, keep_goal=keep_goal)

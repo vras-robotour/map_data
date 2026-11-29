@@ -312,6 +312,8 @@ class OSMCloud(Node):
             If *path* does not exist.
         MapDownloadError
             If *download* is set and Overpass returned nothing.
+        TraversabilityError
+            If the ``traversability_file`` rules are missing or malformed.
 
         """
         path = str(resolve_data_file(path) or path)
