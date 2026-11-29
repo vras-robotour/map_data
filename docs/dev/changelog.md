@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [4.1.0] — 2026-11-29
+
+Existing `.mapdata` files keep loading. Re-downloading a map changes the ids of merged multipolygon ways once, so re-check annotation edits on those ways afterwards. Grid routes can change slightly (obstacles burn every touched cell, the traversability rules apply to the grid).
 
 ### Changed
 
