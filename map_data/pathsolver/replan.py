@@ -101,10 +101,34 @@ class ReplanPath:
     :meth:`fill_grid_lazily`). Keywords left ``None`` take :func:`grid_defaults`
     and ``config/planner_defaults.yaml``.
 
+    Parameters
+    ----------
+    obstacles : list of shapely geometries, optional
+        Barrier geometries in UTM, impassable except where :meth:`fill_grid` lets
+        a way through.
+    transfer_id : str, optional
+        Id that :func:`cancel_replan_backend` cancels this run by.
+    grid_cost_weight : float, optional
+        A Grid A* step costs ``length * (1 + cost * grid_cost_weight)``.
+    highway_costs, surface_costs : dict of str to float, optional
+        Way cost tables by ``highway``/``surface`` tag; ``None`` takes the ones in
+        ``planner_defaults.yaml``.
+    rng : random.Random, optional
+        RRT* sampler; default ``rrt.seed`` from ``planner_defaults.yaml``, else unseeded.
+    low, high : tuple of float
+        UTM ``(x, y)`` corners of the grid box.
+    cell_size : float, optional
+        Grid cell edge (m).
+    inflate_obstacles : float, optional
+        Buffer (m) added around every obstacle; ``0`` keeps them as given.
+    simplify_path, smooth_path : bool, optional
+        Simplify / smooth the route after the search.
+
     Attributes
     ----------
     failure_reason : str or None
-        Why the last :meth:`replan` returned ``None``.
+        Why the last :meth:`replan` returned ``None``: ``"no_path"``,
+        ``"start_blocked"``, ``"goal_blocked"`` or ``"cancelled"``.
 
     """
 
@@ -187,8 +211,6 @@ class ReplanPath:
         self._regions: tuple[np.ndarray, np.ndarray] | None = None
         # (grid, its grid_step_costs), see _astar: built once, not per leg
         self._step_costs: tuple[np.ndarray, tuple[list[float], array.array]] | None = None
-        #: Why the last replan() returned None: "no_path", "start_blocked",
-        #: "goal_blocked" or "cancelled".
         self.failure_reason: str | None = None
 
     def replan(self, path: np.ndarray, algorithm: str = "astar") -> np.ndarray | None:
