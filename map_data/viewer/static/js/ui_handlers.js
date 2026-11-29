@@ -568,7 +568,6 @@ async function undoTagOverride(wayId) {
     if (!currentFile) return;
     const res = await api('DELETE', `/api/ways/${wayId}/tags`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'tag' && String(c.id) === String(wayId)));
         tagOverrides = tagOverrides.filter(t => String(t.id) !== String(wayId));
         await _reloadWay(wayId);
         renderChangesPanel();
@@ -611,8 +610,6 @@ async function deleteCurrentNode(wayId, nodeId) {
     redoStack = [];
     await _reloadWay(wayId);
     if (currentClickedFeature) await toggleNodes();
-    // Deleting an added node drops its add_node entry instead of logging a deletion
-    await refreshMetadata(currentFile);
     setStatus('Node deleted', 'text-success');
 }
 
@@ -860,7 +857,6 @@ async function undoWayDeletion(wayId) {
     if (!currentFile) return;
     const res = await api('PUT', `/api/ways/${wayId}/restore`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'way' && c.id === wayId));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -872,7 +868,6 @@ async function undoNodeDeletion(wayId, nodeId) {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'node' && String(c.way_id) === String(wayId) && c.node_id === nodeId));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -884,9 +879,7 @@ async function undoNodeAddition(wayId, nodeId) {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'add_node' && c.way_id === wayId && c.node_id === nodeId));
         await _reloadWay(wayId);
-        await refreshMetadata(currentFile);
     }
     return res.ok;
 }
@@ -899,7 +892,6 @@ async function undoWayNodeMoves(wayId) {
         query: { file: currentFile, way_id: originalWayId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'move' && String(c.id) === String(wayId)));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -996,10 +988,10 @@ async function redoLastChange() {
             geoLayers[c]?.eachLayer(l => { if (String(l._featureId) === String(r.wayId)) gone.push(l); });
             gone.forEach(l => removeWayLayer(c, l));
         });
+        await refreshMetadata(currentFile); // server change_log is authoritative for order
     } else {
         await _reloadWay(r.wayId);
     }
-    await refreshMetadata(currentFile); // server change_log is authoritative for order
     setStatus(`Redid ${r.label}`, 'text-success');
 }
 

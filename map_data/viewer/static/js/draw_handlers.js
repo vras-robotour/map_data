@@ -378,7 +378,6 @@ async function _onOsmDragUp(e) {
         if (currentClickedFeature && currentClickedLayer) {
             await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
         }
-        await refreshMetadata(currentFile);
         setStatus('Node added', 'text-success');
         return;
     }
@@ -416,7 +415,9 @@ async function _onOsmDragUp(e) {
     const category = currentClickedFeature?.properties?.category ?? 'unknown';
     const tags = currentClickedFeature?.properties?.tags || {};
     const label = tags.highway || tags.barrier || '';
-    // A rejected request (network down) rolls back like a refused one
+    const isLine = currentClickedFeature?.geometry?.type === 'LineString';
+    // A rejected request (network down) rolls back like a refused one. Not tryEdit: the
+    // rollback's loadNodesForEditing sets its own status, so the error is shown after it.
     let error = null;
     try {
         const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
@@ -434,7 +435,6 @@ async function _onOsmDragUp(e) {
                 nodeMarkers[i].setLatLng([pos.lat, pos.lon]);
             }
         });
-        const isLine = currentClickedFeature?.geometry?.type === 'LineString';
         // A whole-way drag has a snapshot of the layer; a node drag reloads the way
         if (origLayerLatLngs && currentClickedLayer) {
             currentClickedLayer.setLatLngs(origLayerLatLngs);
@@ -450,22 +450,19 @@ async function _onOsmDragUp(e) {
     }
     redoStack = [];
 
-    const isLine = currentClickedFeature?.geometry?.type === 'LineString';
-    if (!isLine) {
-        await _reloadWay(wayId);
-    }
-
-    // The server logs the move (once per base way id); its change_log is authoritative
-    await refreshMetadata(currentFile);
-
     if (isLine) {
+        // The server logs the move (once per base way id); its change_log is authoritative
+        await refreshMetadata(currentFile);
         // Update ghost to match the visually-updated layer
         if (osmDragGhost && currentClickedLayer) {
             osmDragGhost.setLatLngs(currentClickedLayer.getLatLngs());
         }
-    } else if (currentMode === 'edit' && currentClickedFeature && currentClickedLayer) {
+    } else {
+        await _reloadWay(wayId);
         // Re-setup node editing for the reloaded polygon layer
-        await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
+        if (currentMode === 'edit' && currentClickedFeature && currentClickedLayer) {
+            await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
+        }
     }
 
     setStatus('Way updated', 'text-success');

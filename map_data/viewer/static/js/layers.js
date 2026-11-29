@@ -272,17 +272,14 @@ function _buildChangeLog(annData, deletedWaysList, deletedNodesList, tagOverride
 }
 
 // Parses an /api/annotations response into deletedWays/deletedNodes/
-// tagOverrides/hiddenWays (and changeLog unless `withChangeLog` is false).
-// Leaves `annotations` alone; see applyAnn.
-function applyAnnData(annData, { withChangeLog = true } = {}) {
+// tagOverrides/hiddenWays/changeLog. Leaves `annotations` alone; see applyAnn.
+function applyAnnData(annData) {
     deletedWays = _parseWayList(annData.deleted_ways);
     deletedNodes = _parseDeletedNodes(annData.deleted_nodes);
     tagOverrides = _parseTagOverrides(annData);
     hiddenWays = _parseWayList(annData.hidden_ways);
     hiddenWayIds = new Set(hiddenWays.map(d => d.id));
-    if (withChangeLog) {
-        changeLog = _buildChangeLog(annData, deletedWays, deletedNodes, tagOverrides);
-    }
+    changeLog = _buildChangeLog(annData, deletedWays, deletedNodes, tagOverrides);
 }
 
 // applyAnnData plus `annotations` itself, its baselines and the side panels.
@@ -497,7 +494,8 @@ async function _reloadWay(wayId) {
         ['road', 'footway', 'barrier'].forEach(c => renderSubtypeFilters(c));
         _enforceLayerOrder();
         clearNodes();
-        await _refreshAnnotationsState();
+        // The server logs every edit; its change_log is authoritative
+        await refreshMetadata(currentFile);
 
         // Try the exact id, then the original id, then its first ten segments
         let reselected = _reselectFeature(wayId);
@@ -518,13 +516,6 @@ async function _reloadWay(wayId) {
         currentClickedFeature = null;
         resetProps();
     }
-}
-
-async function _refreshAnnotationsState() {
-    const annData = await fetchAnnotations(currentFile);
-    applyAnnData(annData, { withChangeLog: false });
-    renderChangesPanel();
-    renderHiddenPanel();
 }
 
 // Highlights and shows the visible layer for `wayId`; returns it, or null.
