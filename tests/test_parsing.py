@@ -769,10 +769,10 @@ def test_mapdata_bbox_crossing_the_antimeridian_raises():
 
 
 @pytest.mark.parametrize("lat", [0.0005, -0.0005])
-def test_mapdata_bbox_crossing_the_equator(lat):
-    md = _mapdata_at(lat, 14.0)
-    assert md.min_lat < 0 < md.max_lat
-    assert md.max_lat - md.min_lat == pytest.approx(2 * 150 / 111_000, rel=0.05)
+def test_mapdata_bbox_crossing_the_equator_raises(lat, caplog):
+    with pytest.raises(ValueError, match="equator"):
+        _mapdata_at(lat, 14.0)
+    assert "multiple UTM zones" not in caplog.text
 
 
 # ── shipped tag tables ──────────────────────────────────────────────────────

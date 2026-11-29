@@ -145,11 +145,18 @@ class MapData:
             np.array([self.min_y, self.min_y, self.max_y, self.max_y]),
             self.zone_number,
             self.zone_letter,
-            # A margin across the equator gives a northing outside the hemisphere's range.
+            # A margin across the equator gives a northing outside the hemisphere's
+            # range; let it through so the check below can name the problem.
             strict=False,
         )
         self.min_lat, self.max_lat = float(np.min(corners[0])), float(np.max(corners[0]))
         self.min_long, self.max_long = float(np.min(corners[1])), float(np.max(corners[1]))
+        if self.min_lat < 0 < self.max_lat:
+            msg = (
+                "The waypoint area crosses the equator; maps spanning both UTM "
+                "hemispheres are not supported."
+            )
+            raise ValueError(msg)
         if self.max_long - self.min_long > 180:
             msg = (
                 "The waypoint area crosses the antimeridian (180 deg longitude); "
