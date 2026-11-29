@@ -787,6 +787,32 @@ def test_upload_gpx_rejects_oversized_track(app_client):
     assert "km" in resp.get_data(as_text=True)
 
 
+_TWO_WPT_GPX = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">\n'
+    '  <wpt lat="50.0" lon="14.0"/>\n'
+    '  <wpt lat="50.001" lon="14.001"/>\n'
+    "</gpx>"
+)
+
+
+@pytest.mark.parametrize(
+    ("content", "options"),
+    [
+        (b"not xml", "{}"),
+        (b'<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"/>', "{}"),
+        (_TWO_WPT_GPX.encode(), '{"grid_margin": "abc"}'),
+    ],
+)
+def test_upload_gpx_bad_input_is_a_client_error(app_client, content, options):
+    client, tmp_path = app_client
+    data = {"file": (io.BytesIO(content), "bad.gpx"), "options": options}
+    resp = client.post("/api/upload_gpx", data=data, content_type="multipart/form-data")
+    assert resp.status_code == 400
+    assert "error" in resp.get_json()
+    assert not list(tmp_path.glob("*.mapdata"))
+
+
 # ── virtual way IDs ───────────────────────────────────────────────────────────
 
 

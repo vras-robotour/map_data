@@ -24,6 +24,7 @@ from flask import (
     send_file,
 )
 from flask.typing import ResponseReturnValue
+from gpxpy.gpx import GPXException
 from werkzeug.exceptions import HTTPException
 
 from map_data.annotations import apply_way_and_tag_edits
@@ -403,8 +404,8 @@ def upload_gpx() -> Response:
     Raises
     ------
     werkzeug.exceptions.HTTPException
-        400 if the file, ``name`` or ``options`` is invalid or the area is
-        too large. 429 if two Overpass fetches already run. 503 if Overpass is
+        400 if the file (not a GPX, or no points), ``name`` or ``options`` is
+        invalid or the area is too large. 429 if two Overpass fetches already run. 503 if Overpass is
         unreachable. 500 if parsing fails or on an unexpected error.
 
     """
@@ -440,13 +441,16 @@ def upload_gpx() -> Response:
         file.save(gpx_tmp_path)
 
         try:
-            md = MapData(
-                str(gpx_tmp_path),
-                coords_type="file",
-                grid_margin=grid_margin,
-                obstacle_radius=obstacle_radius,
-                buffer_widths=buffer_widths,
-            )
+            try:
+                md = MapData(
+                    str(gpx_tmp_path),
+                    coords_type="file",
+                    grid_margin=grid_margin,
+                    obstacle_radius=obstacle_radius,
+                    buffer_widths=buffer_widths,
+                )
+            except (TypeError, ValueError, GPXException) as e:
+                abort(400, f"Invalid GPX or options: {e}")
             area_km2 = _bbox_area_km2(md.min_lat, md.min_long, md.max_lat, md.max_long)
             if area_km2 > MAX_FETCH_AREA_KM2:
                 abort(
