@@ -6,6 +6,7 @@ a copy of the module imported against stubbed ROS packages (as test_osm_cloud do
 """
 
 import importlib
+import os
 import sys
 import threading
 import uuid
@@ -336,3 +337,25 @@ def test_a_fix_without_a_position_is_not_the_robots(status, kept):
     msg = SimpleNamespace(latitude=0.0, longitude=0.0, status=SimpleNamespace(status=status))
     stubbed.RoutePlanner._fix_cb(node, msg)
     assert (node._fix is msg) is kept
+
+
+def test_a_reloaded_map_drops_the_planners_of_the_old_one(footway_network_mapdata):
+    """Planners hit only for the cached MapData object, so older ones only hold memory."""
+    path, _, _ = footway_network_mapdata
+    node = SimpleNamespace(
+        annotations="none",
+        traversability_file="",
+        exclude_highway=["steps"],
+        _map_cache=None,
+        _planner_cache={"old": object()},
+        get_logger=MagicMock,
+    )
+    first = stubbed.RoutePlanner._load_map(node, path)
+    node._planner_cache["current"] = object()
+    assert stubbed.RoutePlanner._load_map(node, path) is first  # a cache hit keeps them
+    assert "current" in node._planner_cache
+
+    st = path.stat()
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    assert stubbed.RoutePlanner._load_map(node, path) is not first
+    assert node._planner_cache == {}

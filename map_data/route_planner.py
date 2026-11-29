@@ -415,6 +415,8 @@ class RoutePlanner(Node):
         )
         self.get_logger().info(load_summary(path, md, store, ann, self.exclude_highway, trav_path))
         self._map_cache = (key, mtime, md)
+        # Planners hit only for the cached MapData object, so the old ones can never hit again.
+        self._planner_cache.clear()
         return md
 
     def _plan(
