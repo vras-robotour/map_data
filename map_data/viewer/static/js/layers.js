@@ -427,6 +427,8 @@ function setPlannerAvailable(available) {
 }
 
 function clearMapData() {
+    _mapDataToken++; // a load still in flight must not repopulate the cleared map
+    if (currentMode !== 'view') setMode('view');
     deselectCurrent();
     if (plannerMode) plannerMode.clearAll();
     if (currentAppMode === 'planner') setAppMode('viewer');
