@@ -327,3 +327,12 @@ def test_goal_topic_is_volatile(make_node):
     node = make_node()
     qos = node.subscriptions["~/goal"]
     assert getattr(qos, "durability", None) != stubbed.QoSDurabilityPolicy.TRANSIENT_LOCAL
+
+
+@pytest.mark.parametrize(("status", "kept"), [(-1, False), (0, True), (2, True)])
+def test_a_fix_without_a_position_is_not_the_robots(status, kept):
+    """A driver without a fix may publish placeholder coordinates with status -1."""
+    node = SimpleNamespace(_fix=None, _fix_time=0.0)
+    msg = SimpleNamespace(latitude=0.0, longitude=0.0, status=SimpleNamespace(status=status))
+    stubbed.RoutePlanner._fix_cb(node, msg)
+    assert (node._fix is msg) is kept

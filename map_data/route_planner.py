@@ -94,7 +94,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from ros2_numpy import numpify
-from sensor_msgs.msg import NavSatFix
+from sensor_msgs.msg import NavSatFix, NavSatStatus
 from std_msgs.msg import String
 from tf2_msgs.msg import TFMessage
 from tf2_ros import Buffer, TransformException
@@ -248,7 +248,12 @@ class RoutePlanner(Node):
 
     # ------------------------------------------------------------------ inputs
     def _fix_cb(self, msg: NavSatFix) -> None:
-        if np.isfinite(msg.latitude) and np.isfinite(msg.longitude):
+        # As the viewer's _has_position: a no-fix message may carry placeholder coordinates.
+        if (
+            msg.status.status >= NavSatStatus.STATUS_FIX
+            and np.isfinite(msg.latitude)
+            and np.isfinite(msg.longitude)
+        ):
             self._fix = msg
             self._fix_time = time.monotonic()
 
