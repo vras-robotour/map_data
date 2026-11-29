@@ -54,7 +54,7 @@ class RRTStar:
         rng: random.Random | None = None,
     ) -> None:
         """
-        Set up the tree at *start*; :meth:`find_path` grows it.
+        Set up the tree at *start*; `find_path` grows it.
 
         Parameters
         ----------
@@ -179,7 +179,7 @@ class RRTStar:
         Return ``True`` if *point* itself sits on an obstacle or a blocked cell.
 
         Used only to reject a freshly steered point before its segment from
-        the nearest node is costed (:meth:`_segment_cost` already re-checks
+        the nearest node is costed (`_segment_cost` already re-checks
         every cell the segment crosses, including this endpoint).
         """
         if self.obstacles_tree and len(
@@ -466,7 +466,7 @@ class RRTStar:
         """
         Walk the parent chain from *goal_idx* back to the root and return the path.
 
-        Not simplified: :meth:`~map_data.pathsolver.replan.ReplanPath._post_process_path`
+        Not simplified: `_post_process_path`
         runs a collision-checked Douglas-Peucker pass over the whole route.
         """
         path = []

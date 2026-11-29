@@ -102,7 +102,7 @@ def get_mapdata() -> ResponseReturnValue:
     Return a mapdata file, with its way edits applied, as a GeoJSON FeatureCollection.
 
     Query: ``file``. The serialized document is cached by
-    :func:`~map_data.viewer.cache.mapdata_geojson_cached` under the map's
+    `mapdata_geojson_cached` under the map's
     signature and the store's digest, which is also the ``ETag``: a matching
     ``If-None-Match`` gets a 304. 400 if ``file`` is missing, 404 if the file
     doesn't exist.
@@ -134,7 +134,7 @@ def _free_mapdata_path(data_dir: Path, stem: str, *, reserve: bool = False) -> P
 
     A name is taken by an existing map, a leftover annotation store (which
     would otherwise be applied to the new map) or a path in
-    :data:`_reserved_paths`. With *reserve*, the returned path is added there;
+    `_reserved_paths`. With *reserve*, the returned path is added there;
     the caller must discard it once the map is written or abandoned.
     """
     dest, counter = data_dir / f"{stem}.mapdata", 1
@@ -152,7 +152,7 @@ def _free_mapdata_path(data_dir: Path, stem: str, *, reserve: bool = False) -> P
 
 
 def _release_mapdata_path(path: Path) -> None:
-    """Drop *path* from :data:`_reserved_paths` (no-op if absent)."""
+    """Drop *path* from `_reserved_paths` (no-op if absent)."""
     with _reserved_paths_lock:
         _reserved_paths.discard(path)
 
@@ -187,8 +187,8 @@ _fetch_tasks: dict[str, dict[str, Any]] = {}
 _overpass_slots = threading.BoundedSemaphore(2)
 
 #: How long a terminal ("done"/"failed") fetch task is retained, in seconds,
-#: before it is evicted -- either by a poll in :func:`fetch_area_status` or by
-#: the sweep in :func:`fetch_area`.
+#: before it is evicted -- either by a poll in `fetch_area_status` or by
+#: the sweep in `fetch_area`.
 FETCH_TASK_RETENTION_S = 60.0
 
 
@@ -207,7 +207,7 @@ def _stamp_or_evict_if_stale(task_id: str, task: dict[str, Any], now: float) -> 
 
 
 class _FetchFailed(Exception):
-    """Raised by :func:`_query_parse_save` when the Overpass query or parse step fails."""
+    """Raised by `_query_parse_save` when the Overpass query or parse step fails."""
 
     def __init__(self, stage: str, error: str) -> None:
         """*stage* is ``"query"`` or ``"parse"``, letting callers pick an appropriate response."""
@@ -224,7 +224,7 @@ def _query_parse_save(
     """
     Query Overpass, parse the result into *md*, and save it to *out_path*.
 
-    Saved to the next free name instead if *out_path* exists by then (:func:`_publish_mapdata`).
+    Saved to the next free name instead if *out_path* exists by then (`_publish_mapdata`).
 
     *progress_cb* goes to ``md.run_queries``; *on_parse_start* is called
     once querying succeeds.
@@ -261,7 +261,7 @@ def _query_parse_save(
 
 def _run_fetch_task(task_id: str, md: MapData, out_path: Path) -> None:
     """
-    Fetch, parse, and save OSM data for a bounding box; the target of :func:`fetch_area`'s thread.
+    Fetch, parse, and save OSM data for a bounding box; the target of `fetch_area`'s thread.
 
     *md* is the unqueried map of the box. Progress goes to
     ``_fetch_tasks[task_id]``: ``"querying"`` (with a ``"detail"``),
@@ -296,18 +296,18 @@ def _run_fetch_task(task_id: str, md: MapData, out_path: Path) -> None:
 @bp.route("/api/fetch_area", methods=["POST"])
 def fetch_area() -> Response:
     """
-    Start a background OSM fetch for a lat/lon bounding box; poll :func:`fetch_area_status`.
+    Start a background OSM fetch for a lat/lon bounding box; poll `fetch_area_status`.
 
     Parameters (JSON body)
     -----------------------
     min_lat, min_lon, max_lat, max_lon : float
         WGS84 box, min < max on each axis, at most
-        :data:`~map_data.viewer.routes.common.MAX_FETCH_AREA_KM2`.
+        `MAX_FETCH_AREA_KM2`.
     name : str
         Output stem, sanitized to ``[A-Za-z0-9_-]``; saved as
-        ``<name>.mapdata`` or the next free name (:func:`_free_mapdata_path`).
+        ``<name>.mapdata`` or the next free name (`_free_mapdata_path`).
     grid_margin, obstacle_radius, buffer_widths : optional
-        Passed through to :class:`~map_data.map_data.MapData`.
+        Passed through to `MapData`.
 
     Returns
     -------
@@ -395,9 +395,9 @@ def fetch_area() -> Response:
 @bp.route("/api/fetch_area/<task_id>", methods=["GET"])
 def fetch_area_status(task_id: str) -> Response:
     """
-    Return the task record of a :func:`fetch_area` job (see :func:`_run_fetch_task`).
+    Return the task record of a `fetch_area` job (see `_run_fetch_task`).
 
-    A finished task is kept for :data:`FETCH_TASK_RETENTION_S` after it is
+    A finished task is kept for `FETCH_TASK_RETENTION_S` after it is
     first seen finished; 404 for an unknown or evicted *task_id*.
     """
     task = _fetch_tasks.get(task_id)
@@ -413,7 +413,7 @@ def upload_gpx() -> Response:
     Build and save a map around an uploaded GPX track, synchronously.
 
     The GPX itself is only kept in a temp directory. The map is saved as
-    ``<name>.mapdata`` or the next free name (:func:`_free_mapdata_path`).
+    ``<name>.mapdata`` or the next free name (`_free_mapdata_path`).
 
     Parameters (multipart form)
     -----------------------------
@@ -423,7 +423,7 @@ def upload_gpx() -> Response:
         Output stem, sanitized to ``[A-Za-z0-9_-]``; default the upload's stem.
     options : str, optional
         JSON object with optional ``grid_margin``, ``obstacle_radius`` and
-        ``buffer_widths``, passed through to :class:`~map_data.map_data.MapData`.
+        ``buffer_widths``, passed through to `MapData`.
 
     Returns
     -------
@@ -517,7 +517,7 @@ def upload_mapdata() -> Response:
     Save an uploaded ``.mapdata`` file to the data directory.
 
     Saved as ``<stem>.mapdata`` (lower-case extension, as the file list matches it
-    case-sensitively) or the next free name (:func:`_free_mapdata_path`);
+    case-sensitively) or the next free name (`_free_mapdata_path`);
     it is validated under a temp name, so an unloadable file never appears in the
     list. Returns ``{"filename": ...}``, the name saved under; 400 for a missing,
     misnamed or unloadable file.

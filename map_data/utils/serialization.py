@@ -112,7 +112,7 @@ def atomic_write_text(path: str | Path, text: str) -> None:
 
 
 def atomic_write_json(path: str | Path, data: Any, **dump_kwargs: Any) -> None:
-    """Dump JSON to ``path`` via :func:`atomic_write_text`."""
+    """Dump JSON to ``path`` via `atomic_write_text`."""
     # dumps, not dump: json.dump streams via the pure-Python encoder, ~3x slower.
     atomic_write_text(path, json.dumps(data, **dump_kwargs))
 

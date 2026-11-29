@@ -44,7 +44,7 @@ def resolve_data_file(name: str, data_dir: str | Path | None = None) -> Path | N
 
 def resolve_client_data_file(name: str, data_dir: str | Path | None = None) -> Path | None:
     """
-    :func:`resolve_data_file` for a *name* from a remote client, which may not leave the
+    `resolve_data_file` for a *name* from a remote client, which may not leave the
     data directories: only a relative path without ``..`` inside *data_dir* (default: the
     package ``data/``) or the package ``demo/``. Symlinks there are followed, wherever they
     point: a colcon ``--symlink-install`` links the installed maps to the source tree.

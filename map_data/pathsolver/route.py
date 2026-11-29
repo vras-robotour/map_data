@@ -1,13 +1,13 @@
 """
-Plan a route through lat/lon waypoints on a :class:`~map_data.map_data.MapData`.
+Plan a route through lat/lon waypoints on a `MapData`.
 
 This is the headless core of the viewer's *Planner* screen
 (``POST /api/create_replan``): the same graph ("Paths only") and grid
 ("All terrain") planners, the same parameters, but callable from a script,
 the ``map_data_plan`` CLI or the ``route_planner`` ROS action server. The
-viewer route delegates to :func:`plan_route` so both stay in sync.
+viewer route delegates to `plan_route` so both stay in sync.
 
-Failures are reported through :class:`RoutePlanningError` with a machine
+Failures are reported through `RoutePlanningError` with a machine
 readable ``reason`` instead of a bare ``None``:
 
 ``too_few_points``
@@ -21,7 +21,7 @@ readable ``reason`` instead of a bare ``None``:
     the grid planner found no path;
 ``start_blocked`` / ``goal_blocked``
     a grid leg starts or ends inside an obstacle, with no free cell within
-    :data:`~map_data.pathsolver.replan.SNAP_RADIUS_M`;
+    `SNAP_RADIUS_M`;
 ``cancelled``
     the grid planner was cancelled through its ``transfer_id``;
 ``start_outside_map`` / ``goal_outside_map``
@@ -29,7 +29,7 @@ readable ``reason`` instead of a bare ``None``:
 ``grid_too_large``
     the requested grid would exceed ``max_grid_cells`` cells;
 ``route_too_long``
-    the route would have more than :data:`MAX_ROUTE_POINTS` vertices;
+    the route would have more than `MAX_ROUTE_POINTS` vertices;
 ``bad_parameter``
     an unknown ``algorithm`` / ``sub_algorithm``, ``cell_size`` not finite and above zero,
     ``inflate_obstacles`` negative or not finite, or ``spacing`` not finite.
@@ -103,11 +103,11 @@ class RouteResult:
     #: Route length in metres.
     length_m: float
     #: Distance (m) each requested waypoint is snapped by the graph planner
-    #: (:meth:`GraphPlanner.snap_distances`: onto the network all waypoints reach, so
+    #: (`GraphPlanner.snap_distances`: onto the network all waypoints reach, so
     #: possibly past a nearer isolated way); empty for the grid planners.
     snap_distances: list[float] = field(default_factory=list)
     #: ``True`` when the route differs from the polyline through the requested
-    #: waypoints by more than :data:`SIGNIFICANT_CHANGE_TOLERANCE` anywhere.
+    #: waypoints by more than `SIGNIFICANT_CHANGE_TOLERANCE` anywhere.
     changed: bool = True
     algorithm: str = GRAPH_ALGORITHM
 
@@ -172,9 +172,9 @@ def _grid_bbox(
     md: MapData, utm_path: np.ndarray
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     """
-    Planning box: the waypoints' bbox plus :data:`GRID_MARGIN_M`, clipped to the map.
+    Planning box: the waypoints' bbox plus `GRID_MARGIN_M`, clipped to the map.
 
-    A side where a waypoint lies on or past the map edge (:func:`check_in_map` lets start
+    A side where a waypoint lies on or past the map edge (`check_in_map` lets start
     and goal be up to ``OUTSIDE_MAP_TOLERANCE_M`` off) keeps its full margin instead, so
     the grid always contains every waypoint (its high edge is exclusive).
     """
@@ -219,7 +219,7 @@ def check_in_map(
 
 def goal_plan_kwargs(goal: Any, defaults: Mapping[str, Any]) -> dict[str, Any]:
     """
-    :func:`plan_route` keyword arguments for a ``PlanRoute`` action goal.
+    `plan_route` keyword arguments for a ``PlanRoute`` action goal.
 
     An empty or zero ``algorithm``, ``highway_types``, ``spacing``, ``max_snap_distance``,
     ``cell_size`` or ``inflate_obstacles`` takes the value of that name in *defaults* (the
@@ -275,11 +275,11 @@ def plan_route(
     value fails with ``bad_parameter``.
 
     ``spacing`` > 0 resamples the result so waypoints are at most that far
-    apart (a waypoint follower wants a few metres; below :data:`MIN_SPACING_M`
+    apart (a waypoint follower wants a few metres; below `MIN_SPACING_M`
     fails with ``bad_parameter``). ``changed`` and
     ``snap_distances`` are computed before resampling.
 
-    ``planner`` lets a caller reuse a prebuilt :class:`GraphPlanner` for ``md``
+    ``planner`` lets a caller reuse a prebuilt `GraphPlanner` for ``md``
     (building the graph costs ~0.3 s, planning on it ~1 ms); it must have been
     built for the same ``highway_types`` and ``max_snap_distance``.
 
@@ -307,12 +307,12 @@ def plan_route(
     weights (``length * (1 + cost)``). ``None`` takes
     ``config/planner_defaults.yaml``, as does ``None`` for ``cell_size``,
     ``inflate_obstacles``, ``simplify_path``, ``smooth_path`` and ``grid_cost_weight``
-    (see :func:`~map_data.pathsolver.replan.grid_defaults`).
+    (see `grid_defaults`).
 
     A first or last point more than ``outside_map_tolerance`` metres outside the map's
-    area fails with ``start_outside_map`` / ``goal_outside_map`` (see :func:`check_in_map`).
+    area fails with ``start_outside_map`` / ``goal_outside_map`` (see `check_in_map`).
 
-    Raises :class:`RoutePlanningError` on failure.
+    Raises `RoutePlanningError` on failure.
     """
     highway_types = list(highway_types) if highway_types else ["footway"]
     if cell_size is None:

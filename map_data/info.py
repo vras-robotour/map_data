@@ -19,7 +19,7 @@ def _footway_centerline_length(way: Way, md: MapData) -> float:
     Length of a footway's centerline in metres.
 
     Saved footways are buffered, so ``line.length`` is a perimeter. Uses
-    :meth:`MapData.centre_line`, else inverts the round-capped buffer formulas
+    `MapData.centre_line`, else inverts the round-capped buffer formulas
     (``P = 2L + pi*w``, ``A = L*w + pi*w^2/4`` give ``L = sqrt(P^2 - 4*pi*A) / 2``).
     """
     line = way.line

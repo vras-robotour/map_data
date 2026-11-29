@@ -34,7 +34,7 @@ earth_frame, local_frame : str
     ECEF and local frames for ``route_local`` (``FP_ECEF`` -> ``FP_ENU0``).
 algorithm, highway_types, spacing, max_snap_distance, cell_size, inflate_obstacles
     Planner defaults for goals that leave the field empty/zero
-    (:func:`~map_data.pathsolver.route.goal_plan_kwargs`).
+    (`goal_plan_kwargs`).
 simplify_path, smooth_path : bool
     Used for ``~/goal`` goals only: a PlanRoute goal's bools are taken as sent.
     They are also the initial state of the viewer's planner toggles.
@@ -59,7 +59,7 @@ fix_max_age : float
     Seconds after which the last fix is considered stale (default 10 s, 0 = never).
 
 The eight planner parameters (``algorithm`` ... ``smooth_path``, see
-:data:`PLANNER_PARAMETERS`) are read on every goal, so ``ros2 param set`` applies to
+`PLANNER_PARAMETERS`) are read on every goal, so ``ros2 param set`` applies to
 the next one, and their names are a stable interface for clients such as the viewer.
 The other parameters are read at startup: setting one at runtime is refused.
 ``cell_size``, ``inflate_obstacles``, ``simplify_path`` and ``smooth_path`` default to
@@ -68,11 +68,11 @@ The other parameters are read at startup: setting one at runtime is refused.
 Cancelling a PlanRoute goal stops its grid search (the goal UUID is its
 ``transfer_id``); the goal ends as canceled with reason ``cancelled``.
 
-Besides the :mod:`~map_data.pathsolver.route` reasons, a goal fails with ``busy`` (a
+Besides the `route` reasons, a goal fails with ``busy`` (a
 PlanRoute goal during another plan; a ``~/goal`` waits for it instead),
 ``no_fix``, ``file_not_found`` or ``internal_error`` (a bug, logged with its traceback).
 A goal may only name files inside ``data_dir`` (``mapdata_file``) and ``mission_dir``
-(``save_gpx``); one with more than :data:`MAX_GOAL_WAYPOINTS` waypoints is rejected.
+(``save_gpx``); one with more than `MAX_GOAL_WAYPOINTS` waypoints is rejected.
 """
 
 from __future__ import annotations

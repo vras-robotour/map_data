@@ -22,7 +22,7 @@ def create_gpx_track(
     Serialize ``[(lat, lon[, ele]), ...]`` as a GPX 1.1 track (``<trk>``).
 
     Track points keep their order, which is what a waypoint follower needs;
-    :func:`create_gpx_content` writes the same points as bare ``<wpt>``
+    `create_gpx_content` writes the same points as bare ``<wpt>``
     elements instead.
     """
     gpx = gpxpy.gpx.GPX()

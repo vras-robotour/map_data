@@ -31,7 +31,7 @@ def _validated_annotation_body(filename: str) -> dict[str, Any]:
     ``properties`` an object whose ``width``, if any, is a positive number.
     The geometry must be a ``LineString``, ``Polygon`` or ``MultiPolygon``
     and is trial-converted to the map's UTM zone, as
-    :func:`~map_data.annotations.merge_annotations` does on every load, so
+    `merge_annotations` does on every load, so
     one that cannot be converted never reaches the store.
 
     Raises
@@ -84,9 +84,9 @@ def add_annotation() -> ResponseReturnValue:
     Add a freehand annotation (a drawn obstacle or path) to ``store["annotations"]``.
 
     Query: ``file``; JSON body ``geometry``, ``type`` and ``properties``
-    (see :func:`_validated_annotation_body`). Returns the annotation, with a
+    (see `_validated_annotation_body`). Returns the annotation, with a
     new ``id``, and 201; 400 if ``file`` or the body is invalid.
-    :func:`~map_data.annotations.merge_annotations` turns it into a ``Way``.
+    `merge_annotations` turns it into a ``Way``.
     """
     filename = _require_args("file")
     body = _validated_annotation_body(filename)

@@ -80,11 +80,11 @@ MAX_ACTIVE_TRANSFERS = 4
 
 
 class TooManyTransfers(RuntimeError):
-    """Raised by :meth:`WormholeManager.create_transfer` when :data:`MAX_ACTIVE_TRANSFERS` run."""
+    """Raised by `WormholeManager.create_transfer` when `MAX_ACTIVE_TRANSFERS` run."""
 
 
 class WormholeExited(RuntimeError):
-    """Raised by :meth:`WormholeManager.get_transfer_code` when ``wormhole`` exits first."""
+    """Raised by `WormholeManager.get_transfer_code` when ``wormhole`` exits first."""
 
 
 class WormholeManager:
@@ -112,12 +112,12 @@ class WormholeManager:
         Start a ``wormhole send`` subprocess for *gpx_data* and return its transfer ID.
 
         *gpx_data* is written to a temp directory that lives until the
-        process exits (:meth:`_capture_wormhole_code_thread`).
+        process exits (`_capture_wormhole_code_thread`).
 
         Raises
         ------
         TooManyTransfers
-            If :data:`MAX_ACTIVE_TRANSFERS` transfers are already running.
+            If `MAX_ACTIVE_TRANSFERS` transfers are already running.
         RuntimeError
             If the ``wormhole`` subprocess fails to start.
         """
@@ -127,7 +127,7 @@ class WormholeManager:
             return self._start_transfer(gpx_data)
 
     def _start_transfer(self, gpx_data: str) -> str:
-        """Spawn the subprocess and its capture thread; :meth:`create_transfer` holds the lock."""
+        """Spawn the subprocess and its capture thread; `create_transfer` holds the lock."""
         transfer_id = str(uuid.uuid4())
         temp_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         file_path = Path(temp_dir.name) / "path.gpx"
@@ -168,9 +168,9 @@ class WormholeManager:
 
         Reads the subprocess's output until the ``"Wormhole code is: ..."``
         line, records it on ``active_transfers[transfer_id]["code"]`` and
-        sets its ``"code_ready"`` event (waking up :meth:`get_transfer_code`),
+        sets its ``"code_ready"`` event (waking up `get_transfer_code`),
         then waits (up to 600 s, then kills it) for the process to exit.
-        Always calls :meth:`_cleanup_transfer` on exit (success, failure, or
+        Always calls `_cleanup_transfer` on exit (success, failure, or
         exception), setting ``"code_ready"`` first so a waiter wakes up at once
         when the process exits without a code.
         """
@@ -228,7 +228,7 @@ class WormholeManager:
         Kill an active transfer's ``wormhole`` subprocess.
 
         Bookkeeping and the temp directory are still cleaned up by
-        :meth:`_capture_wormhole_code_thread` observing the process exit.
+        `_capture_wormhole_code_thread` observing the process exit.
 
         Returns
         -------
@@ -263,7 +263,7 @@ def create_wormhole() -> ResponseReturnValue:
 
     Waits up to 15 s for the wormhole code, cancelling the transfer if it
     does not come. Returns ``{"success": true, "code": ..., "transfer_id": ...}``;
-    400 if ``gpx`` is missing or not a string, 429 if :data:`MAX_ACTIVE_TRANSFERS`
+    400 if ``gpx`` is missing or not a string, 429 if `MAX_ACTIVE_TRANSFERS`
     transfers run, 500 if no code came in time (or ``wormhole`` exited first, with its
     last output line) or on an error.
     """

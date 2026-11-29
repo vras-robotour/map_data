@@ -3,9 +3,9 @@ Open walkable areas (pedestrian squares) for the graph planner.
 
 A pedestrian square is mapped as a closed ``area=yes`` way, i.e. by its outline
 only. Routed as a chain of nodes like any other way, it makes a route walk the
-rim of the square instead of crossing it. :class:`WalkableArea` keeps the
+rim of the square instead of crossing it. `WalkableArea` keeps the
 polygon and lets the planner cross it: between two of its *entries* (network
-nodes on, inside or within :data:`ENTRY_TOLERANCE` of the area) it prices the
+nodes on, inside or within `ENTRY_TOLERANCE` of the area) it prices the
 shortest path that stays inside the polygon, holes included.
 
 Such a path bends only at reflex corners of the outline and at hole vertices,

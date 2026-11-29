@@ -1,7 +1,7 @@
 """
 The JSON annotation store and the way-edit pipeline.
 
-The pipeline rebuilds a :class:`~map_data.utils.way.Way`'s ``nodes`` and
+The pipeline rebuilds a `Way`'s ``nodes`` and
 ``line`` from stored edits (deleted/moved/added/split nodes), for both
 ``LineString`` ways and buffered-``Polygon`` ways.
 """
@@ -124,7 +124,7 @@ def annotation_store(path: str) -> Iterator[dict[str, Any]]:
     The per-path lock is held across load -> mutate -> save, so concurrent
     edits cannot overwrite each other. The store is written (atomically)
     only when the body exits normally; if it raises (including ``abort()``)
-    nothing is saved. An unreadable store raises :class:`AnnotationStoreError`
+    nothing is saved. An unreadable store raises `AnnotationStoreError`
     before the body runs, so it is never overwritten.
     """
     with _annotation_locks.setdefault(path, threading.RLock()):
@@ -283,7 +283,7 @@ def _rebuild_polygon(
     A closed barrier (except a linear one such as a fence), or a closed
     ``area=yes`` way, is a flat area rebuilt directly from *utm_coords*
     (keeping *geom*'s holes while they still fit inside);
-    anything else is a centerline re-buffered by :func:`_buffer_radius`. For a
+    anything else is a centerline re-buffered by `_buffer_radius`. For a
     closed way that is not flat, *utm_coords* is closed in place.
 
     Raises
@@ -333,7 +333,7 @@ def split_way(
 
     A ``LineString`` way is cut along its own coordinates; a buffered
     ``Polygon`` way's centerline is rebuilt from *nodes_cache* and each
-    segment re-buffered by :func:`_buffer_radius`. Returns ``[way]``
+    segment re-buffered by `_buffer_radius`. Returns ``[way]``
     unchanged when there is nothing to split: no *split_nids*, no geometry
     or nodes, a closed way, or fewer than two resulting segments. Split IDs
     at the first or last node are ignored.
@@ -353,7 +353,7 @@ def split_way(
         and detached split ends.
     detached : dict of {int: int}, optional
         Split node ID -> synthetic node ID that starts the following segment
-        instead (see :func:`get_detached_node_ids`).
+        instead (see `get_detached_node_ids`).
 
     Returns
     -------
@@ -472,7 +472,7 @@ def apply_node_position_overrides(
     Each node's position comes from *overrides*, else *nodes_cache*, else
     ``way.line`` (least reliable: a ``Polygon``'s ring is the buffer
     outline, not the centerline). A ``LineString`` is rebuilt from the new
-    coordinates, a ``Polygon`` by :func:`_rebuild_polygon`. A way without
+    coordinates, a ``Polygon`` by `_rebuild_polygon`. A way without
     nodes (a point barrier) is translated so its centroid lands on the
     first override.
 
@@ -592,7 +592,7 @@ def geojson_geom_to_utm(
     """
     Convert a lon/lat GeoJSON ``LineString``/``Polygon``/``MultiPolygon`` to Shapely UTM.
 
-    Inverse of :func:`geom_to_geojson`; ``None`` for any other type. Every
+    Inverse of `geom_to_geojson`; ``None`` for any other type. Every
     point is forced into the given zone, so the result matches the map's
     zone wherever it lies.
     """
@@ -715,7 +715,7 @@ def rebuild_way_without_nodes(
 
     A ``LineString`` keeps the coordinates of the remaining nodes (re-closed
     if the way was closed). A ``Polygon`` is rebuilt from the remaining
-    nodes' *nodes_cache* positions by :func:`_rebuild_polygon`, falling back
+    nodes' *nodes_cache* positions by `_rebuild_polygon`, falling back
     to the bare centerline if re-buffering fails.
 
     Parameters

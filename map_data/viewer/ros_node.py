@@ -5,7 +5,7 @@ ROS 2 side of the viewer's Tracker mode.
 JSON-serialisable telemetry deltas (``get_telemetry``, with ``snapshot`` on connect) that
 ``app.py`` pushes to the browser over Socket.IO. Every topic is a parameter; an empty
 topic disables the feature and hides its UI row. The parameters come from a config file
-(see :mod:`.tracker_config`) and the topics and frames can be switched at runtime with
+(see `tracker_config`) and the topics and frames can be switched at runtime with
 ``apply_settings``.
 
 Geometry (paths, goals) may arrive in any TF frame. With ``earth_frame`` set (e.g.
@@ -498,7 +498,7 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         self, names: Sequence[str], timeout: float = 0.5
     ) -> dict[str, Any] | None:
         """
-        Current values of *names* on :attr:`planner_node` (omitting any that are unset).
+        Current values of *names* on `planner_node` (omitting any that are unset).
 
         ``None`` when the node is not on the graph or does not answer within *timeout*
         seconds, so a web request never waits on an absent planner.
@@ -524,7 +524,7 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         """
         Switch topics / frames at runtime: resubscribe and restart the telemetry.
 
-        ``values`` may be a subset of :meth:`settings`. Everything is validated before
+        ``values`` may be a subset of `settings`. Everything is validated before
         anything changes. Returns whether anything changed.
 
         Raises
@@ -615,7 +615,7 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         Telemetry for the periodic broadcast, or None when nothing changed.
 
         The mission geometry is included only when it changed since the last call and
-        the trail as the fixes appended since then (``trail_append``); :meth:`snapshot`
+        the trail as the fixes appended since then (``trail_append``); `snapshot`
         gives a newly connected browser the rest.
         """
         with self._lock:

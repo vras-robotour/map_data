@@ -56,7 +56,7 @@ from .common import (
 @dataclass
 class _ResolvedWay:
     """
-    Result of :func:`_resolve_way`.
+    Result of `_resolve_way`.
 
     Attributes
     ----------
@@ -68,7 +68,7 @@ class _ResolvedWay:
     effective_nodes_cache : dict
         ``md``'s nodes cache plus this way's added nodes and detached split
         ends, with its node moves applied (see
-        :func:`~map_data.edits.edited_nodes_cache`); the raw cache
+        `edited_nodes_cache`); the raw cache
         when ``way`` is ``None``.
 
     """
@@ -90,14 +90,14 @@ def _resolve_way(
 
     The way is a ``copy.copy`` of the cached one, which is never mutated.
     Splitting is left to the callers, which pass the returned
-    ``effective_nodes_cache`` to :func:`~map_data.edits.split_way`.
+    ``effective_nodes_cache`` to `split_way`.
     A way deleted down to nothing skips the added-node and move steps.
 
     Parameters
     ----------
     added_nodes_before_overrides : bool, default False
         Apply added nodes before node moves, so that a move of an added node
-        is applied to the geometry (:func:`~map_data.viewer.routes.ways.get_way`);
+        is applied to the geometry (`get_way`);
         otherwise moves come first.
 
     """
@@ -200,8 +200,8 @@ def _select_segment(
     """
     Narrow *way* down to the single segment named by a virtual *way_id*.
 
-    Shared by :func:`~map_data.viewer.routes.ways.get_way_nodes` and
-    :func:`~map_data.viewer.routes.ways.get_way`. A no-op (returns *way* unchanged) if *way_id*
+    Shared by `get_way_nodes` and
+    `get_way`. A no-op (returns *way* unchanged) if *way_id*
     carries no ``":<index>"`` suffix or the way has no recorded splits.
 
     Returns
@@ -342,7 +342,7 @@ def get_way(way_id: str) -> Response:
     Return an edited way or (``"<id>:<index>"``) way segment as a GeoJSON Feature.
 
     Query: ``file``. Tags and category include the way's tag override; see
-    :func:`~map_data.viewer.helpers.way_feature` for the properties.
+    `way_feature` for the properties.
 
     Raises
     ------
@@ -695,7 +695,7 @@ def hide_way(way_id: str) -> Response:
 @bp.route("/api/ways/<way_id>/show", methods=["PUT"])
 def show_way(way_id: str) -> Response:
     """
-    Undo :func:`hide_way` (no-op if not hidden).
+    Undo `hide_way` (no-op if not hidden).
 
     Query: ``file``. Returns 204; 400 if ``file`` is missing or ``way_id``
     is invalid.
@@ -714,7 +714,7 @@ def show_way(way_id: str) -> Response:
 @bp.route("/api/ways/<way_id>/restore", methods=["PUT"])
 def restore_way(way_id: str) -> Response:
     """
-    Undo :func:`delete_way` for the same way or segment ID (no-op if not deleted).
+    Undo `delete_way` for the same way or segment ID (no-op if not deleted).
 
     Query: ``file``. Returns 204; 400 if ``file`` is missing or ``way_id``
     is invalid.
@@ -738,7 +738,7 @@ def add_way_node() -> Response:
 
     Query: ``file``, ``way_id``; JSON body ``after_node_id`` (may itself be
     synthetic), ``lat``, ``lon``. The node gets the next free negative ID
-    (:func:`~map_data.edits.next_synthetic_node_id`; OSM IDs are
+    (`next_synthetic_node_id`; OSM IDs are
     positive) and is recorded in ``store["added_nodes"]``.
 
     Returns
@@ -790,7 +790,7 @@ def delete_way_node() -> Response:
     Delete a node from a way, or from one ``"<id>:<index>"`` segment of it.
 
     Query: ``file``, ``way_id``, ``node_id``. A node added by
-    :func:`add_way_node` is removed from ``added_nodes`` together with its
+    `add_way_node` is removed from ``added_nodes`` together with its
     move. Any other node, including a detached split end, is recorded in
     ``store["deleted_nodes"]`` under the given ``way_id``, so a segment ID
     deletes it from that segment only. Returns 204; 400 if a parameter is
@@ -835,7 +835,7 @@ def delete_way_node() -> Response:
 @bp.route("/api/way_node/restore", methods=["PUT"])
 def restore_way_node() -> Response:
     """
-    Undo :func:`delete_way_node` for a node recorded in ``deleted_nodes`` (no-op if absent).
+    Undo `delete_way_node` for a node recorded in ``deleted_nodes`` (no-op if absent).
 
     Query: ``file``, ``way_id`` (the same, possibly segment, ID), ``node_id``.
     A removed added node cannot be restored. Returns 204; 400 if a parameter
@@ -917,7 +917,7 @@ def move_way_nodes() -> Response:
 @bp.route("/api/way_nodes/move", methods=["DELETE"])
 def undo_move_way_nodes() -> Response:
     """
-    Undo :func:`move_way_nodes`: discard every node move of a way (no per-node undo).
+    Undo `move_way_nodes`: discard every node move of a way (no per-node undo).
 
     Query: ``file``, ``way_id``. Returns 204; 400 if a parameter is missing
     or invalid.

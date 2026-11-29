@@ -2,8 +2,8 @@
 The viewer's process-wide read caches, keyed on what each answer was computed from
 (file signature, annotation-store digest), never on a clock.
 
-:func:`load_mapdata_cached` keeps parsed ``MapData``, :func:`mapdata_geojson_cached` the
-GeoJSON ``/api/mapdata`` serves, :func:`merged_mapdata_cached` the edited ``MapData``
+`load_mapdata_cached` keeps parsed ``MapData``, `mapdata_geojson_cached` the
+GeoJSON ``/api/mapdata`` serves, `merged_mapdata_cached` the edited ``MapData``
 that export and planning use.
 """
 
@@ -45,7 +45,7 @@ def load_mapdata_cached(path: str) -> MapData:
     return _load(path, _file_signature(path))
 
 
-#: Entries kept per cache below, one per mapdata file like :func:`_load`.
+#: Entries kept per cache below, one per mapdata file like `_load`.
 _CACHE_SIZE = 3
 
 #: cache key -> ``(serialized FeatureCollection, ETag)``, least recently used first.
@@ -99,7 +99,7 @@ def _edited_key(path: str, store: dict[str, Any]) -> tuple[Any, ...]:
 def _lru[V](
     cache: OrderedDict[tuple[Any, ...], V], key: tuple[Any, ...], build: Callable[[], V]
 ) -> V:
-    """Look *key* up in *cache*, building the value on a miss (LRU of :data:`_CACHE_SIZE`)."""
+    """Look *key* up in *cache*, building the value on a miss (LRU of `_CACHE_SIZE`)."""
     with _lock:
         hit = cache.get(key)
         if hit is not None:

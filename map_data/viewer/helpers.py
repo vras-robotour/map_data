@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: Geometries kept by :func:`geom_to_geojson` (a ~4 MB map holds ~3000).
+#: Geometries kept by `geom_to_geojson` (a ~4 MB map holds ~3000).
 _GEOM_CACHE_SIZE = 16384
 
 
@@ -130,10 +130,10 @@ def geom_to_geojson(
 
 def mapdata_to_geojson(map_data: "MapData") -> dict[str, Any]:
     """
-    Convert a :class:`MapData` into one GeoJSON FeatureCollection.
+    Convert a `MapData` into one GeoJSON FeatureCollection.
 
     One Feature per road/footway/barrier/crossroad way (see
-    :func:`way_feature`) plus one Point per waypoint, each with a
+    `way_feature`) plus one Point per waypoint, each with a
     ``"category"`` property. Ways whose geometry cannot be converted are
     skipped.
     """

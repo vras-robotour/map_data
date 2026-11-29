@@ -1,12 +1,12 @@
 """
-Apply a viewer annotation store to a :class:`~map_data.map_data.MapData`.
+Apply a viewer annotation store to a `MapData`.
 
 The viewer keeps every user edit of a map (deleted ways/nodes, splits, moved
 nodes, tag overrides, drawn paths and obstacles) in ``<stem>.annotations.json``
 next to the ``.mapdata`` file. Merging it here, outside the web app, lets
 scripts, ``map_data_plan`` and the ROS nodes use the map the viewer shows.
-:func:`load_mapdata_with_annotations` is the one-call entry point and
-:func:`apply_store` the merge itself.
+`load_mapdata_with_annotations` is the one-call entry point and
+`apply_store` the merge itself.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ DEFAULT_ANNOTATION_WIDTH_M = 1.5
 #: Ways that moved a shared node to within this many degrees (~0.5 m) of each other keep sharing it.
 SAME_SPOT_DEG = 5e-6
 #: An end of a drawn path, or a moved end of any way, this close (m) to another way is
-#: joined to it (:func:`join_ways`); the viewer does not snap, so this is the aim needed.
+#: joined to it (`join_ways`); the viewer does not snap, so this is the aim needed.
 JOIN_DISTANCE_M = 5.0
 #: The junction is an existing node of that way when one is this close (m) to the nearest
 #: point, else a new node on the edge.
@@ -113,7 +113,7 @@ def apply_way_edits(md: MapData, store: dict[str, Any], *, recompute: bool = Tru
     Apply way/node deletions, splits and node position overrides to *md*.
 
     Returns whether the crossroads are stale; with ``recompute=False`` the caller
-    must :meth:`~map_data.map_data.MapData.recompute_crossroads` then (once, after
+    must `recompute_crossroads` then (once, after
     all its passes).
 
     Reassigns ``roads_list``/``footways_list``/``barriers_list`` (and
@@ -265,7 +265,7 @@ def apply_way_edits(md: MapData, store: dict[str, Any], *, recompute: bool = Tru
 def apply_tag_overrides(md: MapData, store: dict[str, Any], *, recompute: bool = True) -> bool:
     """
     Merge ``store["tag_overrides"]`` into the ways, re-sort roads/footways and
-    recompute the crossroads (unless ``recompute=False``, see :func:`apply_way_edits`).
+    recompute the crossroads (unless ``recompute=False``, see `apply_way_edits`).
     Returns whether the crossroads are stale.
 
     Overridden ways are replaced by shallow copies and the way lists are
@@ -297,7 +297,7 @@ def apply_tag_overrides(md: MapData, store: dict[str, Any], *, recompute: bool =
 
 
 def apply_way_and_tag_edits(md: MapData, store: dict[str, Any]) -> None:
-    """:func:`apply_way_edits` then :func:`apply_tag_overrides`, recomputing the crossroads once."""
+    """`apply_way_edits` then `apply_tag_overrides`, recomputing the crossroads once."""
     stale = apply_way_edits(md, store, recompute=False)
     stale = apply_tag_overrides(md, store, recompute=False) or stale
     if stale:
@@ -311,7 +311,7 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
     A ``"path"`` becomes a road or footway (centre line buffered by half its
     ``width``) with synthetic negative node ids in ``md.nodes_cache``; anything
     else becomes a barrier. Adds crossroads where drawn paths meet other ways,
-    then runs :func:`join_ways`. Mutates *md* in place.
+    then runs `join_ways`. Mutates *md* in place.
     """
     zn, zl = md.zone_number, md.zone_letter
     # Below the drawn paths an exported map already carries: an id names one way.
@@ -388,11 +388,11 @@ def join_ways(
 
     - an unshared end node of a drawn path (a way id in *drawn_ids*; merged relation
       chains have negative ids too, so the sign tells nothing), or one *store* moved,
-      to the nearest way within :data:`JOIN_DISTANCE_M`, preferring one of its own
+      to the nearest way within `JOIN_DISTANCE_M`, preferring one of its own
       kind (a footway-only plan never sees the roads);
     - a drawn path and every way its centre line crosses or that ends on it.
 
-    The junction is an existing node of the other way (:data:`JOIN_NODE_M`) or a new
+    The junction is an existing node of the other way (`JOIN_NODE_M`) or a new
     one on its edge, added to the node lists only, so no geometry moves. Segments of
     one original way are never joined to each other. Changed ways are replaced by
     copies; ``md.nodes_cache`` gains the new nodes in place. *xy* is the nodes'
@@ -517,7 +517,7 @@ def apply_store(md: MapData, store: dict[str, Any]) -> MapData:
     Apply every kind of edit in *store* to a copy of *md* and return it.
 
     No pass mutates a ``Way``, a node entry or the waypoints; they rebind the
-    map's attributes, except :func:`merge_annotations`, which appends to the way
+    map's attributes, except `merge_annotations`, which appends to the way
     lists and adds nodes to ``nodes_cache``. A shallow copy with its own
     containers therefore leaves *md* untouched, far cheaper than a deepcopy.
     """
@@ -541,11 +541,11 @@ def load_mapdata_with_annotations(
     """
     Load a ``.mapdata`` file and merge its annotation store.
 
-    ``annotations_path`` defaults to :func:`annotation_path_for`; a missing
-    store yields the unedited map, :data:`NO_ANNOTATIONS` skips it.
+    ``annotations_path`` defaults to `annotation_path_for`; a missing
+    store yields the unedited map, `NO_ANNOTATIONS` skips it.
 
     ``traversability`` is a
-    :class:`~map_data.traversability.TraversabilityRules`, a rule file, or
+    `TraversabilityRules`, a rule file, or
     ``None`` for the package's ``config/traversability.yaml``. It is applied
     after the store, so tag overrides affect it. ``exclude_highway`` values
     become one leading deny rule. Pass an empty iterable *and*
@@ -573,7 +573,7 @@ def edit_mapdata(
     """
     Apply the traversability rules and the annotation store to a freshly built *md*.
 
-    :func:`load_mapdata_with_annotations` for a map not read from a ``.mapdata``
+    `load_mapdata_with_annotations` for a map not read from a ``.mapdata``
     file (see there for the arguments). *source_path* names the default store.
     """
     source_path = Path(source_path)

@@ -4,15 +4,15 @@ Decide from OSM tags which ways the robot may drive on.
 Turns a way's tags into *drive here* / *never drive here* / *drive here
 reluctantly*, from the operator-edited rule file ``config/traversability.yaml``.
 
-The rules are used through :class:`TraversabilityRules` by:
+The rules are used through `TraversabilityRules` by:
 
-* :func:`~map_data.annotations.load_mapdata_with_annotations` drops the
+* `load_mapdata_with_annotations` drops the
   non-traversable ways from the map at load time, so the route planner, the
   intersection rings and the ``osm_cloud`` cost cloud all describe the same
   network;
-* :class:`~map_data.pathsolver.graph_planner.GraphPlanner` filters them again
+* `GraphPlanner` filters them again
   (for callers that pass a raw map) and adds a rule's optional ``cost`` to the
-  ``highway``/``surface`` cost of :mod:`map_data.pathsolver.way_cost` when it
+  ``highway``/``surface`` cost of `map_data.pathsolver.way_cost` when it
   weighs the way's edges, so a "possible but unpleasant" way is taken only
   when the alternative is much longer;
 * the ``route_planner`` and ``osm_cloud`` nodes and the ``map_data_plan`` CLI
@@ -51,7 +51,7 @@ _TOP_KEYS = frozenset({"default", "rules"})
 
 #: Reason reported for ways no rule matched.
 DEFAULT_REASON = "default"
-#: Reason of the rule :meth:`TraversabilityRules.extend` prepends (the excluded
+#: Reason of the rule `TraversabilityRules.extend` prepends (the excluded
 #: ``highway`` values are appended to it, e.g. ``"excluded highway type (steps)"``).
 EXCLUDE_HIGHWAY_REASON = "excluded highway type"
 
@@ -87,7 +87,7 @@ class Verdict:
         to the ``highway``/``surface`` cost from ``planner_defaults.yaml``:
         the graph planner weighs an edge ``(1 + way cost + cost) * length``.
     reason : str
-        The matching rule's ``reason`` (:data:`DEFAULT_REASON` when no rule
+        The matching rule's ``reason`` (`DEFAULT_REASON` when no rule
         matched), for logs and route explanations.
 
     """
@@ -103,7 +103,7 @@ class Rule:
     One ``match`` -> verdict line of the rule file.
 
     ``match`` is normalised to ``{tag key: tuple of accepted values}``; the
-    single value :data:`ANY_VALUE` accepts any value of a present tag. All
+    single value `ANY_VALUE` accepts any value of a present tag. All
     keys of a rule must match (AND).
     """
 
@@ -113,7 +113,7 @@ class Rule:
     reason: str = ""
 
     def matches(self, tags: Mapping[str, Any]) -> bool:
-        """Return ``True`` when every key of :attr:`match` matches *tags*."""
+        """Return ``True`` when every key of `match` matches *tags*."""
         for key, values in self.match:
             if key not in tags:
                 return False
@@ -127,10 +127,10 @@ class Rule:
 @dataclass(frozen=True)
 class TraversabilityRules:
     """
-    An ordered list of :class:`Rule` plus the verdict for unmatched ways.
+    An ordered list of `Rule` plus the verdict for unmatched ways.
 
-    Build one with :meth:`from_file`, :meth:`from_dict` or
-    :func:`load_traversability`; an instance with no rules is the "everything
+    Build one with `from_file`, `from_dict` or
+    `load_traversability`; an instance with no rules is the "everything
     is traversable at cost 0" no-op, which is what ``--no-traversability``
     passes.
     """
@@ -152,7 +152,7 @@ class TraversabilityRules:
             ``{"default": {...}, "rules": [...]}``; ``None`` or ``{}`` yields
             the no-op rules.
         source : str
-            File the mapping came from, kept in :attr:`source` for logs.
+            File the mapping came from, kept in `source` for logs.
 
         Raises
         ------
@@ -276,7 +276,7 @@ class TraversabilityRules:
 
         This is an *extra* on top of the ``highway``/``surface`` cost the
         planners take from ``config/planner_defaults.yaml``
-        (:func:`~map_data.pathsolver.way_cost.way_cost`), for tags those tables
+        (`way_cost`), for tags those tables
         know nothing about.
         """
         return self.evaluate(way.tags).cost
@@ -344,7 +344,7 @@ def load_traversability(
     Parameters
     ----------
     path : TraversabilityRules or str or Path or None
-        A :class:`TraversabilityRules` is returned unchanged (so every caller
+        A `TraversabilityRules` is returned unchanged (so every caller
         can accept "rules or a path"); ``None`` and ``""`` load
         ``config/traversability.yaml`` from the installed package; anything
         else is a path to a rule file.

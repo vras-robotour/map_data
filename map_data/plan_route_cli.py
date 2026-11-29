@@ -61,7 +61,7 @@ def parse_latlon(text: str) -> tuple[float, float]:
 
 
 def annotations_arg(value: str) -> str | None:
-    """``--annotations`` -> ``annotations_path`` for :func:`load_mapdata_with_annotations`."""
+    """``--annotations`` -> ``annotations_path`` for `load_mapdata_with_annotations`."""
     if value in ("", "auto"):
         return None
     if value == NO_ANNOTATIONS:

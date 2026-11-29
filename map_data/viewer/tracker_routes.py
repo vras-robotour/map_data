@@ -1,9 +1,9 @@
 """
 Viewer API for the Tracker's topic settings: read them, switch them live, save them.
 
-The settings live on the running :class:`~map_data.viewer.ros_node.TrackerNode`
+The settings live on the running `TrackerNode`
 (``app.extensions["map_data_tracker"]``) and in its config file
-(``app.config["TRACKER_CONFIG"]``); see :mod:`map_data.viewer.tracker_config`.
+(``app.config["TRACKER_CONFIG"]``); see `map_data.viewer.tracker_config`.
 """
 
 from pathlib import Path

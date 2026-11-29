@@ -72,10 +72,10 @@ def _graph_planner(
     surface_costs: tuple[tuple[str, float], ...] | None,
 ) -> GraphPlanner:
     """
-    The :class:`GraphPlanner` ``plan_route`` would build for these arguments, built once.
+    The `GraphPlanner` ``plan_route`` would build for these arguments, built once.
 
     Keyed on *md*'s identity, which is safe because *md* is the shared,
-    read-only map from :func:`get_merged_mapdata` (a new one after every edit)
+    read-only map from `get_merged_mapdata` (a new one after every edit)
     and the cached planner keeps it alive. Cost tables come as sorted item
     tuples so they can be part of the key.
     """
@@ -94,7 +94,7 @@ def get_planner_defaults() -> Response:
     Return the default path-planning parameters as JSON.
 
     When the viewer runs under ROS and the tracker's ``planner_node`` answers, its
-    :data:`NODE_PLANNER_PARAMETERS` replace the file's values. The viewer only reads
+    `NODE_PLANNER_PARAMETERS` replace the file's values. The viewer only reads
     them: the toggles a plan request sends are what it plans with.
 
     Returns
@@ -277,7 +277,7 @@ def get_cost_grid() -> Response:
     Render the edited map's 1 m traversal-cost grid over a bounding box as one PNG.
 
     Obstacles stay in the grid (as ``inf``) so they are drawn too (see
-    :func:`_cost_grid_image`).
+    `_cost_grid_image`).
 
     Parameters (query string)
     -----------------------------
@@ -285,7 +285,7 @@ def get_cost_grid() -> Response:
         Mapdata filename.
     min_lat, min_lon, max_lat, max_lon : float
         WGS84 box; min < max on each axis, within
-        :data:`~map_data.viewer.routes.common.MAX_GRID_CELLS` 1 m cells.
+        `MAX_GRID_CELLS` 1 m cells.
     highway_costs, surface_costs : str, optional
         JSON-encoded cost-override dicts (str -> finite non-negative number).
     allowed_ways : str, optional
@@ -406,7 +406,7 @@ def get_cost_grid() -> Response:
 @bp.route("/api/cancel_replan", methods=["POST"])
 def cancel_replan_route() -> ResponseReturnValue:
     """
-    Cancel the grid replan started by :func:`create_replan` with the body's ``transfer_id``.
+    Cancel the grid replan started by `create_replan` with the body's ``transfer_id``.
 
     Returns ``{"success": true}`` even for an unknown or finished ID; 400 if
     the body is not JSON or ``transfer_id`` is missing or not a string.
@@ -423,9 +423,9 @@ def cancel_replan_route() -> ResponseReturnValue:
 @bp.route("/api/create_replan", methods=["POST"])
 def create_replan() -> Response:
     """
-    Replan a path on the edited map with :func:`~map_data.pathsolver.route.plan_route`.
+    Replan a path on the edited map with `plan_route`.
 
-    The graph planner is cached per map and parameters (:func:`_graph_planner`).
+    The graph planner is cached per map and parameters (`_graph_planner`).
 
     Parameters (JSON body)
     -----------------------
@@ -436,7 +436,7 @@ def create_replan() -> Response:
     allowed_ways : list of str, default ``["footway"]``
         Highway types the planner may route over.
     transfer_id : str, optional
-        Makes a grid replan cancellable via :func:`cancel_replan_route`.
+        Makes a grid replan cancellable via `cancel_replan_route`.
     algorithm : str, default ``"rrt"``
         ``"graph"`` routes along the ways; ``"astar"``/``"rrt"`` run the grid planner.
     sub_algorithm : str, default ``"astar"``
@@ -445,7 +445,7 @@ def create_replan() -> Response:
         Per-tag cost overrides, for both planners.
     cell_size, inflate_obstacles, simplify_path, smooth_path : optional
         Grid planner settings, defaulting to
-        :func:`~map_data.pathsolver.replan.grid_defaults`; the two sizes are
+        `grid_defaults`; the two sizes are
         bounded by the ``common`` ``*_M`` limits.
     grid_cost_weight : float, optional
         Weight of grid traversal cost vs. path length (grid planner only).
@@ -456,7 +456,7 @@ def create_replan() -> Response:
     -------
     Response
         JSON ``{"retrieveNum": 0 | -1, "newPath": [[lat, lon], ...]}``: ``0``
-        if the path changed (:attr:`~map_data.pathsolver.route.RouteResult.changed`),
+        if the path changed (`changed`),
         ``-1`` if not. On a planning failure ``{"retrieveNum": 1, "newPath": null,
         "status": "cancelled" | "failed", "reason": ...}``.
 
@@ -464,7 +464,7 @@ def create_replan() -> Response:
     ------
     werkzeug.exceptions.HTTPException
         400 if ``points`` or ``file`` is missing, a parameter is invalid, the
-        planning area exceeds :data:`~map_data.viewer.routes.common.MAX_GRID_CELLS`,
+        planning area exceeds `MAX_GRID_CELLS`,
         or there are too few points. 404 if the file doesn't exist.
 
     """

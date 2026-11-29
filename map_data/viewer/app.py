@@ -130,7 +130,7 @@ def _ensure_access_token(host: str, port: int) -> None:
     """
     Give a viewer that listens beyond loopback an access token.
 
-    MAP_DATA_ACCESS_TOKEN wins; otherwise the token in :func:`_token_file` is used, created
+    MAP_DATA_ACCESS_TOKEN wins; otherwise the token in `_token_file` is used, created
     (mode 0600) on first use, so links and cookies survive a restart.
     """
     try:

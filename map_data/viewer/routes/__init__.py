@@ -3,7 +3,7 @@ Flask JSON/GeoJSON API of the map-data viewer/editor.
 
 Files and export, way edits recorded in a per-map annotation store,
 freehand annotations, planning, and robot handoff. Every route is on the
-``viewer`` blueprint of :mod:`~map_data.viewer.routes.common`; importing the
+``viewer`` blueprint of `common`; importing the
 submodules registers them.
 """
 

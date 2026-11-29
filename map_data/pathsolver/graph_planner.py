@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 #: a waypoint's projection and the edge's own nodes often land centimetres apart.
 TOLERANCE = 0.05
 
-#: Longest out-and-back excursion (m) that :func:`_drop_stacked_points` collapses.
+#: Longest out-and-back excursion (m) that `_drop_stacked_points` collapses.
 #: Snapping artefacts are sub-metre; a genuine dead-end visit is far longer, so the
 #: exact figure is not delicate.
 MAX_SPUR_LENGTH = 1.0
@@ -58,7 +58,7 @@ class GraphPlanner:
     Annotation ways (negative ids) are spliced in by projecting their loose ends
     onto the nearest edge. Walkable areas (closed ``area=yes`` or multipolygon
     ways) can be crossed: A* may hop between any two of an area's entries (see
-    :mod:`map_data.pathsolver.walkable_area`), and a waypoint inside an area is
+    `map_data.pathsolver.walkable_area`), and a waypoint inside an area is
     not snapped to its rim.
     """
 
@@ -81,10 +81,10 @@ class GraphPlanner:
         highway_types : list of str, optional
             ``"footway"`` and/or ``"road"``. Defaults to ``["footway"]``.
         max_snap_distance : float
-            A waypoint farther than this from every edge fails :meth:`plan`.
+            A waypoint farther than this from every edge fails `plan`.
         exclude_highway : iterable of str
             ``highway`` values never routed over (stairs by default). Covers raw
-            :meth:`MapData.load` maps; annotated maps have them removed already.
+            `MapData.load` maps; annotated maps have them removed already.
         traversability : TraversabilityRules or str or Path, optional
             Tag rules for which ways are drivable and their extra cost (``None`` =
             ``config/traversability.yaml``). ``exclude_highway`` is folded in.
@@ -282,12 +282,12 @@ class GraphPlanner:
 
         A walkable area is a closed way tagged ``area=yes`` or
         ``type=multipolygon``. Its entries are the graph nodes within
-        :data:`~map_data.pathsolver.walkable_area.ENTRY_TOLERANCE` of it that
+        `ENTRY_TOLERANCE` of it that
         belong to another way or have an edge other than the area's own
         outline: where another way (an adjacent area included) joins it, runs
         inside it or ends next to it, or an annotation is spliced onto it.
         Crossings between them are computed on demand, never added to
-        :attr:`graph`.
+        `graph`.
 
         Returns each area's rim and entry nodes, which its crossings connect.
         """
@@ -352,7 +352,7 @@ class GraphPlanner:
         Weight multiplier of *way*'s edges: ``1 + way cost + rule cost``.
 
         The ``highway``/``surface`` cost comes from the shared tables
-        (:func:`~map_data.pathsolver.way_cost.way_cost`, the grid planner's own
+        (`way_cost`, the grid planner's own
         prices), the extra from a ``cost:`` in the traversability rules. Never
         below 1, which keeps the straight-line A* heuristic admissible.
         """
@@ -378,7 +378,7 @@ class GraphPlanner:
         Find the closest edge (or snap onto edge *edge_idx*) using an STRtree spatial index.
 
         Returns ``((node a, node b, projection, weight factor), distance)``;
-        the factor is the one :meth:`edge_factor` gave that edge, so the two
+        the factor is the one `edge_factor` gave that edge, so the two
         halves a waypoint splits it into are priced like the rest of the way.
         """
         if self._edge_tree is None:
@@ -400,7 +400,7 @@ class GraphPlanner:
         """
         Distance (m) from ``point_utm`` (``[easting, northing]``) to the nearest
         graph edge, 0 inside a walkable area, or ``inf`` when the graph has no
-        edges. :meth:`plan` can snap farther (see :meth:`snap_distances`).
+        edges. `plan` can snap farther (see `snap_distances`).
         """
         point = np.asarray(point_utm, dtype=float)[:2]
         if self._area_at(point) is not None:
@@ -410,10 +410,10 @@ class GraphPlanner:
 
     def snap_distances(self, path_utm: np.ndarray) -> list[float]:
         """
-        Distance (m) each of the ``(N, 2)`` waypoints is snapped by :meth:`plan`: onto
-        an edge of the component they all reach, so up to :data:`MAX_SNAP_DETOUR`
+        Distance (m) each of the ``(N, 2)`` waypoints is snapped by `plan`: onto
+        an edge of the component they all reach, so up to `MAX_SNAP_DETOUR`
         beyond the nearest edge. 0 inside a walkable area, ``inf`` with no edges.
-        These are the distances :meth:`plan` compares against ``max_snap_distance``.
+        These are the distances `plan` compares against ``max_snap_distance``.
         """
         points = [np.asarray(p, dtype=float)[:2] for p in path_utm]
         return [
@@ -425,8 +425,8 @@ class GraphPlanner:
         """
         Per connected component near *point*: ``(distance, nearest edge index)``.
 
-        Only edges within :data:`MAX_SNAP_DETOUR` of the nearest one (and within
-        :attr:`max_snap_distance`) count. Inside a walkable area it is the area's
+        Only edges within `MAX_SNAP_DETOUR` of the nearest one (and within
+        `max_snap_distance`) count. Inside a walkable area it is the area's
         component at distance 0, with no edge (the waypoint is not snapped).
         """
         area = self._area_at(point)
@@ -470,7 +470,7 @@ class GraphPlanner:
         Run A* from *id_s* to *id_g* over the graph plus a local subgraph.
 
         *positions* gives the world coordinate of the two temporary snapped
-        nodes (everything else resolves through :attr:`nodes`); *extra_adj*
+        nodes (everything else resolves through `nodes`); *extra_adj*
         gives their (and their edge endpoints') extra adjacency, and
         *extra_via* the geometry of those extra hops that cross an area. Besides
         the graph's own edges, an entry of a walkable area neighbours the area's
@@ -542,14 +542,14 @@ class GraphPlanner:
             own pose. Only the first: a middle waypoint would become a spur.
         keep_goal : bool
             Append the last waypoint verbatim unless its projection is within
-            :data:`MIN_GOAL_LEG_LENGTH` of it.
+            `MIN_GOAL_LEG_LENGTH` of it.
 
         Returns
         -------
         np.ndarray or None
             ``(M, 2)`` path without stacked points or short spurs, or ``None`` if
             fewer than two waypoints were given, a waypoint is beyond
-            :attr:`max_snap_distance`, or a leg could not be routed.
+            `max_snap_distance`, or a leg could not be routed.
 
         """
         if len(path_utm) < 2:
@@ -678,8 +678,8 @@ def _drop_stacked_points(points: list[np.ndarray]) -> np.ndarray:
     route step off that junction and back again. Both show up in the exported
     route as several points stacked on top of each other.
 
-    Vertices closer than :data:`TOLERANCE` to their predecessor are dropped, and
-    an excursion shorter than :data:`MAX_SPUR_LENGTH` that returns to the vertex
+    Vertices closer than `TOLERANCE` to their predecessor are dropped, and
+    an excursion shorter than `MAX_SPUR_LENGTH` that returns to the vertex
     it started from is collapsed to that vertex. Longer detours are kept: they
     are genuine, e.g. a waypoint on a dead end that has to be visited and left
     the same way.

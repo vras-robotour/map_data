@@ -2,8 +2,8 @@
 QR codes for Robotour goals.
 
 A goal is a QR code with a ``geo:lat,lon`` payload (RFC 5870), formatted by
-:func:`geo_uri` as the robot's ``qr_goal`` node parses it. :func:`qr_svg` renders
-vector art, :func:`qr_png` a bitmap via OpenCV's ``QRCodeEncoder``.
+`geo_uri` as the robot's ``qr_goal`` node parses it. `qr_svg` renders
+vector art, `qr_png` a bitmap via OpenCV's ``QRCodeEncoder``.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def qr_image(text: str, scale: int = 12, caption: str | None = None) -> np.ndarr
     underneath so a printout can also be typed in by hand.
 
     The caption is baked into the pixels here, so it only looks right at the
-    image's own resolution - use :func:`qr_svg` when it will be scaled.
+    image's own resolution - use `qr_svg` when it will be scaled.
     """
     scale = max(1, min(int(scale), MAX_SCALE))
     code = qr_matrix(text)
@@ -88,7 +88,7 @@ def qr_image(text: str, scale: int = 12, caption: str | None = None) -> np.ndarr
 
 
 def qr_png(text: str, scale: int = 12, caption: str | None = None) -> bytes:
-    """PNG bytes of :func:`qr_image`."""
+    """PNG bytes of `qr_image`."""
     ok, buf = cv2.imencode(".png", qr_image(text, scale, caption))
     if not ok:
         raise RuntimeError("PNG encoding failed")

@@ -45,9 +45,9 @@ GRID_DEFAULTS: dict[str, Any] = {
 def grid_defaults() -> dict[str, Any]:
     """
     The grid planner's default settings: ``config/planner_defaults.yaml`` over
-    :data:`GRID_DEFAULTS`, read on every call so file edits apply to the next plan.
+    `GRID_DEFAULTS`, read on every call so file edits apply to the next plan.
 
-    The single source for :class:`ReplanPath`, :func:`~map_data.pathsolver.route.plan_route`,
+    The single source for `ReplanPath`, `plan_route`,
     ``map_data_plan`` and the ``route_planner`` node's parameter defaults.
     """
     cfg = load_config("planner_defaults.yaml")
@@ -97,17 +97,17 @@ class ReplanPath:
     Grid planner (Grid A* or RRT*) over the box ``[low, high)`` around a route.
 
     Legs whose straight segment misses every obstacle are kept as they are; the
-    others are searched on the cost grid built by :meth:`fill_grid` (or lazily, see
-    :meth:`fill_grid_lazily`). Keywords left ``None`` take :func:`grid_defaults`
+    others are searched on the cost grid built by `fill_grid` (or lazily, see
+    `fill_grid_lazily`). Keywords left ``None`` take `grid_defaults`
     and ``config/planner_defaults.yaml``.
 
     Parameters
     ----------
     obstacles : list of shapely geometries, optional
-        Barrier geometries in UTM, impassable except where :meth:`fill_grid` lets
+        Barrier geometries in UTM, impassable except where `fill_grid` lets
         a way through.
     transfer_id : str, optional
-        Id that :func:`cancel_replan_backend` cancels this run by.
+        Id that `cancel_replan_backend` cancels this run by.
     grid_cost_weight : float, optional
         A Grid A* step costs ``length * (1 + cost * grid_cost_weight)``.
     highway_costs, surface_costs : dict of str to float, optional
@@ -127,7 +127,7 @@ class ReplanPath:
     Attributes
     ----------
     failure_reason : str or None
-        Why the last :meth:`replan` returned ``None``: ``"no_path"``,
+        Why the last `replan` returned ``None``: ``"no_path"``,
         ``"start_blocked"``, ``"goal_blocked"`` or ``"cancelled"``.
 
     """
@@ -229,7 +229,7 @@ class ReplanPath:
         -------
         np.ndarray or None
             ``(M, 2)`` route from the first to the last waypoint, post-processed by
-            ``simplify_path``/``smooth_path``; ``None`` with :attr:`failure_reason`
+            ``simplify_path``/``smooth_path``; ``None`` with `failure_reason`
             set to ``"no_path"``, ``"start_blocked"``, ``"goal_blocked"`` or
             ``"cancelled"``.
 
@@ -297,8 +297,8 @@ class ReplanPath:
         self, start: np.ndarray, goal: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray] | None:
         """
-        *start* and *goal* moved off blocked cells (within :data:`SNAP_RADIUS_M`), or
-        ``None`` with :attr:`failure_reason` set when either stays blocked or they lie in
+        *start* and *goal* moved off blocked cells (within `SNAP_RADIUS_M`), or
+        ``None`` with `failure_reason` set when either stays blocked or they lie in
         disconnected free regions, which would otherwise flood the whole grid to fail.
         """
         grid = self._grid()
@@ -411,7 +411,7 @@ class ReplanPath:
 
         ``max_path_dist`` ``None`` takes ``max_path_dist`` from ``planner_defaults.yaml``.
         ``traversability`` drops the ways it refuses and adds its ``cost`` (see
-        :meth:`PathGrid.fill <map_data.pathsolver.grid_constructor.PathGrid.fill>`).
+        `PathGrid.fill <map_data.pathsolver.grid_constructor.PathGrid.fill>`).
         """
         effective = self.path_grid.fill(
             map_data,
@@ -431,7 +431,7 @@ class ReplanPath:
         traversability: "TraversabilityRules | None" = None,
     ) -> None:
         """
-        :meth:`fill_grid`, deferred until the first leg that hits an obstacle needs the
+        `fill_grid`, deferred until the first leg that hits an obstacle needs the
         grid: legs that don't are checked against the obstacle geometries alone, so an
         unobstructed route never pays for building it (~1 s on a large map).
         """

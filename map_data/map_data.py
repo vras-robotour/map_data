@@ -46,7 +46,7 @@ class MapData:
     Parses the waypoints from a GPX file (or a UTM array), downloads the OSM
     features of their bounding box via Overpass and sorts them into
     ``roads_list``, ``footways_list`` and ``barriers_list`` of
-    :class:`~map_data.utils.way.Way`. Needs no ROS.
+    `Way`. Needs no ROS.
 
     Attributes
     ----------
@@ -171,7 +171,7 @@ class MapData:
         self.footways_list: list[Way] = []
         self.barriers_list: list[Way] = []
         self.crossroads_list: list[Way] = []
-        #: ``{reason: count}`` of the last :meth:`apply_traversability` call.
+        #: ``{reason: count}`` of the last `apply_traversability` call.
         self.traversability_removed: dict[str, int] = {}
 
         # Overpass result, held from run_queries until run_parse.
@@ -290,7 +290,7 @@ class MapData:
         """
         Download the bounding box's ways, their nodes and relations, and all nodes.
 
-        One Overpass query; the result is kept for :meth:`run_parse`.
+        One Overpass query; the result is kept for `run_parse`.
 
         Parameters
         ----------
@@ -345,7 +345,7 @@ class MapData:
         Returns
         -------
         int
-            ``0`` on success, ``1`` if :meth:`run_queries` has not succeeded.
+            ``0`` on success, ``1`` if `run_queries` has not succeeded.
 
         """
         if self.osm_data is None:
@@ -393,7 +393,7 @@ class MapData:
         Done at use time, not parse time, because the ``.mapdata`` keeps OSM's
         classification for the viewer. Crossroads are recomputed from the
         remaining ways; per-reason counts are logged and kept in
-        :attr:`traversability_removed`.
+        `traversability_removed`.
 
         Returns
         -------
@@ -439,7 +439,7 @@ class MapData:
         ways cross. A way that still holds a ``LineString`` is returned as-is.
         Returns ``None`` when a node is missing from ``nodes_cache`` or fewer
         than two distinct points remain. *xy* maps node ids to their projected
-        ``[easting, northing]`` (from :meth:`get_points`), for a caller that
+        ``[easting, northing]`` (from `get_points`), for a caller that
         rebuilds many ways: one vectorised projection beats one per node.
         """
         if way.line is not None and way.line.geom_type == "LineString":
@@ -524,7 +524,7 @@ class MapData:
         A crossroad is placed where an annotated centre line crosses another
         way's, at both ends of a stretch where they run together, and at an
         endpoint within ``TOUCH_TOLERANCE`` m of another way. Both sides should
-        be centre lines (:meth:`centre_line`): against buffered geometry a path
+        be centre lines (`centre_line`): against buffered geometry a path
         running alongside a way reports a junction it never reaches.
 
         Parameters
@@ -642,7 +642,7 @@ class MapData:
 
         The ``annotation_intersection`` crossroads cannot be recomputed from node
         ids, so they are kept as they are. A drawn path joined to the network by a
-        real node (:func:`map_data.annotations.join_ways`) forks at that node too;
+        real node (`map_data.annotations.join_ways`) forks at that node too;
         that recomputed crossroad is dropped, the junction is already listed.
         """
         node_based = self.parse_intersections(

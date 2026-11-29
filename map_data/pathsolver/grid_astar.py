@@ -143,7 +143,7 @@ def grid_step_costs(
     grid_cost_weight: float = GRID_COST_WEIGHT,
 ) -> tuple[list[float], array.array]:
     """
-    The straight and diagonal step-cost tables :func:`grid_astar` searches.
+    The straight and diagonal step-cost tables `grid_astar` searches.
 
     They depend only on the grid, so a caller planning several legs on one grid
     builds them once and passes them as ``costs``.
@@ -200,7 +200,7 @@ def grid_astar(
     cancelled : callable, optional
         Polled every 65536 expansions; the search returns ``None`` once it is true.
     costs : tuple, optional
-        :func:`grid_step_costs` of *grid*, reused across legs; when given,
+        `grid_step_costs` of *grid*, reused across legs; when given,
         *grid_cost_weight* is already in it. Built here when omitted.
 
     Returns

@@ -2,15 +2,15 @@
 How expensive a way is to drive on, from its ``highway`` and ``surface`` tags.
 
 Both planners charge the same price for the same way: the grid planner
-(:class:`~map_data.pathsolver.grid_constructor.PathGrid`) lowers a cell's cost
-towards :func:`way_cost` of the nearest way, and the graph planner
-(:class:`~map_data.pathsolver.graph_planner.GraphPlanner`) weighs an edge
+(`PathGrid`) lowers a cell's cost
+towards `way_cost` of the nearest way, and the graph planner
+(`GraphPlanner`) weighs an edge
 ``length * (1 + way_cost)``. The tables live in ``config/planner_defaults.yaml``
 (``highway_costs``, ``surface_costs``, ``path_cost_cap``), so a route that
 prefers asphalt to gravel is a config change, not a code change.
 
 Which ways are drivable *at all* is a separate question, answered from the tags
-by :mod:`map_data.traversability`; a rule there may add an extra cost on top of
+by `map_data.traversability`; a rule there may add an extra cost on top of
 the tables for something they do not know about (``informal=yes``).
 """
 
@@ -113,9 +113,9 @@ def way_cost(
     ----------
     tags : mapping or None
         The way's OSM tags. A missing ``highway``/``surface`` is read as
-        :data:`DEFAULT_HIGHWAY` / :data:`DEFAULT_SURFACE`.
+        `DEFAULT_HIGHWAY` / `DEFAULT_SURFACE`.
     highway_costs, surface_costs : mapping
-        The tables, e.g. from :func:`load_cost_tables`.
+        The tables, e.g. from `load_cost_tables`.
     path_cost_cap : float
         Upper bound of the result.
 

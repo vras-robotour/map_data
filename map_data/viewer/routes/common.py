@@ -64,7 +64,7 @@ def _get_data_dir() -> Path:
     Return the directory of ``.mapdata``/``.gpx``/annotation files (may not exist).
 
     The app's ``DATA_DIR`` config if set, else
-    :func:`~map_data.utils.config.package_share`'s ``data``.
+    `package_share`'s ``data``.
     """
     if current_app.config.get("DATA_DIR"):
         return Path(current_app.config["DATA_DIR"])
@@ -95,7 +95,7 @@ def _mapdata_path(filename: str) -> Path:
     Resolve a user-supplied filename to an existing ``.mapdata`` file.
 
     The one validated resolver every endpoint taking a mapdata ``file``
-    goes through: :func:`_safe_data_path` containment, then a ``.mapdata``
+    goes through: `_safe_data_path` containment, then a ``.mapdata``
     extension check, then an existence check.
 
     Raises
@@ -117,7 +117,7 @@ def _annotation_path(filename: str) -> Path:
     """
     Return the annotation-store path paired with a mapdata *filename*.
 
-    *filename* is validated via :func:`_mapdata_path` (so a missing or
+    *filename* is validated via `_mapdata_path` (so a missing or
     out-of-tree ``.mapdata`` aborts 404/400 before any annotation file can
     be read or written).
 
@@ -125,7 +125,7 @@ def _annotation_path(filename: str) -> Path:
     -------
     Path
         ``<stem>.annotations.json`` beside the map, where the ROS nodes'
-        :func:`~map_data.annotations.annotation_path_for` looks too.
+        `annotation_path_for` looks too.
 
     """
     return annotation_path_for(_mapdata_path(filename))
@@ -170,7 +170,7 @@ def _split_way_id(way_id: Any) -> tuple[int, int | None]:
 
 def _parse_way_id(way_id: Any) -> int | str:
     """
-    Return the canonical stored form of a way ID parsed by :func:`_split_way_id`.
+    Return the canonical stored form of a way ID parsed by `_split_way_id`.
 
     ``int`` for a plain way ID, ``"<int>:<int>"`` for a virtual segment ID.
     """
@@ -202,7 +202,7 @@ def _json_object() -> dict[str, Any]:
     ------
     werkzeug.exceptions.HTTPException
         400 if the body is not valid JSON or not a JSON object, 413 if it is
-        larger than :data:`MAX_JSON_LENGTH`.
+        larger than `MAX_JSON_LENGTH`.
 
     """
     if (request.content_length or 0) > MAX_JSON_LENGTH:
@@ -387,9 +387,9 @@ def get_merged_mapdata(filename: str) -> tuple[MapData | None, dict[str, Any] | 
     """
     Return the file's ``MapData`` with every edit in its store applied, plus the store.
 
-    Built by :func:`~map_data.annotations.apply_store` (way edits, tag
+    Built by `apply_store` (way edits, tag
     overrides, freehand annotations) for export and planning. The result is
-    cached by :func:`~map_data.viewer.cache.merged_mapdata_cached` and shared
+    cached by `merged_mapdata_cached` and shared
     between requests: treat it as read-only.
 
     Returns

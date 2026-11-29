@@ -19,7 +19,7 @@ FOOTWAY_VALUES = frozenset(
 
 #: Footway ``highway`` values a wheeled robot must not use. They stay footways
 #: (the viewer shows them) and are excluded at use time through
-#: :meth:`map_data.map_data.MapData.apply_traversability`.
+#: `map_data.map_data.MapData.apply_traversability`.
 NON_ROUTABLE_HIGHWAY_VALUES = frozenset({"steps"})
 
 
@@ -54,12 +54,12 @@ class Way:
     in_out: str = ""
 
     def is_road(self) -> bool:
-        """Any ``highway`` value not in :data:`FOOTWAY_VALUES`."""
+        """Any ``highway`` value not in `FOOTWAY_VALUES`."""
         hw = self.tags.get("highway")
         return bool(hw and hw not in FOOTWAY_VALUES)
 
     def is_footway(self) -> bool:
-        """``highway`` in :data:`FOOTWAY_VALUES`."""
+        """``highway`` in `FOOTWAY_VALUES`."""
         hw = self.tags.get("highway")
         return bool(hw and hw in FOOTWAY_VALUES)
 

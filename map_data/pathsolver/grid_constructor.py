@@ -2,7 +2,7 @@
 Traversal cost grid for grid-based path planning.
 
 Off-path cells cost ``default_off_path_cost``, cells near a way fall off towards
-its :func:`~map_data.pathsolver.way_cost.way_cost`, and obstacle cells are ``inf``.
+its `way_cost`, and obstacle cells are ``inf``.
 """
 
 from typing import TYPE_CHECKING
@@ -27,7 +27,7 @@ class PathGrid:
     Attributes
     ----------
     grid_2d_cache : np.ndarray or None
-        ``(num_y, num_x)`` cost raster with obstacles at ``inf``, built by :meth:`fill`.
+        ``(num_y, num_x)`` cost raster with obstacles at ``inf``, built by `fill`.
 
     """
 
@@ -42,7 +42,7 @@ class PathGrid:
         path_cost_cap: float = 0.85,
     ) -> None:
         """
-        Create an unfilled grid; :meth:`fill` computes the costs.
+        Create an unfilled grid; `fill` computes the costs.
 
         Parameters
         ----------
@@ -53,7 +53,7 @@ class PathGrid:
         cell_size : float
             Size of a square grid cell (m).
         highway_costs, surface_costs : dict of {str: float}
-            Cost tables passed to :func:`~map_data.pathsolver.way_cost.way_cost`.
+            Cost tables passed to `way_cost`.
         default_off_path_cost : float
             Cost of a cell farther than ``max_path_dist`` from every way.
         path_cost_cap : float
@@ -80,7 +80,7 @@ class PathGrid:
         traversability: "TraversabilityRules | None" = None,
     ) -> list[sh.geometry.base.BaseGeometry]:
         """
-        Compute the cell costs and store them in :attr:`grid_2d_cache`.
+        Compute the cell costs and store them in `grid_2d_cache`.
 
         A cell within *max_path_dist* of a way costs
         ``c + (default_off_path_cost - c) * (dist / max_path_dist) ** 2`` where ``c``

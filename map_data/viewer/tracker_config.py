@@ -1,12 +1,12 @@
 """
-Topic configuration of the viewer's Tracker (:class:`map_data.viewer.ros_node.TrackerNode`).
+Topic configuration of the viewer's Tracker (`map_data.viewer.ros_node.TrackerNode`).
 
 ROS-free, so the web API and the tests use it without a ROS 2 context. The config file is an
 ordinary ROS 2 parameter file (parameters under ``map_data_tracker`` / ``/map_data_tracker``,
 on top of ``/**``), so the same file works with ``map_data_viewer --config`` and with
 ``--ros-args --params-file``.
 
-:func:`save_tracker_config` edits that file line by line, so its comments and layout survive
+`save_tracker_config` edits that file line by line, so its comments and layout survive
 a save from the web app.
 """
 
@@ -152,7 +152,7 @@ def validate_settings(values: Any) -> dict[str, str]:
 
 def node_parameters(config: Mapping[str, Any]) -> dict[str, Any]:
     """
-    All tracker parameters: :data:`DEFAULTS` overridden by ``config``, typed like the defaults.
+    All tracker parameters: `DEFAULTS` overridden by ``config``, typed like the defaults.
 
     Unrelated keys in ``config`` (e.g. ``use_sim_time`` from ``/**``) are ignored; a YAML
     null topic means "disabled".
