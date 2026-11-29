@@ -3,6 +3,7 @@ import json
 from unittest.mock import patch
 
 import overpy
+import pytest
 
 from map_data.utils.overpass import OverpassClient
 
@@ -184,11 +185,31 @@ def test_wait_for_slot_skips_non_overpass_endpoint():
 def test_wait_for_slot_treats_no_slots_as_busy():
     client = OverpassClient()
     with (
-        patch.object(client, "_http", return_value=_resp(200, "no slots available now")),
+        patch.object(
+            client, "_http", return_value=_resp(200, "Rate limit: 2\nno slots available now")
+        ),
         patch("map_data.utils.overpass.time.sleep") as mock_sleep,
     ):
         client._wait_for_slot("https://overpass-api.de/api/interpreter")
     mock_sleep.assert_called_once_with(60)
+
+
+@pytest.mark.parametrize(
+    "status_text",
+    [
+        "Connected as: 1234567890\nRate limit: 0\nCurrently running queries:\n",
+        "<html><body>Maintenance</body></html>",
+    ],
+    ids=["no-rate-limit", "not-a-status-page"],
+)
+def test_wait_for_slot_does_not_wait_without_slot_accounting(status_text):
+    client = OverpassClient()
+    with (
+        patch.object(client, "_http", return_value=_resp(200, status_text)),
+        patch("map_data.utils.overpass.time.sleep") as mock_sleep,
+    ):
+        client._wait_for_slot("https://overpass-api.de/api/interpreter")
+    mock_sleep.assert_not_called()
 
 
 def test_wait_for_slot_returns_immediately_if_slots_available():

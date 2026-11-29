@@ -103,6 +103,10 @@ class OverpassClient:
             m = re.search(r"(\d+) slots available now", text)
             if m is not None and int(m.group(1)) > 0:
                 return
+            # "Rate limit: 0" (no slot accounting) or a page that is not a status page.
+            rl = re.search(r"Rate limit: (\d+)", text)
+            if rl is None or int(rl.group(1)) == 0:
+                return
             # With no free slot the page has only "Slot available after: <ts>,
             # in N seconds." lines, one per busy slot.
             if status == http.HTTPStatus.OK:
