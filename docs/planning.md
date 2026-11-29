@@ -1,33 +1,46 @@
 # Path planning
 
-The `pathsolver` module provides standalone planning capabilities — no ROS 2 context is required.
-Use the `map_data_plan` CLI to process waypoints against a `.mapdata` file, import the
-planners directly as a Python library, or run the `route_planner` ROS 2 action server.
+The `pathsolver` module provides standalone planning capabilities: no ROS 2 context is required.
+You can:
+
+- use the `map_data_plan` CLI to process waypoints against a `.mapdata` file;
+- import the planners directly as a Python library;
+- run the `route_planner` ROS 2 action server.
 
 ## Offline route planning: `map_data_plan` and `route_planner`
 
-The viewer's Planner screen (`POST /api/create_replan`), the `map_data_plan` command-line
-tool, and the `route_planner` ROS 2 action server all call `map_data.pathsolver.route.plan_route`
-on the same map data: the `.mapdata` file with its `<stem>.annotations.json` sidecar merged in
-(`map_data.annotations.load_mapdata_with_annotations`). Whatever is drawn, deleted, or split
-in the viewer is therefore reflected during planning.
+Three callers use the same function, `map_data.pathsolver.route.plan_route`:
 
-Both tools support an explicit annotation choice: `--annotations auto|none|FILE` on the command
-line, or the `annotations` parameter on the node. `none` plans on the unedited OSM map, which
-is useful when an annotation store was pruned for another area.
+- the viewer's Planner mode (`POST /api/create_replan`);
+- the `map_data_plan` command-line tool;
+- the `route_planner` ROS 2 action server.
+
+All three plan on the same map data: the `.mapdata` file with its annotation store
+(`<stem>.annotations.json`) merged in (`map_data.annotations.load_mapdata_with_annotations`).
+Whatever you draw, delete, or split in the viewer is therefore reflected during planning.
+
+`map_data_plan` and `route_planner` let you choose the annotation store explicitly: use
+`--annotations auto|none|FILE` on the command line, or the `annotations` parameter on the node.
+`none` plans on the unedited OpenStreetMap (OSM) map. This is useful when an annotation store was
+pruned for another area.
 
 Planner defaults come from `config/planner_defaults.yaml` (`cell_size`, `inflate_obstacles`,
 `simplify_path`, `smooth_path`, `max_path_dist`, `grid_cost_weight`). `route_planner` exposes
-the first four as ROS 2 parameters, re-read on every goal; their defaults come from the file at node startup.
+four of them as ROS 2 parameters: `cell_size`, `inflate_obstacles`, `simplify_path` and
+`smooth_path`. The node takes their defaults from the file at startup and re-reads the parameters
+on every goal.
 
 ### Goal QR codes (Planner screen)
 
-Robotour provides goals as QR codes with a `geo:lat,lon` payload. In the Planner screen,
-right-click any waypoint and choose *QR code*, or press *QR goal* for the last waypoint:
-the code opens full screen on a white background (size slider) so a laptop or tablet can be
-held to the robot camera, with *Download SVG* (or *PNG*) for printing and *Copy geo text* for typing the
-goal in with `qr_goal_send`. The code comes from `GET /api/qr.svg?lat=…&lon=…[&scale=12][&download=1][&caption=]`
-as vector art, so it stays sharp at any size; `GET /api/qr?…` serves the same code as a PNG.
+Robotour provides goals as QR codes with a `geo:lat,lon` payload. In Planner mode, right-click
+any waypoint and choose **QR code**, or press **QR goal** for the last waypoint.
+
+The code opens full screen on a white background, with a size slider, so a laptop or tablet can
+be held to the robot camera. The same view offers **Download SVG** (or **PNG**) for printing and
+**Copy geo text** for typing the goal in with `qr_goal_send`.
+
+The code comes from `GET /api/qr.svg?lat=…&lon=…[&scale=12][&download=1][&caption=]` as vector
+art, so it stays sharp at any size. `GET /api/qr?…` serves the same code as a PNG.
 
 ### Command line: `map_data_plan`
 
@@ -56,12 +69,12 @@ map_data_plan -f coords.mapdata -p 50.1038,14.4294 -p 50.1050,14.4250 -p 50.1067
 | `-p POINTS, --point POINTS` | | Intermediate via point `lat,lon` (repeat for multiple points between start and goal) |
 | `--algorithm {graph,astar,rrt}` | `graph` | Planning algorithm: `graph` (on ways only), `astar` or `rrt` (all-terrain grid) |
 | `--ways TYPE [TYPE ...]` | `footway` | Allowed way types: `footway`, `road`, or both (`--ways footway road`) |
-| `--traversability FILE` | package default | Tag rule file determining drivable ways and costs (`config/traversability.yaml`) |
+| `--traversability FILE` | package default | Traversability rule file determining traversable ways and costs (`config/traversability.yaml`) |
 | `--no-traversability` | `false` | Ignore traversability rules entirely (stairs remain excluded) |
 | `--spacing SPACING` | `0.0` | Maximum meters between output waypoints (`0.0` keeps planner vertices) |
 | `--max-snap-distance DIST` | `100.0` | Graph: reject waypoints farther than this (m) from every allowed way |
 | `--cell-size CELL_SIZE` | `0.25` | Grid: cell resolution in meters |
-| `--inflate-obstacles DIST` | `0.25` | Grid: barrier inflation margin in meters |
+| `--inflate-obstacles DIST` | `0.25` | Grid: obstacle inflation around barriers, in meters |
 | `--simplify`, `--no-simplify` | `--simplify` | Grid: simplify path vertices using Douglas-Peucker (`--no-simplify` retains all cells) |
 | `--smooth`, `--no-smooth` | `--no-smooth` | Grid: smooth path using gradient-descent optimization |
 | `--save SAVE` | | Write route to GPX file |
@@ -89,10 +102,10 @@ ros2 action send_goal /route_planner/plan_route map_data_interfaces/action/PlanR
 | `mapdata_file` | `""` | Default `.mapdata` filename or path |
 | `mapdata_path` | `""` | Directory where bare `.mapdata` names are resolved (default: package share `data`) |
 | `annotations` | `""` | Annotation store: `auto`, `none`, or explicit file path |
-| `traversability` | `""` | Tag rule file deciding traversable ways (empty = from `params_file`) |
+| `traversability` | `""` | Traversability rule file deciding traversable ways (empty = from `params_file`) |
 | `mission_dir` | `""` | Directory where GPX routes are saved |
 | `gps_fix_topic` | `""` | Topic for `sensor_msgs/NavSatFix` |
-| `earth_frame` | `""` | ECEF frame name for exact TF transform |
+| `earth_frame` | `""` | Earth-Centered, Earth-Fixed (ECEF) frame name for an exact transform from the ROS 2 transform tree (TF) |
 | `local_frame` | `""` | Local frame name for `nav_msgs/Path` |
 | `algorithm` | `""` | Default algorithm: `graph`, `astar`, or `rrt` |
 | `highway_types` | `""` | Allowed way types: `footway`, `road`, or `footway,road` |
@@ -113,12 +126,12 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `data_dir` | package share `data` | Directory where bare `.mapdata` filenames are resolved (then the package `demo/`) |
 | `annotations` | `auto` | Annotation store merged into the map: `auto`, `none`, or file path |
 | `exclude_highway` | `["steps"]` | Non-routable highway types excluded from the map and the graph; the grid crosses them as open ground (no discount, no barrier opening) |
-| `traversability_file` | `""` | Tag rule file (`""` = package `config/traversability.yaml`). [Traversability rules warning](#traversability-rules) |
+| `traversability_file` | `""` | Traversability rule file (`""` = package `config/traversability.yaml`). [Traversability rules warning](#traversability-rules) |
 | `preload` | `true` | Load map and build graph at startup |
 | `mission_dir` | `~/missions` | Directory where planned GPX tracks are saved |
 | `gps_fix_topic` | `/fixposition/odometry_llh` | `NavSatFix` topic for `start_from_robot` |
 | `goal_topic` | `~/goal` | `GeoPointStamped` topic that triggers planning from current robot fix (volatile: a respawned node does not replay an old goal) |
-| `route_topic` | `~/route` | Latched `geographic_msgs/GeoPath` topic |
+| `route_topic` | `~/route` | Latched (transient-local durability: late subscribers still get the last message) `geographic_msgs/GeoPath` topic |
 | `route_path_topic` | `~/route_path` | Latched `nav_msgs/Path` topic in `local_frame` |
 | `status_topic` | `~/status` | Latched `std_msgs/String`: `PLANNED <summary>` or `FAILED <reason>: <message>` after every plan (action goal or `~/goal`) |
 | `earth_frame` | `FP_ECEF` | ECEF frame name for exact coordinate conversion |
@@ -132,7 +145,7 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `outside_map_tolerance` | `100.0` | Allowed distance (m) endpoints may lie outside map bounds |
 | `keep_goal` | `true` | End route at exact goal coordinate rather than projected point |
 | `cell_size` | `0.25` | Grid cell size (m), defaults from `planner_defaults.yaml` |
-| `inflate_obstacles` | `0.25` | Obstacle inflation buffer (m), defaults from `planner_defaults.yaml` |
+| `inflate_obstacles` | `0.25` | Obstacle inflation (m), defaults from `planner_defaults.yaml` |
 | `simplify_path` | `true` | Simplify grid path, defaults from `planner_defaults.yaml`; used for `~/goal` goals only (a PlanRoute goal's bool is used as sent) |
 | `smooth_path` | `false` | Smooth grid path, defaults from `planner_defaults.yaml`; used for `~/goal` goals only (a PlanRoute goal's bool is used as sent) |
 
@@ -142,14 +155,16 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 --8<-- "map_data_interfaces/action/PlanRoute.action"
 ```
 
-A goal with no waypoints or more than 100 (`MAX_GOAL_WAYPOINTS`) is rejected outright (not accepted, so there is no result). Feedback `stage` is `loading map`, `planning (<algorithm>, <way types>)`, then `publishing`.
+A goal with no waypoints, or with more than 100 (`MAX_GOAL_WAYPOINTS`), is rejected outright. It is never accepted, so there is no result.
+
+The feedback `stage` is `loading map`, then `planning (<algorithm>, <way types>)`, then `publishing`.
 
 #### Goal execution, GPX saving, and waypoint spacing
 
 - **Cancellable goals:** Action goals can be cancelled during execution. When cancelled, the action returns status `CANCELLED` and failure reason `cancelled`.
 - **Boolean goal fields:** Goal booleans (`simplify_path`, `smooth_path`) are evaluated as sent without falling back to node defaults.
 - **`save_gpx` field:**
-    - Empty string (`""`): automatically writes a timestamped track to `mission_dir/route_<YYYYmmdd-HHMMSS-ms>.gpx` (local time, with milliseconds so back-to-back plans do not overwrite each other).
+    - Empty string (`""`): automatically writes a timestamped track to `mission_dir/route_<YYYYmmdd-HHMMSS-ms>.gpx`. The name uses local time with milliseconds, so back-to-back plans do not overwrite each other.
     - `"-"`: disables GPX file output.
     - A `.gpx` file name: writes `mission_dir/<name>`. A path, `..` or another suffix is refused (logged, nothing saved), since any host on the network can send goals.
 - **`spacing` semantics:**
@@ -163,7 +178,7 @@ When route planning fails, `PlanRoute.Result` sets `success = false` and provide
 
 | Reason | Meaning |
 |--------|---------|
-| `bad_parameter` | Unknown `algorithm` or `sub_algorithm`, non-positive or non-finite `cell_size`, negative or non-finite `inflate_obstacles`, a positive `spacing` below `0.1` or infinite, or a waypoint UTM cannot express (latitude outside -80..84, non-finite) |
+| `bad_parameter` | Unknown `algorithm` or `sub_algorithm`, non-positive or non-finite `cell_size`, negative or non-finite `inflate_obstacles`, a positive `spacing` below `0.1` or infinite, or a waypoint Universal Transverse Mercator (UTM) cannot express (latitude outside -80..84, non-finite) |
 | `start_blocked` | Grid start coordinate lies inside an obstacle and cannot be snapped to free space |
 | `goal_blocked` | Grid goal coordinate lies inside an obstacle and cannot be snapped to free space |
 | `cancelled` | Planning request was cancelled |
@@ -199,13 +214,15 @@ else:
 
 ## Traversability rules
 
-Which OSM ways the robot may drive on is decided from their tags by
-`config/traversability.yaml`, the single file to edit when routing rules change. The rules are
-applied when a map is loaded for planning (`load_mapdata_with_annotations`), ensuring that
-`route_planner`, `osm_cloud`, and intersection generation all observe the same network.
+The traversability rule file, `config/traversability.yaml`, decides which OSM ways the robot may
+traverse, based on their tags. It is the single file to edit when routing rules change. The rules are
+applied when a map is loaded for planning (`load_mapdata_with_annotations`), so `route_planner`,
+`osm_cloud`, and intersection generation all see the same network.
 
 !!! warning "Keep traversability rules in sync between nodes"
-    Both `route_planner` and `osm_cloud` must be configured with the same traversability file. If they differ, `osm_cloud` may publish intersection rings and cost clouds for ways that `route_planner` refuses to route over. `route_planner` detects rule file modifications automatically on each new goal, whereas `osm_cloud` reads the rule file once at startup and must be restarted after edits.
+    Configure `route_planner` and `osm_cloud` with the same traversability rule file. If they differ, `osm_cloud` may publish intersection rings and point clouds for ways that `route_planner` refuses to route over.
+
+    Restart `osm_cloud` after editing the rule file: it reads the file only once, at startup. `route_planner` detects rule file changes automatically on each new goal.
 
 ```yaml
 default:
@@ -233,9 +250,11 @@ rules:
 ```
 
 - Rules are evaluated in order and the **first match wins**. A way that matches no rule receives `default`.
-- `traversable: false` removes the way: it is never routed over, its junctions receive no intersection rings, and it is excluded from `osm_cloud`.
-- `cost:` is optional and **additive on top of** `highway`/`surface` costs from `config/planner_defaults.yaml`: graph edge weights are `(1 + way cost + rule cost) × length`; the grid prices the way at `min(path_cost_cap, way cost + rule cost)`.
-- `plan_route` applies the rules (with `exclude_highway`) to both planners, also on a map loaded without them (the viewer's): the graph planner leaves refused ways out, and the grid planner neither lowers the cost near them nor lets them cut an opening in a barrier.
+- A refused (`traversable: false`) way is removed: it is never routed over, its junctions receive no intersection rings, and it is excluded from `osm_cloud`.
+- `cost:` is optional and **additive on top of** the `highway`/`surface` costs from `config/planner_defaults.yaml`:
+    - graph planner: edge weights are `(1 + way cost + rule cost) × length`;
+    - grid planner: the way is priced at `min(path_cost_cap, way cost + rule cost)`.
+- `plan_route` applies the rules (with `exclude_highway`) to both planners, even on a map loaded without them, such as the viewer's. The graph planner leaves refused ways out. The grid planner neither lowers the cost near them nor lets them cut an opening in a barrier.
 - Rule and tag values are compared as strings (`informal: yes` matches `informal: "yes"`).
 - Shipped defaults refuse stairs, soft surfaces (`grass`, `mud`, `sand`), boardwalk bridges (`bridge: boardwalk`), rough surfaces, and non-accessible ways, and add cost `1.0` to informal ways.
 
@@ -245,8 +264,8 @@ rules:
 
 Plans a path by searching the OSM road and footway network using A\*. The route is constrained
 to follow existing ways, making it suitable for on-road navigation. Its edge weights are
-`length × (1 + way cost)` using `highway_costs`/`surface_costs` tables plus any additive cost
-from [traversability rules](#traversability-rules).
+`length × (1 + way cost)`. The way cost comes from the `highway_costs`/`surface_costs` tables,
+plus any additive cost from the [traversability rules](#traversability-rules).
 
 Walkable areas — closed `area=yes` (or multipolygon) ways such as pedestrian squares — are
 crossed directly rather than circumnavigated. The planner computes the shortest line-of-sight
@@ -257,12 +276,14 @@ path within the polygon boundary between entry and exit points.
 Discretizes the area around the route into a uniform grid and runs A\* on it.
 Each cell carries a cost (see [Cost grid](#cost-grid)); cells inside barrier polygons are impassable.
 Grid A\* is complete (finds a path if one exists) and provides predictable runtime. Resolution
-and obstacle inflation are tuned via `--cell-size` and `--inflate-obstacles`. A cancel stops the
-search within about 65 000 cell expansions (a fraction of a second), not only between legs.
+and obstacle inflation are tuned via `--cell-size` and `--inflate-obstacles`.
+
+A cancel stops the search within about 65 000 cell expansions, a fraction of a second. It takes
+effect during a leg (the search between two consecutive waypoints), not only between legs.
 
 ### RRT\*
 
-Rapidly-exploring Random Tree Star is a sampling-based planner that builds a tree of
+The rapidly-exploring random tree (RRT\*) planner is sampling-based: it builds a tree of
 collision-free waypoints by randomly sampling the free space. RRT\* is well suited for large
 open areas. If RRT\* exceeds its iteration budget without finding a path, Grid A\* runs on the
 same grid as a fallback.
@@ -276,7 +297,10 @@ one value per grid cell representing a `cell_size × cell_size` meter patch.
 
 **Cell cost assignment:**
 
-1. Barriers (inflated by `inflate_obstacles`, minus the ways of `highway_types` that cross them, such as a footway through a gate) are rasterized as impassable (`cost = inf`). Every cell whose square touches a barrier is blocked, not only those whose centre lies inside it, so a path between free cell centres never crosses a thin wall or fence, at any `cell_size`. Ways the [traversability rules](#traversability-rules) refuse are left out of this step and the next.
+1. Barriers are rasterized as impassable (`cost = inf`).
+    - Each barrier is first inflated by `inflate_obstacles`. Then the ways of `highway_types` that cross it, such as a footway through a gate, are cut out of it.
+    - Every cell whose square touches a barrier is blocked, not only the cells whose centre lies inside it. So a path between free cell centres never crosses a thin wall or fence, at any `cell_size`.
+    - Ways the [traversability rules](#traversability-rules) refuse are left out of this step and the next.
 2. For each remaining cell, the distance to the nearest way centerline is computed.
 3. If that distance is $\le$ `max_path_dist`, the cell receives a blended cost:
 
@@ -358,5 +382,5 @@ path = astar_search(
 ```
 
 `get_neighbors_func` must return an iterable of `(neighbor_node, edge_cost)` tuples.
-`heuristic_func` must be consistent (h(u) <= cost(u,v) + h(v), which implies admissible) for A\*
-to return an optimal path: closed nodes are never re-expanded.
+For A\* to return an optimal path, `heuristic_func` must be consistent: h(u) <= cost(u,v) + h(v).
+It is required because closed nodes are never re-expanded. Consistency implies admissibility.
