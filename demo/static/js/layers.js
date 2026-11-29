@@ -27,7 +27,7 @@ function addAnnotationToLayer(ann) {
         const cat = ann.type === 'path' ? 'path' : 'annotation';
 
         layer.on('click', e => {
-            if (currentAppMode === 'planner') return;
+            if (currentAppMode !== 'viewer') return;
             L.DomEvent.stopPropagation(e);
             if (currentMode === 'view') {
                 selectAnnotation(ann, layer);
@@ -35,7 +35,7 @@ function addAnnotationToLayer(ann) {
         });
 
         layer.on('contextmenu', e => {
-            if (currentAppMode === 'planner') return;
+            if (currentAppMode !== 'viewer') return;
             L.DomEvent.stopPropagation(e);
             L.DomEvent.preventDefault(e);
             if (currentMode === 'view') {
@@ -136,7 +136,7 @@ function setupWayLayer(feature, layer, cat) {
     layer._featureRef = feature;
 
     layer.on('click', e => {
-        if (currentAppMode === 'planner') return;
+        if (currentAppMode !== 'viewer') return;
         L.DomEvent.stopPropagation(e);
         if (currentMode === 'view') {
             selectWay(feature, layer, cat);
@@ -152,7 +152,7 @@ function setupWayLayer(feature, layer, cat) {
     });
 
     layer.on('contextmenu', e => {
-        if (currentAppMode === 'planner') return;
+        if (currentAppMode !== 'viewer') return;
         L.DomEvent.stopPropagation(e);
         L.DomEvent.preventDefault(e);
         if (currentMode === 'view' && cat !== 'crossroad') {
@@ -272,17 +272,14 @@ function _buildChangeLog(annData, deletedWaysList, deletedNodesList, tagOverride
 }
 
 // Parses an /api/annotations response into deletedWays/deletedNodes/
-// tagOverrides/hiddenWays (and changeLog unless `withChangeLog` is false).
-// Leaves `annotations` alone; see applyAnn.
-function applyAnnData(annData, { withChangeLog = true } = {}) {
+// tagOverrides/hiddenWays/changeLog. Leaves `annotations` alone; see applyAnn.
+function applyAnnData(annData) {
     deletedWays = _parseWayList(annData.deleted_ways);
     deletedNodes = _parseDeletedNodes(annData.deleted_nodes);
     tagOverrides = _parseTagOverrides(annData);
     hiddenWays = _parseWayList(annData.hidden_ways);
     hiddenWayIds = new Set(hiddenWays.map(d => d.id));
-    if (withChangeLog) {
-        changeLog = _buildChangeLog(annData, deletedWays, deletedNodes, tagOverrides);
-    }
+    changeLog = _buildChangeLog(annData, deletedWays, deletedNodes, tagOverrides);
 }
 
 // applyAnnData plus `annotations` itself, its baselines and the side panels.
@@ -317,7 +314,9 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
     redoStack = [];
 
     try {
-        const [geojson, annData] = await Promise.all([fetchMapData(filename), fetchAnnotations(filename)]);
+        const [geojson, annData] = await Promise.all([
+            fetchMapData(filename), fetchAnnotations(filename, { report: false }),
+        ]);
         if (token !== _mapDataToken) return;
 
         const oldGeoLayers = { ...geoLayers };
@@ -387,14 +386,14 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
                 pointToLayer: (_, latlng) => L.circleMarker(latlng, STYLES.waypoint),
                 onEachFeature: (feature, layer) => {
                     layer.on('click', e => {
-                        if (currentAppMode === 'planner') return;
+                        if (currentAppMode !== 'viewer') return;
                         L.DomEvent.stopPropagation(e);
                         if (currentMode === 'view') {
                             selectWay(feature, layer, 'waypoint');
                         }
                     });
                     layer.on('contextmenu', e => {
-                        if (currentAppMode === 'planner') return;
+                        if (currentAppMode !== 'viewer') return;
                         L.DomEvent.stopPropagation(e);
                         L.DomEvent.preventDefault(e);
                     });
@@ -410,10 +409,11 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
         document.getElementById('export-btn').disabled = false;
         document.getElementById('export-geojson-btn').disabled = false;
         if (!STATIC_BASE) setPlannerAvailable(true);
-        setStatus(`Loaded: ${filename}`, 'text-success');
+        if (annData._error) setStatus(`Loaded: ${filename}. ${annData._error}`, 'text-danger');
+        else setStatus(`Loaded: ${filename}`, 'text-success');
         if (plannerMode) plannerMode.refreshBlocked();
     } catch (err) {
-        setStatus(`Error: ${err.message}`, 'text-danger');
+        if (token === _mapDataToken) setStatus(`Error: ${err.message}`, 'text-danger');
         console.error(err);
     }
 }
@@ -427,6 +427,8 @@ function setPlannerAvailable(available) {
 }
 
 function clearMapData() {
+    _mapDataToken++; // a load still in flight must not repopulate the cleared map
+    if (currentMode !== 'view') setMode('view');
     deselectCurrent();
     if (plannerMode) plannerMode.clearAll();
     if (currentAppMode === 'planner') setAppMode('viewer');
@@ -492,7 +494,8 @@ async function _reloadWay(wayId) {
         ['road', 'footway', 'barrier'].forEach(c => renderSubtypeFilters(c));
         _enforceLayerOrder();
         clearNodes();
-        await _refreshAnnotationsState();
+        // The server logs every edit; its change_log is authoritative
+        await refreshMetadata(currentFile);
 
         // Try the exact id, then the original id, then its first ten segments
         let reselected = _reselectFeature(wayId);
@@ -513,13 +516,6 @@ async function _reloadWay(wayId) {
         currentClickedFeature = null;
         resetProps();
     }
-}
-
-async function _refreshAnnotationsState() {
-    const annData = await fetchAnnotations(currentFile);
-    applyAnnData(annData, { withChangeLog: false });
-    renderChangesPanel();
-    renderHiddenPanel();
 }
 
 // Highlights and shows the visible layer for `wayId`; returns it, or null.

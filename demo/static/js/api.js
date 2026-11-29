@@ -32,6 +32,24 @@ async function api(method, path, { query, body, readOnlyMsg, signal } = {}) {
     return await fetch(`${path}${qs}`, opts);
 }
 
+// Runs the edit request `send()`. On a network error or a non-2xx answer it shows
+// "<what> failed: <reason>" and returns null; otherwise the response.
+async function tryEdit(what, send) {
+    let res;
+    try {
+        res = await send();
+    } catch (err) {
+        // The static demo has already said why it refused.
+        if (!STATIC_BASE) setStatus(`${what} failed: ${err.message}`, 'text-danger');
+        return null;
+    }
+    if (!res.ok) {
+        setStatus(`${what} failed: ${await errorText(res)}`, 'text-danger');
+        return null;
+    }
+    return res;
+}
+
 async function fetchFileList() {
     if (STATIC_BASE) return await _staticJson('api/files.json');
     const res = await api('GET', '/api/files');
@@ -46,7 +64,9 @@ async function fetchMapData(filename) {
     return await res.json();
 }
 
-async function fetchAnnotations(filename) {
+// On failure `_error` holds the message; it is also shown unless `report` is false
+// (loadMapData shows it itself, once its parallel map request has settled).
+async function fetchAnnotations(filename, { report = true } = {}) {
     if (STATIC_BASE) {
         try { return await _staticJson('api/annotations.json'); }
         catch (_) { return { annotations: [] }; }
@@ -54,8 +74,9 @@ async function fetchAnnotations(filename) {
     const res = await api('GET', '/api/annotations', { query: { file: filename } });
     if (!res.ok) {
         // 409: the store was unreadable and moved aside; the map still loads without it.
-        setStatus(`Annotations not loaded: ${await errorText(res)}`, 'text-danger');
-        return { annotations: [] };
+        const error = `Annotations not loaded: ${await errorText(res)}`;
+        if (report) setStatus(error, 'text-danger');
+        return { annotations: [], _error: error };
     }
     return await res.json();
 }

@@ -7,10 +7,11 @@ const trackerMode = (() => {
     let roadPathLayer = null;
     let trailLayer = null;
     let intersectionsLayer = null;
-    let intersectionsKey = null;
     // Geometry the telemetry sends only when it changes, and the trail it sends as appends
     const GEOMETRY = ['waypoints', 'sequence', 'sequence_window', 'road_path', 'intersections'];
     let geometry = {};
+    // GEOMETRY keys received but not drawn yet (updateMap may return before drawing)
+    const changed = new Set();
     let trail = [];
     let trailTotal = 0;
     let activeEnterCircle = null;
@@ -51,7 +52,7 @@ const trackerMode = (() => {
     function mergeTelemetry(data) {
         const mission = data.mission;
         GEOMETRY.forEach(k => {
-            if (k in mission) geometry[k] = mission[k];
+            if (k in mission) { geometry[k] = mission[k]; changed.add(k); }
             else mission[k] = geometry[k];
         });
         const pos = data.position;
@@ -121,36 +122,30 @@ const trackerMode = (() => {
             }
         }
 
-        // Planned path
-        robotPathLayer = updatePolyline(robotPathLayer, data.mission && data.mission.waypoints,
+        // Mission lines are re-set only when their geometry came in: each setLatLngs repaints
+        // the canvas under the line. Planned path:
+        if (changed.has('waypoints')) robotPathLayer = updatePolyline(robotPathLayer, data.mission.waypoints,
             { color: '#00ff00', weight: 3, opacity: 0.6, dashArray: '5, 10' });
 
         // Waypoint sequence handed to the commander (blue) and the visual road path (cyan)
-        sequenceLayer = updatePolyline(sequenceLayer, data.mission && data.mission.sequence,
+        if (changed.has('sequence')) sequenceLayer = updatePolyline(sequenceLayer, data.mission.sequence,
             { color: '#3b82f6', weight: 3, opacity: 0.8, dashArray: '2, 6' });
-        windowLayer = updatePolyline(windowLayer, data.mission && data.mission.sequence_window,
+        if (changed.has('sequence_window')) windowLayer = updatePolyline(windowLayer, data.mission.sequence_window,
             { color: '#60a5fa', weight: 5, opacity: 0.9 });
-        roadPathLayer = updatePolyline(roadPathLayer, data.mission && data.mission.road_path,
+        if (changed.has('road_path')) roadPathLayer = updatePolyline(roadPathLayer, data.mission.road_path,
             { color: '#22d3ee', weight: 4, opacity: 0.9 });
         trailLayer = updatePolyline(trailLayer, data.position && data.position.trail,
             { color: '#4ade80', weight: 2, opacity: 0.5 });
 
         // OSM intersections as seen by road_follower (magenta rings)
-        const inter = data.mission && data.mission.intersections;
-        if (inter && inter.length) {
-            const key = `${inter.length}:${inter[0].lat},${inter[0].lon}`;
-            if (key !== intersectionsKey) {
-                if (intersectionsLayer) map.removeLayer(intersectionsLayer);
-                intersectionsLayer = L.layerGroup(inter.map(p => L.circleMarker([p.lat, p.lon], {
-                    radius: 4, color: '#e879f9', weight: 1.5, fill: false, opacity: 0.8
-                }))).addTo(map);
-                intersectionsKey = key;
-            }
-        } else if (intersectionsLayer) {
-            map.removeLayer(intersectionsLayer);
-            intersectionsLayer = null;
-            intersectionsKey = null;
+        const inter = data.mission.intersections;
+        if (changed.has('intersections')) {
+            if (intersectionsLayer) map.removeLayer(intersectionsLayer);
+            intersectionsLayer = inter && inter.length ? L.layerGroup(inter.map(p => L.circleMarker([p.lat, p.lon], {
+                radius: 4, color: '#e879f9', weight: 1.5, fill: false, opacity: 0.8
+            }))).addTo(map) : null;
         }
+        changed.clear();
 
         // Active intersection with the enter (red) / exit (yellow) hysteresis radii in metres
         const act = data.position && data.position.active_intersection;

@@ -53,14 +53,14 @@ function setAppMode(mode) {
         syncUndoButtons();
     }
 
-    if (mode === 'planner') {
+    if (!viewer) {
         // Leaving whatever viewer edit mode was active, and clear its selection
         if (currentMode !== 'view') setMode('view');
         deselectCurrent();
     }
 
     if (drawControl) {
-        if (viewer) map.addControl(drawControl);
+        if (viewer && currentMode === 'add') map.addControl(drawControl);
         else map.removeControl(drawControl);
     }
 
@@ -148,7 +148,7 @@ function selectAnnotation(ann, layer) {
 }
 
 function showWayContextMenu(feature, layer, latlng, cat) {
-    if (currentAppMode === 'planner') return;
+    if (currentAppMode !== 'viewer') return;
     // Select it first so sidebar matches
     selectWay(feature, layer, cat);
 
@@ -168,7 +168,7 @@ function showWayContextMenu(feature, layer, latlng, cat) {
 }
 
 function showAnnotationContextMenu(ann, layer, latlng) {
-    if (currentAppMode === 'planner') return;
+    if (currentAppMode !== 'viewer') return;
     // Select it first so sidebar matches
     selectAnnotation(ann, layer);
     showMenu(latlng, [
@@ -445,10 +445,10 @@ function showOsmNodeProps(node, index, total) {
 async function splitCurrentWay(wayId, nodeId) {
     if (!currentFile) return;
 
-    const res = await api('POST', '/api/ways/split', {
+    const res = await tryEdit('Split', () => api('POST', '/api/ways/split', {
         query: { file: currentFile }, body: { way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
-    });
-    if (res.ok) {
+    }));
+    if (res) {
         redoStack = [];
         const data = await res.json();
         setStatus('Way split successfully', 'text-success');
@@ -471,8 +471,6 @@ async function splitCurrentWay(wayId, nodeId) {
 
         // Refresh only metadata (changes list, etc.) without map flashing
         refreshMetadata(currentFile);
-    } else {
-        setStatus('Split failed', 'text-danger');
     }
 }
 
@@ -570,7 +568,6 @@ async function undoTagOverride(wayId) {
     if (!currentFile) return;
     const res = await api('DELETE', `/api/ways/${wayId}/tags`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'tag' && String(c.id) === String(wayId)));
         tagOverrides = tagOverrides.filter(t => String(t.id) !== String(wayId));
         await _reloadWay(wayId);
         renderChangesPanel();
@@ -585,10 +582,10 @@ async function deleteCurrentWay() {
     const cat = feature.properties.category;
     const tags = feature.properties.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await api('DELETE', `/api/ways/${wayId}`, {
+    const res = await tryEdit('Delete', () => api('DELETE', `/api/ways/${wayId}`, {
         query: { file: currentFile }, body: { category: cat, label }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Delete failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     redoStack = [];
     if (currentClickedLayer && geoLayers[cat]) removeWayLayer(cat, currentClickedLayer);
     currentClickedLayer = null;
@@ -606,12 +603,11 @@ async function deleteCurrentWay() {
 
 async function deleteCurrentNode(wayId, nodeId) {
     if (!currentFile) return;
-    const res = await api('DELETE', '/api/way_node', {
+    const res = await tryEdit('Delete', () => api('DELETE', '/api/way_node', {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Delete failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     redoStack = [];
-    changeLog.push({ type: 'node', way_id: wayId, node_id: nodeId });
     await _reloadWay(wayId);
     if (currentClickedFeature) await toggleNodes();
     setStatus('Node deleted', 'text-success');
@@ -624,10 +620,10 @@ async function hideCurrentWay() {
     const cat = feature.properties.category;
     const tags = feature.properties.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await api('PUT', `/api/ways/${wayId}/hide`, {
+    const res = await tryEdit('Hide', () => api('PUT', `/api/ways/${wayId}/hide`, {
         query: { file: currentFile }, body: { category: cat, label }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Hide failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     if (currentClickedLayer && geoLayers[cat]) {
         // Kept in subtypeLayers so Show can bring it back; drop the highlight
         currentClickedLayer.setStyle(STYLES[cat]);
@@ -649,8 +645,10 @@ async function hideCurrentWay() {
 async function showWay(wayId) {
     if (!currentFile) return;
     const origId = String(wayId).split(':')[0];
-    const res = await api('PUT', `/api/ways/${wayId}/show`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
-    if (res.ok) {
+    const res = await tryEdit('Show', () => api('PUT', `/api/ways/${wayId}/show`, {
+        query: { file: currentFile }, readOnlyMsg: 'Editing',
+    }));
+    if (res) {
         hiddenWays = hiddenWays.filter(d => String(d.id).split(':')[0] !== origId && d.id !== wayId);
         hiddenWayIds.delete(wayId);
         hiddenWayIds.delete(origId);
@@ -661,7 +659,7 @@ async function showWay(wayId) {
     }
 }
 
-function focusFeatureById(wayId) {
+async function focusFeatureById(wayId) {
     // Search visible layers first
     const shown = _reselectFeature(wayId);
     if (shown) {
@@ -684,13 +682,13 @@ function focusFeatureById(wayId) {
     }
     // Fall back to API for deleted ways
     if (!currentFile) return;
-    fetchWayApi(currentFile, wayId).then(res => {
+    try {
+        const res = await fetchWayApi(currentFile, wayId);
         if (!res.ok) return;
-        res.json().then(feature => {
-            showProps(feature.properties, feature);
-            try { map.fitBounds(L.geoJSON(feature).getBounds(), { maxZoom: 18, padding: [40, 40] }); } catch (_) { }
-        });
-    });
+        const feature = await res.json();
+        showProps(feature.properties, feature);
+        map.fitBounds(L.geoJSON(feature).getBounds(), { maxZoom: 18, padding: [40, 40] });
+    } catch (_) { } // the static demo refuses the lookup (and says so); a failed one shows nothing
 }
 
 // Panel rows are built with DOM APIs, not inline onclick strings, so IDs and
@@ -747,7 +745,7 @@ function renderChangesPanel() {
     const count = document.getElementById('changes-count');
     syncUndoButtons();
     if (!panel || !list || !count) return;
-    if (!changeLog.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!changeLog.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     // Count what is listed, so an entry type without a row cannot inflate it.
     const items = changeLog.filter(d => CHANGE_TYPES[d.type]).reverse();
@@ -836,7 +834,7 @@ function renderHiddenPanel() {
     const list = document.getElementById('hidden-list');
     const count = document.getElementById('hidden-count');
     if (!panel || !list || !count) return;
-    if (!hiddenWays.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!hiddenWays.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     count.textContent = `(${hiddenWays.length})`;
     list.textContent = '';
@@ -859,7 +857,6 @@ async function undoWayDeletion(wayId) {
     if (!currentFile) return;
     const res = await api('PUT', `/api/ways/${wayId}/restore`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'way' && c.id === wayId));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -871,7 +868,6 @@ async function undoNodeDeletion(wayId, nodeId) {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'node' && String(c.way_id) === String(wayId) && c.node_id === nodeId));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -883,9 +879,7 @@ async function undoNodeAddition(wayId, nodeId) {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'add_node' && c.way_id === wayId && c.node_id === nodeId));
         await _reloadWay(wayId);
-        await refreshMetadata(currentFile);
     }
     return res.ok;
 }
@@ -898,7 +892,6 @@ async function undoWayNodeMoves(wayId) {
         query: { file: currentFile, way_id: originalWayId }, readOnlyMsg: 'Editing',
     });
     if (res.ok) {
-        changeLog = changeLog.filter(c => !(c.type === 'move' && String(c.id) === String(wayId)));
         await _reloadWay(wayId);
     }
     return res.ok;
@@ -995,10 +988,10 @@ async function redoLastChange() {
             geoLayers[c]?.eachLayer(l => { if (String(l._featureId) === String(r.wayId)) gone.push(l); });
             gone.forEach(l => removeWayLayer(c, l));
         });
+        await refreshMetadata(currentFile); // server change_log is authoritative for order
     } else {
         await _reloadWay(r.wayId);
     }
-    await refreshMetadata(currentFile); // server change_log is authoritative for order
     setStatus(`Redid ${r.label}`, 'text-success');
 }
 
@@ -1050,7 +1043,7 @@ function renderAnnotationList() {
     const count = document.getElementById('ann-count');
     if (!panel || !el || !count) return;
     const addedNodeEntries = changeLog.filter(c => c.type === 'add_node');
-    if (!annotations.length && !addedNodeEntries.length || currentAppMode === 'planner') { panel.hidden = true; return; }
+    if (!annotations.length && !addedNodeEntries.length || currentAppMode !== 'viewer') { panel.hidden = true; return; }
     panel.hidden = false;
     count.textContent = `(${annotations.length + addedNodeEntries.length})`;
     el.innerHTML = '';

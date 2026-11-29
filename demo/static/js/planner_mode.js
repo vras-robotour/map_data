@@ -278,6 +278,7 @@ class PlannerMode {
         showError('planner-rules-error', '');
         bootstrap.Modal.getOrCreateInstance(document.getElementById('planner-rules-modal')).hide();
         this.refreshBlocked();
+        if (document.getElementById('planner-show-grid').checked) this.fetchCostGrid();
     }
 
     async refreshBlocked() {
@@ -413,6 +414,8 @@ class PlannerMode {
                     highway_costs: JSON.stringify(this.highwayCosts),
                     surface_costs: JSON.stringify(this.surfaceCosts),
                     allowed_ways: this._allowedWays().join(','),
+                    // URLSearchParams would send undefined as the text 'undefined'
+                    ...(this.rulesYaml !== null && { traversability: this.rulesYaml }),
                 },
             });
             if (!res.ok) throw new Error(await errorText(res));

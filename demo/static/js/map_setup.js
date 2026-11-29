@@ -29,6 +29,23 @@ function _enforceLayerOrder() {
     if (map.hasLayer(drawnItems)) drawnItems.bringToFront();
 }
 
+let pathSnap = null; // L.Handler.MarkerSnap for the path tool's mouse marker
+
+// Every enable() makes a new mouse marker, and a map load replaces the way groups,
+// so the snapper is re-pointed each time. (Leaflet.snap's guideLayers option
+// does not work here: Leaflet.draw's Evented include drops the mixin's init hook.)
+function enablePathDraw() {
+    if (!pathLineDraw) {
+        pathLineDraw = new L.Draw.Polyline(map, { shapeOptions: { ...STYLES.path }, showLength: true });
+        pathSnap = new L.Handler.MarkerSnap(map);
+    }
+    pathLineDraw.enable();
+    // MarkerSnap has no way to drop guides or markers; reset its lists (leaflet-snap 0.0.4)
+    pathSnap._guides = getSnappableLayers();
+    pathSnap._markers = [];
+    pathSnap.watchMarker(pathLineDraw._mouseMarker);
+}
+
 // ── Mode switching ────────────────────────────────────────────────────────────
 function setMode(newMode, commit = true) {
     if (STATIC_BASE && newMode !== 'view') {
@@ -81,22 +98,7 @@ function setMode(newMode, commit = true) {
         fetchRectDraw.enable();
         setStatus('Draw a bounding box on the map to fetch OSM data…', 'text-info');
     } else if (newMode === 'path') {
-        if (!pathLineDraw) {
-            pathLineDraw = new L.Draw.Polyline(map, {
-                shapeOptions: { ...STYLES.path },
-                showLength: true,
-            });
-            // Enable snapping
-            const targets = getSnappableLayers();
-            pathLineDraw.enable(); // needs to be enabled to have _mouseMarker
-            if (pathLineDraw._mouseMarker) {
-                const snap = new L.Handler.MarkerSnap(map, pathLineDraw._mouseMarker);
-                targets.forEach(t => snap.addGuideLayer(t));
-                snap.enable();
-            }
-        } else {
-            pathLineDraw.enable();
-        }
+        enablePathDraw();
         setStatus('Click to place path nodes — double-click to finish (Snapping enabled)', 'text-info');
     }
 }

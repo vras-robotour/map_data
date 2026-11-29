@@ -256,15 +256,10 @@ async function _saveAnnotationGeometry(layer) {
     return true;
 }
 
+// Live groups, not copies: MarkerSnap walks group._layers on every move, so a path
+// saved after the tool was armed is a guide too.
 function getSnappableLayers() {
-    const targets = [];
-    ['road', 'footway', 'barrier'].forEach(cat => {
-        if (geoLayers[cat]) {
-            geoLayers[cat].eachLayer(l => targets.push(l));
-        }
-    });
-    drawnItems.eachLayer(l => targets.push(l));
-    return targets;
+    return [...['road', 'footway', 'barrier'].map(cat => geoLayers[cat]).filter(Boolean), drawnItems];
 }
 
 function enableAnnotationEditMode() {
@@ -372,18 +367,17 @@ async function _onOsmDragUp(e) {
 
     if (type === 'midpoint') {
         if (!currentFile || !wayId) return;
-        const res = await api('POST', '/api/way_node', {
+        const res = await tryEdit('Add node', () => api('POST', '/api/way_node', {
             query: { file: currentFile, way_id: wayId },
             body: { after_node_id: afterNodeId, lat: e.latlng.lat, lon: e.latlng.lng },
             readOnlyMsg: 'Editing',
-        });
-        if (!res.ok) { setStatus('Add node failed', 'text-danger'); return; }
+        }));
+        if (!res) return;
         redoStack = [];
         await _reloadWay(wayId);
         if (currentClickedFeature && currentClickedLayer) {
             await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
         }
-        await refreshMetadata(currentFile);
         setStatus('Node added', 'text-success');
         return;
     }
@@ -421,8 +415,17 @@ async function _onOsmDragUp(e) {
     const category = currentClickedFeature?.properties?.category ?? 'unknown';
     const tags = currentClickedFeature?.properties?.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
-    if (!res.ok) {
+    const isLine = currentClickedFeature?.geometry?.type === 'LineString';
+    // A rejected request (network down) rolls back like a refused one. Not tryEdit: the
+    // rollback's loadNodesForEditing sets "Editing way <id>", so the error is shown after it.
+    let error = null;
+    try {
+        const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
+        if (!res.ok) error = await errorText(res);
+    } catch (err) {
+        error = err.message;
+    }
+    if (error !== null) {
         origPositions.forEach((pos, i) => {
             if (currentNodes[i]) {
                 currentNodes[i].lat = pos.lat;
@@ -432,40 +435,34 @@ async function _onOsmDragUp(e) {
                 nodeMarkers[i].setLatLng([pos.lat, pos.lon]);
             }
         });
-        const isLine = currentClickedFeature?.geometry?.type === 'LineString';
-        if (isLine && origLayerLatLngs && currentClickedLayer) {
+        // A whole-way drag has a snapshot of the layer; a node drag reloads the way
+        if (origLayerLatLngs && currentClickedLayer) {
             currentClickedLayer.setLatLngs(origLayerLatLngs);
-            if (osmDragGhost) osmDragGhost.setLatLngs(origLayerLatLngs);
+            if (isLine && osmDragGhost) osmDragGhost.setLatLngs(origLayerLatLngs);
         } else {
             await _reloadWay(wayId);
         }
         if (currentClickedFeature && currentClickedLayer) {
             await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
         }
-        setStatus('Move failed', 'text-danger');
+        setStatus(`Move failed: ${error}`, 'text-danger');
         return;
     }
     redoStack = [];
 
-    const isLine = currentClickedFeature?.geometry?.type === 'LineString';
-    if (!isLine) {
-        await _reloadWay(wayId);
-    }
-
-    // Record move in changelog (once per way; re-drags don't add duplicates)
-    if (!changeLog.some(c => c.type === 'move' && c.id === wayId)) {
-        changeLog.push({ type: 'move', id: wayId, category, label });
-    }
-    renderChangesPanel();
-
     if (isLine) {
+        // The server logs the move (once per base way id); its change_log is authoritative
+        await refreshMetadata(currentFile);
         // Update ghost to match the visually-updated layer
         if (osmDragGhost && currentClickedLayer) {
             osmDragGhost.setLatLngs(currentClickedLayer.getLatLngs());
         }
-    } else if (currentMode === 'edit' && currentClickedFeature && currentClickedLayer) {
+    } else {
+        await _reloadWay(wayId);
         // Re-setup node editing for the reloaded polygon layer
-        await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
+        if (currentMode === 'edit' && currentClickedFeature && currentClickedLayer) {
+            await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
+        }
     }
 
     setStatus('Way updated', 'text-success');
@@ -559,7 +556,7 @@ function setupDrawEvents() {
 
         // Re-arm the path draw tool for the next segment
         if (currentMode === 'path' && pathLineDraw)
-            setTimeout(() => { if (currentMode === 'path') pathLineDraw.enable(); }, 50);
+            setTimeout(() => { if (currentMode === 'path') enablePathDraw(); }, 50);
     });
 
     map.on(L.Draw.Event.DELETED, async e => {
