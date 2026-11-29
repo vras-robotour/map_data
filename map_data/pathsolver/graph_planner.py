@@ -38,6 +38,12 @@ MIN_GOAL_LEG_LENGTH = 1.0
 #: the network, but must not snap to an unrelated distant edge.
 DEFAULT_MAX_SNAP_DISTANCE = 100.0
 
+#: How much farther (m) than its nearest edge a waypoint may snap to land on the
+#: other waypoints' connected network instead of an isolated fragment. Small, so
+#: a goal across a real gap (excluded stairs, say) still fails instead of being
+#: snapped over it.
+MAX_SNAP_DETOUR = 5.0
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
@@ -245,9 +251,32 @@ class GraphPlanner:
         self._edge_node_pairs = final_edge_node_pairs
         self._edge_factors = final_edge_factors
         self._edge_tree = STRtree(final_edge_segments) if final_edge_segments else None
-        self._build_areas(way_nodes, on_ways)
+        self._component = self._label_components(self._build_areas(way_nodes, on_ways))
 
-    def _build_areas(self, way_nodes: list[list[int]], on_ways: Counter) -> None:
+    def _label_components(self, groups: list[list[int]]) -> dict[int, int]:
+        """
+        Connected component (a representative node id) of every graph node.
+
+        Edges join their ends; each of *groups* (an area's rim and entries,
+        which in-area crossings join) is one component as a whole.
+        """
+        parent = {n: n for n in self.graph}
+
+        def find(n: int) -> int:
+            while parent[n] != n:
+                parent[n] = parent[parent[n]]
+                n = parent[n]
+            return n
+
+        for u, neighbours in self.graph.items():
+            for v, _ in neighbours:
+                parent[find(u)] = find(v)
+        for group in groups:
+            for n in group[1:]:
+                parent[find(n)] = find(group[0])
+        return {n: find(n) for n in parent}
+
+    def _build_areas(self, way_nodes: list[list[int]], on_ways: Counter) -> list[list[int]]:
         """
         Collect the walkable areas among the allowed ways, with their entries.
 
@@ -259,9 +288,12 @@ class GraphPlanner:
         inside it or ends next to it, or an annotation is spliced onto it.
         Crossings between them are computed on demand, never added to
         :attr:`graph`.
+
+        Returns each area's rim and entry nodes, which its crossings connect.
         """
         self._areas: list[WalkableArea] = []
         self._node_areas: dict[int, list[WalkableArea]] = {}
+        groups: list[list[int]] = []
         candidates = [
             (way, nodes)
             for way, nodes in zip(self._allowed_ways, way_nodes, strict=True)
@@ -270,7 +302,7 @@ class GraphPlanner:
             and (way.tags.get("area") == "yes" or way.tags.get("type") == "multipolygon")
         ]
         if not candidates:
-            return
+            return groups
         ids = list(self.graph)
         xy = np.array([self.nodes[n].ravel()[:2] for n in ids])
         for way, ring in candidates:
@@ -302,8 +334,10 @@ class GraphPlanner:
                 continue
             area = WalkableArea(polygon, self.edge_factor(way), entries)
             self._areas.append(area)
+            groups.append([ring[0], *entries])
             for node in entries:
                 self._node_areas.setdefault(node, []).append(area)
+        return groups
 
     def _area_at(self, point: np.ndarray, tolerance: float = 0.0) -> WalkableArea | None:
         """
@@ -338,9 +372,10 @@ class GraphPlanner:
     def _find_closest_edge(
         self,
         point_utm: np.ndarray,
+        edge_idx: int | None = None,
     ) -> tuple[tuple[int, int, np.ndarray, float] | None, float]:
         """
-        Find the closest edge using an STRtree spatial index.
+        Find the closest edge (or snap onto edge *edge_idx*) using an STRtree spatial index.
 
         Returns ``((node a, node b, projection, weight factor), distance)``;
         the factor is the one :meth:`edge_factor` gave that edge, so the two
@@ -350,7 +385,7 @@ class GraphPlanner:
             return None, float("inf")
 
         p_sh = Point(point_utm)
-        nearest_idx = self._edge_tree.nearest(p_sh)
+        nearest_idx = self._edge_tree.nearest(p_sh) if edge_idx is None else edge_idx
         if nearest_idx is None:
             return None, float("inf")
 
@@ -373,6 +408,43 @@ class GraphPlanner:
             return 0.0
         _, dist = self._find_closest_edge(point)
         return float(dist)
+
+    def _component_snaps(self, point: np.ndarray) -> dict[int, tuple[float, int | None]]:
+        """
+        Per connected component near *point*: ``(distance, nearest edge index)``.
+
+        Only edges within :data:`MAX_SNAP_DETOUR` of the nearest one (and within
+        :attr:`max_snap_distance`) count. Inside a walkable area it is the area's
+        component at distance 0, with no edge (the waypoint is not snapped).
+        """
+        area = self._area_at(point)
+        if area is not None:
+            return {self._component[next(iter(area.entries))]: (0.0, None)}
+        if self._edge_tree is None:
+            return {}
+        p = Point(point)
+        _, nearest = self._edge_tree.query_nearest(p, return_distance=True)
+        reach = min(float(nearest.min()) + MAX_SNAP_DETOUR, self.max_snap_distance)
+        idx = self._edge_tree.query(p, predicate="dwithin", distance=reach)
+        dists = shapely.distance(self._edge_tree.geometries.take(idx), p)
+        snaps: dict[int, tuple[float, int | None]] = {}
+        for d, i in sorted(zip(dists.tolist(), idx.tolist(), strict=True)):
+            snaps.setdefault(self._component[self._edge_node_pairs[i][0]], (d, i))
+        return snaps
+
+    def _pick_edges(self, path_utm: np.ndarray) -> list[int | None]:
+        """
+        The edge each waypoint snaps onto: the nearest edges of one component
+        that all waypoints can reach (the nearest such in total), so a waypoint
+        next to an isolated fragment is not stranded on it. ``None`` (the plain
+        nearest edge) everywhere when no component is shared.
+        """
+        snaps = [self._component_snaps(np.asarray(w, dtype=float)[:2]) for w in path_utm]
+        shared = set(snaps[0]).intersection(*snaps[1:])
+        if not shared:
+            return [None] * len(snaps)
+        best = min(shared, key=lambda c: (sum(s[c][0] for s in snaps), c))
+        return [s[best][1] for s in snaps]
 
     def _route_segment(
         self,
@@ -476,6 +548,7 @@ class GraphPlanner:
             return None
 
         full_path: list[np.ndarray] = []
+        edges = self._pick_edges(path_utm)
 
         for i in range(len(path_utm) - 1):
             id_s = "temp_start"
@@ -497,7 +570,9 @@ class GraphPlanner:
                     positions[tid] = waypoint
                     continue
 
-                edge_info, dist = self._find_closest_edge(waypoint)
+                edge_info, dist = self._find_closest_edge(
+                    waypoint, edges[i if tid == id_s else i + 1]
+                )
                 if edge_info is None:
                     return None
                 if dist > self.max_snap_distance:

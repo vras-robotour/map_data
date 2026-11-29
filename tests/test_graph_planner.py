@@ -765,3 +765,49 @@ def test_adjacent_areas_enter_each_other_on_shared_outline():
 
     # Through the shared corner (20, 0): the areas meet only at their nodes.
     assert _route_length(route) == pytest.approx(10.0 + 20.0 + 800**0.5 + 10.0)
+
+
+# ── snapping past isolated fragments ─────────────────────────────────────────
+
+
+def _stub_map(extra_ways=(), extra_coords=None):
+    """
+    Footway (0,0)-(100,0)-(100,100) plus an unconnected 4 m stub at y=3 above
+    (48..52, 0), nearer to (50, 2.5) than the main footway is.
+    """
+    coords = {1: (0.0, 0.0), 2: (100.0, 0.0), 3: (100.0, 100.0), 8: (48.0, 3.0), 9: (52.0, 3.0)}
+    coords.update(extra_coords or {})
+    ways = [_make_footway(1, [1, 2, 3], coords), _make_footway(2, [8, 9], coords), *extra_ways]
+    return MockMapData(ways, coords)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_waypoint_nearest_an_isolated_stub_snaps_to_the_network(reverse):
+    """The stub cannot reach the other end, so the waypoint snaps 2.5 m to the main way."""
+    waypoints = np.array([[50.0, 2.5], [100.0, 50.0]])
+    if reverse:
+        waypoints = waypoints[::-1]
+
+    route = GraphPlanner(_stub_map()).plan(waypoints)
+
+    assert route is not None
+    end = route[-1] if reverse else route[0]
+    assert end == pytest.approx([50.0, 0.0])
+    assert all(p[1] != pytest.approx(3.0) for p in route)
+
+
+def test_waypoint_inside_an_area_shares_its_component_with_the_network():
+    """A start inside an area joined to the main way pulls the goal off the stub."""
+    coords = {4: (100.0, -20.0), 5: (120.0, -20.0), 6: (120.0, 0.0)}
+    square = Way(
+        id=10,
+        nodes=[2, 4, 5, 6, 2],
+        tags={"highway": "pedestrian", "area": "yes"},
+        line=Polygon([(100.0, 0.0), (100.0, -20.0), (120.0, -20.0), (120.0, 0.0)]),
+    )
+
+    route = GraphPlanner(_stub_map([square], coords)).plan(np.array([[110.0, -10.0], [50.0, 2.5]]))
+
+    assert route is not None
+    assert route[0] == pytest.approx([110.0, -10.0])
+    assert route[-1] == pytest.approx([50.0, 0.0])

@@ -394,7 +394,7 @@ Viewer edits live in `<stem>.annotations.json` next to the `.mapdata` file, whic
 
 `map_data/pathsolver/graph_planner.py`
 
-A* over the OSM way network (`footway` and/or `road`). Ways connect by shared node ID. An edge weighs `length × (1 + way cost + rule cost)` (see [Planner configuration](planner_config.md)); reported lengths stay geometric. Waypoints snap to the nearest edge through an STRtree; a waypoint farther than `max_snap_distance` fails with `snap_too_far`. Open pedestrian areas (`WalkableArea`, `walkable_area.py`) are crossed through a visibility graph instead of walked around their rim.
+A* over the OSM way network (`footway` and/or `road`). Ways connect by shared node ID. An edge weighs `length × (1 + way cost + rule cost)` (see [Planner configuration](planner_config.md)); reported lengths stay geometric. Waypoints snap to the nearest edge through an STRtree, except that a waypoint whose nearest edge is on an isolated fragment takes an edge up to `MAX_SNAP_DETOUR` (5 m) farther on a connected component that every waypoint reaches (components are labelled once per graph build); a waypoint farther than `max_snap_distance` fails with `snap_too_far`. Open pedestrian areas (`WalkableArea`, `walkable_area.py`) are crossed through a visibility graph instead of walked around their rim.
 
 ### ReplanPath
 
