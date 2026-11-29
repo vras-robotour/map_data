@@ -1,3 +1,4 @@
+import contextlib
 import json
 from types import SimpleNamespace
 
@@ -127,6 +128,34 @@ def test_get_stats_missing_file_prints_nothing(tmp_path, monkeypatch, capsys):
     )
     info.get_stats(str(tmp_path / "does_not_exist.mapdata"))
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("flags", [[], ["--validate"]])
+def test_main_resolves_a_bare_name_in_the_data_dir(tmp_path, monkeypatch, flags):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "data" / "site.mapdata").write_text("{}")
+    monkeypatch.setattr("map_data.utils.config.package_share", lambda d: tmp_path / d)
+    monkeypatch.chdir(tmp_path / "demo")
+    loaded = []
+    monkeypatch.setattr(
+        info, "MapData", SimpleNamespace(load=lambda path: loaded.append(path) or _make_mapdata())
+    )
+    monkeypatch.setattr("sys.argv", ["map_data_info", "site.mapdata", *flags])
+
+    with pytest.raises(SystemExit) if flags else contextlib.nullcontext():
+        info.main()
+
+    assert loaded == [str(tmp_path / "data" / "site.mapdata")]
+
+
+def test_main_missing_file_exits_non_zero(tmp_path, monkeypatch):
+    monkeypatch.setattr("map_data.utils.config.package_share", lambda d: tmp_path / d)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["map_data_info", "nope.mapdata"])
+    with pytest.raises(SystemExit) as exc:
+        info.main()
+    assert exc.value.code == 1
 
 
 def test_get_stats_footway_distance_is_centerline_length(tmp_path, monkeypatch, capsys):

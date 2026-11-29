@@ -37,7 +37,8 @@ latitude/longitude to form the Overpass query bounding box `[min_lat, min_long, 
 ## Inspecting a .mapdata file
 
 `map_data_info` prints statistics about a `.mapdata` file — feature counts, total footway
-distance, covered area, UTM zone, and any stored annotations.
+distance, covered area, UTM zone, and any stored annotations. Like `create_mapdata` and
+`map_data_plan`, it takes a path or a name in `data/` (then `demo/`).
 
 ```bash
 map_data_info coords.mapdata

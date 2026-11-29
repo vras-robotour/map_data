@@ -6,7 +6,7 @@ from pathlib import Path
 
 from map_data.annotations import annotation_path_for
 from map_data.map_data import MapData
-from map_data.utils.config import setup_logging
+from map_data.utils.config import resolve_data_file, setup_logging
 from map_data.utils.way import Way
 
 logger = logging.getLogger(__name__)
@@ -166,7 +166,7 @@ def get_stats(path: str) -> None:
 def main() -> None:
     setup_logging()
     parser = argparse.ArgumentParser(description="Display statistics for a .mapdata file")
-    parser.add_argument("file", help="Path to the .mapdata file")
+    parser.add_argument("file", help="Path to the .mapdata file, or its name in data/ or demo/")
     parser.add_argument(
         "--validate",
         action="store_true",
@@ -175,9 +175,13 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    path = resolve_data_file(args.file)
+    if path is None:
+        logger.error("File not found: %s", args.file)
+        raise SystemExit(1)
     if args.validate:
-        raise SystemExit(validate(args.file))
-    get_stats(args.file)
+        raise SystemExit(validate(str(path)))
+    get_stats(str(path))
 
 
 if __name__ == "__main__":
