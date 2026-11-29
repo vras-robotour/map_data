@@ -31,17 +31,17 @@ bash scripts/ros_smoke.sh     # route_planner, osm_cloud and the viewer on the d
 | `test` | The suite on Python 3.12 and 3.13 with `--cov-fail-under=72` |
 | `ros` | `colcon build` in a `ros:jazzy` container, the suite, `ros_smoke.sh` |
 
-`docs.yml` builds the documentation with `mkdocs build --strict`.
+`docs.yml` builds the documentation with `mkdocs build --strict` and, on pushes to `master`, deploys it to GitHub Pages; `demo.yml` builds the static demo (`scripts/build_static_demo.sh`) and, outside pull requests, deploys it under `demo/`. Both run only when their paths change.
 
 The coverage gate lives in CI only, not in the pytest config, so single-file runs and `colcon test` work without `pytest-cov`.
 
 ## Principles
 
 - **No network.** Tests that would reach Overpass patch `OverpassClient` (the `mock_overpass_client` fixture in `conftest.py`) or `OverpassClient._http`, with `time.sleep` patched so retries are instant.
-- **No ROS required.** Tests of ROS code skip when ROS 2 is missing (`importorskip` of `map_data.route_planner` and `launch`, `ROS_AVAILABLE` for the tracker node); the QR tests skip without OpenCV's `QRCodeEncoder`. The viewer under test is `create_app(data_dir=...)`.
+- **No ROS required.** Tests of ROS code skip when ROS 2 is missing (the `needs_ros` marker in `test_route_planner_node.py`, `importorskip` of `launch`/`launch_ros`/`ament_index_python`, `ROS_AVAILABLE` for the tracker node); `test_osm_cloud.py` and the rest of `test_route_planner_node.py` import the nodes against stubbed ROS modules, so they run everywhere; the QR tests skip without OpenCV's `QRCodeEncoder`. The viewer under test is `create_app(data_dir=...)`.
 - **Isolated filesystem.** Every test that writes uses `tmp_path`; nothing touches `data/`.
 - **ROS isolation in `conftest.py`.** A session fixture stops the viewer's tracker node at exit (its executor thread would otherwise block shutdown). The logger class is reset, since ROS's `launch_testing` pytest plugin makes `map_data` loggers stop propagating to `caplog`.
-- **Small shared fixtures.** `conftest.py` holds the canned Overpass responses, `footway_network_mapdata` (a three-way footway network) and `STROMOVKA_FIXTURE`.
+- **Small shared fixtures.** `conftest.py` holds the canned Overpass responses, `footway_network_mapdata` (a three-way footway network) and `STROMOVKA_FIXTURE`. An autouse fixture makes every Flask test client send `X-Requested-With`, as the browser UI does, so viewer POSTs pass the CSRF check.
 
 ## Real-map fixture
 

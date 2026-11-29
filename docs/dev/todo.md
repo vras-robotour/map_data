@@ -361,7 +361,7 @@
       sectionsHtml += `</div><div class="todo-cards">`;
 
       items.forEach(item => {
-        // always show both badges; the grouping dimension first, the other second
+        // severity badge always; the type badge only when grouping by severity (type grouping already shows it in the section header)
         const sevBadge  = `<span class="badge badge-sev-${item.sev}">${SEV_LABEL[item.sev]}</span>`;
         const typeBadge = `<span class="badge badge-type-${item.type}">${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</span>`;
         const [first, second] = groupBy === 'severity' ? [typeBadge, sevBadge] : [sevBadge, typeBadge];

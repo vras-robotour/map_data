@@ -33,6 +33,10 @@ The pre-commit hook runs ruff and mypy on every commit. CI runs the same checks,
 
 Tool versions are pinned: ruff in `pyproject.toml` (dev group) and `RUFF_VERSION` in `.github/workflows/ci.yml`; mypy in `pyproject.toml`. Pre-commit delegates to the `uv`-managed environment.
 
+## Performance
+
+Performance changes need a before/after run of `scripts/bench/` (`uv run python scripts/bench/planner.py --quick`, likewise `mapload.py` and `viewer.py`; the frontend bench needs Playwright: `uv run --with playwright python scripts/bench/frontend.py --quick`) and an entry in `PERF.md`, kept or reverted, with numbers. Run-to-run noise is ~5-15 %, so smaller deltas do not count.
+
 ## Code style
 
 Configuration lives in `pyproject.toml`.
