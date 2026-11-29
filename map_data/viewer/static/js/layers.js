@@ -416,7 +416,7 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
         else setStatus(`Loaded: ${filename}`, 'text-success');
         if (plannerMode) plannerMode.refreshBlocked();
     } catch (err) {
-        setStatus(`Error: ${err.message}`, 'text-danger');
+        if (token === _mapDataToken) setStatus(`Error: ${err.message}`, 'text-danger');
         console.error(err);
     }
 }
