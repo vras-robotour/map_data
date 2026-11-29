@@ -2132,8 +2132,8 @@ def test_deleting_an_added_node_keeps_the_one_added_after_it(app_client_with_fil
     assert [n["id"] for n in nodes] == [101, b["id"], 102]
 
 
-def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
-    # An exported map already carries negative node ids (here -5, from an added node).
+def _exported_map_client(tmp_path):
+    """Client on ``exported.mapdata``: way 1 with nodes 101, -5, 102 (-5 from an added node)."""
     e, n, zn, zl = utm.from_latlon(50.0, 14.0)
     md = MapData([np.array([[e, n], [e + 100, n + 100]]), int(zn), zl], coords_type="array")
     pts = {101: (e, n), -5: (e + 25, n + 25), 102: (e + 50, n + 50)}
@@ -2154,8 +2154,11 @@ def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
     md.save(str(tmp_path / "exported.mapdata"))
     app = create_app(data_dir=str(tmp_path))
     app.config["TESTING"] = True
-    client = app.test_client()
+    return app.test_client()
 
+
+def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
+    client = _exported_map_client(tmp_path)
     resp = client.post("/api/ways/split?file=exported.mapdata", json={"way_id": 1, "node_id": -5})
     assert resp.status_code == 200
     added = client.post(
@@ -2166,6 +2169,15 @@ def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
     store = json.loads((tmp_path / "exported.annotations.json").read_text())
     assert store["detached_nodes"][0]["id"] == -6
     assert added["id"] == -7
+
+
+def test_deleting_a_negative_map_node_of_an_exported_map(tmp_path):
+    # -5 is a real node of the exported map, not one in added_nodes.
+    client = _exported_map_client(tmp_path)
+    url = "/api/way_node?file=exported.mapdata&way_id=1"
+    assert client.delete(f"{url}&node_id=-5").status_code == 204
+    nodes = client.get("/api/way_nodes?file=exported.mapdata&way_id=1").get_json()["nodes"]
+    assert [n["id"] for n in nodes] == [101, 102]
 
 
 def test_node_edits_on_a_multipolygon_way_are_refused(tmp_path):
