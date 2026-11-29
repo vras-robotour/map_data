@@ -10,8 +10,11 @@ browser, using the same algorithms as the `map_data_plan` [CLI tool](planning.md
 2. Click on the map to place waypoints. Drag any waypoint to adjust it. With **Start at
    robot** ticked the first waypoint is the robot itself, so you only click the goals.
 3. Select a planning mode and configure parameters in the sidebar.
-4. Click **Replan Path** to compute the path between the placed waypoints.
-5. Download the result as a GPX file or send it directly to the robot via **Wormhole**.
+4. Click **Replan Path** to compute the path between the placed waypoints. Click it again
+   while it is planning to cancel. A planned route replaces the waypoints (use **Keep
+   Endpoints** to go back to start and goal). Right-click a waypoint to delete it or show its
+   [QR code](planning.md#goal-qr-codes-planner-screen).
+5. Download the result as a GPX file or hand it to another device via **Wormhole**.
 
 ## Sidebar controls
 
@@ -21,10 +24,12 @@ browser, using the same algorithms as the `map_data_plan` [CLI tool](planning.md
 |--------|-------------|
 | **Import GPX** | Load an existing GPX track as the initial set of waypoints |
 | **Download** | Export the planned path as a `.gpx` file |
-| **Wormhole** | Send the planned path directly to the robot over the network |
+| **Wormhole** | Send the waypoints (the planned path after Replan) as GPX over [magic-wormhole](https://magic-wormhole.readthedocs.io/): the viewer shows a code, and the receiving device runs `wormhole receive <code>`. Needs the `wormhole` CLI on the viewer host's `PATH` (`pip install magic-wormhole`). Closing the dialog cancels the transfer. |
+| **GPX: Track / Waypoints** | Format for Download and Wormhole: one `<trk>` track or separate `<wpt>` points |
 | **Delete All** | Remove all placed waypoints |
 | **Keep Endpoints** | Remove intermediate waypoints, keeping only start and end |
 | **Start at robot** | Pin the first waypoint to the robot's live position and plan from there |
+| **QR goal** | Full-screen QR code of the last waypoint; see [Goal QR codes](planning.md#goal-qr-codes-planner-screen) |
 
 !!! info "Start at robot"
     The toggle requires a robot position, staying disabled until the tracker reports one
@@ -52,10 +57,10 @@ browser, using the same algorithms as the `map_data_plan` [CLI tool](planning.md
 ### Planner parameters
 
 When the viewer runs under ROS 2 and the tracker's `planner_node` parameter is active
-(default: `/route_planner`), initial toggles and parameter values are synchronized from the
-running `/route_planner` node's current parameters. In this case, the UI displays "defaults from /route_planner".
-When running standalone without ROS 2 or when `planner_node` is set to `""`, defaults are loaded
-from `config/planner_defaults.yaml`.
+(default: `/route_planner`), Cell Size, Obstacle Inflation, Simplify Path and Smooth Path are
+taken from the node's current parameters. In this case, the UI displays "defaults from /route_planner".
+Otherwise (no ROS 2, `planner_node: ""`, or the node not answering within 0.5 s) they come
+from `config/planner_defaults.yaml`, like the other parameters always do.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
@@ -71,14 +76,18 @@ from `config/planner_defaults.yaml`.
 The **Highway Costs** button opens a configuration dialog where you can assign base traversal
 costs (0.0 = preferred, 1.0 = costly) to each OSM highway type and additional penalties per
 surface material. These costs are taken into account during both **Paths only** graph planning
-(where edge costs are weighted by way costs) and **all-terrain** grid planning.
+(where edge costs are weighted by way costs) and **all-terrain** grid planning. **Save** keeps
+the costs for this browser tab only (nothing is written to `config/planner_defaults.yaml`);
+**Reset** restores the defaults.
 
 ### Traversability rules
 
 The **Traversability Rules** button opens `config/traversability.yaml` in an editor.
 See [Traversability rules](planning.md#traversability-rules) for rule syntax and synchronization requirements with other nodes.
 
-- **Apply** checks the rules and applies them for **Paths only** planning in the current browser session.
+- **Apply** checks the rules and uses them for planning and the cost-grid overlay in the current
+  browser tab: **Paths only** never routes over a refused way, and **All terrain** treats it as
+  open ground (off-path cost).
 - **Save to file** writes the edited rules to disk. `route_planner` picks up the saved file on its next goal; `osm_cloud` reads the file only at startup and requires a restart.
 - **Reload from file** discards unsaved edits and reloads the file from disk.
 - **Show only plannable ways** hides ways that **Paths only** will not route over (refused by rules, stairs, or unselected way types).

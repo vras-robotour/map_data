@@ -7,14 +7,17 @@ It requires the viewer to be launched inside a sourced ROS 2 workspace so that t
 !!! note "ROS 2 required"
     The Tracker tab is only shown when a ROS 2 context is available. Launching the viewer
     with `map_data_viewer` inside a sourced workspace is sufficient — no additional nodes
-    need to be started.
+    need to be started. The tab also needs `nav2_msgs`, `diagnostic_msgs`, `tf2_ros` and
+    `ros2_numpy` (built from source, see the README) to be importable. If any is missing, the
+    tab and the Robot layer are hidden without a log message; check with
+    `python3 -c "import rclpy, nav2_msgs.msg, diagnostic_msgs.msg, ros2_numpy, tf2_ros"`.
 
 ## Robot marker
 
 When telemetry is received, a green arrow marker appears on the map at the robot's current
 position. The marker rotates to the robot's heading (`heading_topic`, or `azimuth_topic` when that is empty).
-The robot marker is visible in all three modes as long as the **Robot** layer is enabled in
-the Layers panel.
+In Viewer and Planner mode the marker follows the **Robot** layer checkbox; Tracker mode always
+shows it.
 
 ## Sidebar controls
 
@@ -69,7 +72,7 @@ listing active layers:
 
 | Layer | Source | Style |
 |-------|--------|-------|
-| Planned path | `path_topic` or active Nav2 action | green dashed polyline |
+| Planned path | `path_topic` (Nav2 action feedback topics only advance the current-waypoint index) | green dashed polyline |
 | Route / waypoint sequence | `sequence_path_topic` (`Path`, e.g. `road_follower`'s `~/route_path`) | blue dotted polyline |
 | Waypoint window | `sequence_poses_topic` (`PoseArray`, e.g. `/goal_sequence`) | light-blue polyline |
 | Road path | `road_path_topic` (`path_centerline` prediction) | cyan polyline |
@@ -107,7 +110,8 @@ grey = not published, hollow = disabled).
 
 - **Apply** updates active subscriptions in the running tracker.
 - **Save to file** applies changes and updates the active configuration YAML file.
-- **Reload from file** restores settings from the configuration file on disk.
+- **Reload from file** refills the form with the config file's values (as read when the dialog
+  opened); click **Apply** to switch the tracker to them.
 
 ### Tracker parameters
 
@@ -121,17 +125,17 @@ grey = not published, hollow = disabled).
 | `heading_topic` / `heading_type` | `""` / `imu` | Heading source: `imu` (`Imu`), `yaw_vector3` (`Vector3Stamped`), `odometry` (`Odometry`) |
 | `azimuth_topic` | `/gps/azimuth_imu` | Legacy IMU heading topic, used when `heading_topic` is empty |
 | `odom_topic` | `/odom_2d` | Odometry for speed display (`nav_msgs/Odometry`) |
-| `battery_state_topic` | `""` | `sensor_msgs/BatteryState` (voltage, current, percentage) |
+| `battery_state_topic` | `""` | `sensor_msgs/BatteryState` (voltage, current, percentage); when set, `bus_voltage_topic` / `bus_current_topic` are not used |
 | `battery_low_voltage` | `22.0` | Voltage below which the battery indicator turns red |
 | `bus_voltage_topic` | `/bus_voltage` | Battery voltage (`std_msgs/Float32`) |
 | `bus_current_topic` | `/bus_current` | Battery current (`std_msgs/Float32`) |
-| `temperature_topic` | `""` | `sensor_msgs/Temperature` messages, one row per `frame_id` |
+| `temperature_topic` | `""` | `sensor_msgs/Temperature` messages, one row per `frame_id`; replaces `teensy_temp_topic` |
 | `teensy_temp_topic` | `/teensy_temp` | Controller temperature (`std_msgs/Float32`) |
 | `odrv_error_topic` | `/odrv_error` | ODrive error code (`std_msgs/UInt64`) |
 | `motors_enabled_topic` | `/motors_enabled` | Motor enable state (`std_msgs/Bool`) |
 | `estop_topic` | `""` | Emergency stop state (`std_msgs/Bool`) |
 | `diagnostics_topic` | `""` | `diagnostic_msgs/DiagnosticArray` summary |
-| `commander_state_topic` | `""` | Navigation state string (`std_msgs/String`) |
+| `commander_state_topic` | `""` | Navigation state string (`std_msgs/String`); replaces `bt_log_topic` |
 | `follower_state_topic` | `""` | Road follower state string (`std_msgs/String`, latched) |
 | `bt_log_topic` | `/behavior_tree_log` | Nav2 behavior tree log (`nav2_msgs/BehaviorTreeLog`) |
 | `speed_limit_topic` | `/speed_limit` | Active speed limit (`nav2_msgs/SpeedLimit`) |
@@ -139,11 +143,11 @@ grey = not published, hollow = disabled).
 | `recovery_heartbeat_topic` | `/recovery/heartbeat` | Recovery behavior heartbeat (`std_msgs/Header`) |
 | `teleop_topic` | `/cmd_vel_teleop` | Teleop velocity command (`geometry_msgs/TwistStamped`) |
 | `joy_topic` | `""` | Joystick (`sensor_msgs/Joy`); any input indicates active teleoperation |
-| `speak_info_topic` | `/speak/info` | Info speech messages (`std_msgs/String`) |
+| `speak_info_topic` | `/speak/info` | Info speech messages (`std_msgs/String`); `speak_warn_topic` / `speak_error_topic` are only read when this is set |
 | `speak_warn_topic` | `/speak/warn` | Warning speech messages (`std_msgs/String`) |
 | `speak_error_topic` | `/speak/err` | Error speech messages (`std_msgs/String`) |
 | `path_topic` | `/path` | Planned path for map overlay (`nav_msgs/Path`) |
-| `goal_topic` | `""` | Current navigation goal (`geometry_msgs/PoseStamped`, latched) |
+| `goal_topic` | `""` | Current navigation goal (`geometry_msgs/PoseStamped`; volatile, so a latched goal published before the viewer started is not shown until it is republished) |
 | `sequence_path_topic` | `""` | Route sequence being followed (`nav_msgs/Path`, latched) |
 | `sequence_poses_topic` | `""` | Waypoint window poses (`geometry_msgs/PoseArray`, latched) |
 | `road_path_topic` | `""` | Visual road path prediction (`nav_msgs/Path`) |

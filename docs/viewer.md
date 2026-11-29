@@ -20,7 +20,7 @@ map_data_viewer
 map_data_viewer --data-dir /path/to/data --port 8080
 
 # Standalone Python environment:
-python -m map_data.viewer.app --data-dir ./data
+uv run python -m map_data.viewer.app --data-dir ./data
 ```
 
 Then open `http://127.0.0.1:5000` in a browser.
@@ -61,7 +61,7 @@ Two environment variables provide access control:
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `MAP_DATA_ACCESS_TOKEN` | unset: no auth on loopback, the token file otherwise | When set, every HTTP request and Socket.IO connection must supply this token, or it is rejected with `401`. |
+| `MAP_DATA_ACCESS_TOKEN` | unset: no auth on loopback, the token file otherwise | When set, every HTTP request must supply this token or is rejected with `401`; a Socket.IO connection without it is refused (`connect_error`). |
 | `MAP_DATA_CORS_ORIGINS` | unset (same-origin only) | Controls which origins may open a Socket.IO connection to the server. |
 
 **`MAP_DATA_ACCESS_TOKEN`** can be supplied in three ways:
@@ -98,8 +98,11 @@ The file selector lists the `.mapdata` files in the data directory; opening one 
 New maps come from:
 
 - **GPX import** (`G`, or the GPX button): uploads a track, downloads the OSM data around it and saves a new `.mapdata` (`/api/upload_gpx`).
-- **Fetch area**: downloads a drawn box of up to 25 km² in the background (`/api/fetch_area`).
+- **Fetch area**: downloads a drawn box in the background; the box plus its `grid_margin` (150 m by default on each side) may cover at most 25 km² (`/api/fetch_area`).
+
 - **Drag and drop**: a `.mapdata` file is uploaded as is; a `.gpx` file builds a new map, or in Planner mode loads its points as waypoints.
+
+Both the GPX and the Fetch area dialogs ask for the map name and have **Advanced options**: grid margin, obstacle radius and road/footway/barrier buffer widths (defaults from `config/planner_defaults.yaml`).
 
 `.gpx` files in the data directory are not opened by the viewer.
 

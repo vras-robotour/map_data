@@ -55,11 +55,10 @@ Try widening the `highway_types` list to include `"road"` or check the map in th
 ### Flask server fails to start
 
 - Check that port `5000` is not already in use: `lsof -i :5000`.
-- If you see `ImportError: cannot import name 'rclpy'`, you are running the viewer from within a Python environment where ROS 2 packages are not sourced. The viewer itself does not require ROS 2 for Viewer and Planner modes. Run the viewer directly:
 
-```bash
-map_data_viewer --data-dir /path/to/data
-```
+### Tracker tab is missing
+
+The tab appears only if rclpy, nav2_msgs, diagnostic_msgs, tf2_ros and ros2_numpy all import; otherwise it is hidden silently. Source the workspace (`source install/setup.bash`), build ros2_numpy from source, and check with `python3 -c "import rclpy, nav2_msgs.msg, diagnostic_msgs.msg, ros2_numpy, tf2_ros"`.
 
 ### Viewer shows a blank map
 
@@ -67,7 +66,7 @@ The Leaflet tile layer requires internet access to load the OpenStreetMap basema
 
 ### Annotations not saving
 
-Annotation files are written to `<mapdata_filename>.annotations.json` next to the `.mapdata` file. If that directory is read-only (such as inside a ROS 2 install prefix), saving fails. Run the viewer with `--data-dir` set to a writable directory, or copy the `.mapdata` file to a writable location first.
+Annotation files are written to `<stem>.annotations.json` (e.g. `coords.annotations.json` for `coords.mapdata`) next to the `.mapdata` file. If that directory is read-only (such as inside a ROS 2 install prefix), saving fails. Run the viewer with `--data-dir` set to a writable directory, or copy the `.mapdata` file to a writable location first.
 
 ---
 

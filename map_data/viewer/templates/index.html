@@ -553,9 +553,9 @@
 {% call modal('planner-rules-modal', 'Traversability Rules', 'lg') %}
       <div class="modal-body py-2">
         <p class="mb-2 text-secondary" style="font-size:0.7rem;">
-          First matching rule wins. <b>Apply</b> uses the rules for planning in this browser tab
-          (Paths only); <b>Save</b> also writes them to <code id="planner-rules-path"></code>
-          (ROS nodes pick it up after a restart).
+          First matching rule wins. <b>Apply</b> uses the rules for planning and the cost-grid overlay
+          in this browser tab; <b>Save</b> also writes them to <code id="planner-rules-path"></code>
+          (route_planner reads it on its next goal, osm_cloud after a restart).
         </p>
         <textarea id="planner-rules-text" rows="22" spellcheck="false" aria-label="Traversability Rules"
                   class="form-control bg-dark text-light border-secondary font-monospace" style="font-size:0.72rem;"></textarea>

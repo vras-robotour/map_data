@@ -12,7 +12,7 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 | **+ OBS** | `a` | Draw rectangles, polygons, or circles to add manual obstacle annotations |
 | **+ PATH** | `p` | Draw custom paths or footways as line annotations. Intersections with other ways form crossroads |
 | **DEL** | `d` | Remove objects and custom annotations by clicking on them |
-| **FETCH** | `f` | Draw a bounding box to download and parse a new OSM area (up to 25 km²) |
+| **FETCH** | `f` | Draw a bounding box to download and parse a new OSM area (up to 25 km² including the grid margin) |
 | **GPX** | `g` | Upload a `.gpx` file to create a new map from a GPS track |
 | **CLEAR** | | Clear currently loaded map data |
 
@@ -36,6 +36,27 @@ Keyboard shortcuts operate when not typing into input fields or modals (and muta
 | `Ctrl+Z` / `Cmd+Z` | Undo last change |
 | `Ctrl+Shift+Z` / `Ctrl+Y` / `Cmd+Shift+Z` | Redo last undone change |
 
+## Editing ways and annotations
+
+In **EDIT** mode:
+
+- Click a road, footway or barrier to load its nodes. Drag a node to move it, drag a midpoint
+  handle to insert a node, or drag the way's body to move the whole way.
+- Press on an annotation to select it and drag it to move it; its vertex and midpoint handles
+  move or insert vertices the same way.
+
+In **VIEW** mode, right-click opens a context menu:
+
+| Target | Entries |
+|--------|---------|
+| Way | **Show / Hide Nodes**, **Edit Properties** (edit its tags), **Hide Object** (or **Show Object**), **Delete Object** |
+| Node (shown with **Show Nodes** or `n`) | **Split Way** (interior nodes of roads, footways and open barriers), **Delete Node** |
+| Annotation | **Edit Properties**, **Delete Annotation** |
+
+A new obstacle or path opens the **New Annotation** dialog: the type, a barrier type (obstacle)
+or a highway type and width (path), and any extra properties. While drawing with **+ PATH**, the
+cursor snaps to existing roads, footways, barriers and annotations.
+
 ## Layers panel
 
 The sidebar **Layers** panel toggles visibility for each feature category:
@@ -49,6 +70,10 @@ The sidebar **Layers** panel toggles visibility for each feature category:
 | Annotations | Orange | Manually drawn obstacles and paths |
 | Waypoints | Blue | GPX waypoints from the loaded track |
 | Robot | Green | Live robot position (visible when ROS 2 is available) |
+
+A search box at the top filters the map to ways whose ID or tag values (such as the name) match,
+and annotations whose ID, type or properties match. Roads, Footways and Barriers expand into one
+checkbox per `highway` / `barrier` value, with feature counts.
 
 A base-layer switcher in the bottom-left corner of the map toggles between standard
 **OpenStreetMap** tiles and **Satellite** imagery (Esri World Imagery). The choice is
