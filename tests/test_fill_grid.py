@@ -226,12 +226,24 @@ def test_burn_obstacles_sub_cell_obstacle_centered_in_cell_burns_it():
 
 def test_burn_obstacles_region_not_shifted_toward_origin():
     pg = _make_path_grid()
-    # Obstacle exactly covering cells x in {2, 3}, y in {2, 3}; cells whose
-    # lower-left corner lies on its 4.0 boundary stay unburned.
+    # Obstacle exactly covering cells x in {2, 3}, y in {2, 3}; the cells that share
+    # its edge or corner touch it too, on both sides alike.
     obstacle = geom.box(2.0, 2.0, 4.0, 4.0)
 
     grid_2d = np.full((10, 10), 0.5, dtype=np.float32)
     pg.burn_obstacles(grid_2d, [obstacle])
 
     burned = np.argwhere(np.isinf(grid_2d))
-    assert {tuple(c) for c in burned} == {(2, 2), (2, 3), (3, 2), (3, 3)}
+    assert {tuple(c) for c in burned} == {(y, x) for y in range(1, 5) for x in range(1, 5)}
+
+
+def test_burn_obstacles_burns_every_cell_a_line_touches():
+    pg = _make_path_grid()
+    fence = geom.LineString([(0.2, 0.2), (3.7, 2.6)])
+
+    grid_2d = np.full((10, 10), 0.5, dtype=np.float32)
+    pg.burn_obstacles(grid_2d, [fence])
+
+    cells = {(y, x) for y in range(10) for x in range(10)}
+    touched = {c for c in cells if fence.intersects(geom.box(c[1], c[0], c[1] + 1, c[0] + 1))}
+    assert {tuple(c) for c in np.argwhere(np.isinf(grid_2d))} == touched

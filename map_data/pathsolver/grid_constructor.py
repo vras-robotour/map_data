@@ -90,7 +90,7 @@ class PathGrid:
         map_data : MapData
             Map containing footways and roads.
         obstacles : list of shapely geometry
-            Only ``Polygon``/``MultiPolygon`` geometries block cells.
+            Geometries that block every cell they touch.
         highway_types : list of str, optional
             Way categories that lower the cost: ``"footway"`` and/or ``"road"``.
             Defaults to ``["footway"]``.
@@ -179,21 +179,23 @@ class PathGrid:
         obstacles: list[sh.geometry.base.BaseGeometry],
     ) -> np.ndarray:
         """
-        Set the cells whose center lies inside an obstacle to ``inf``, in place.
+        Set every cell whose square touches an obstacle to ``inf``, in place.
 
-        Only each obstacle's bounding-box cells are tested. Polygon holes are not
-        burned; non-polygon geometries are skipped. Returns *grid_2d*.
+        Any geometry type blocks (a fence line, a post). Burning every touched cell,
+        not only those whose centre is inside, means a step between two free cell
+        centres never meets an obstacle, whatever the cell size. Only each
+        obstacle's bounding-box cells, widened by one, are tested. Polygon holes
+        are not burned. Returns *grid_2d*.
         """
         if not obstacles:
             return grid_2d
         ny, nx = grid_2d.shape
+        half = self.cell_size / 2
         for obstacle in obstacles:
-            if obstacle.geom_type not in ("Polygon", "MultiPolygon"):
-                continue
             minx, miny, maxx, maxy = obstacle.bounds
-            ix_min = max(0, int(np.floor((minx - self.low[0]) / self.cell_size)))
+            ix_min = max(0, int(np.floor((minx - self.low[0]) / self.cell_size)) - 1)
             ix_max = min(nx - 1, int(np.ceil((maxx - self.low[0]) / self.cell_size)))
-            iy_min = max(0, int(np.floor((miny - self.low[1]) / self.cell_size)))
+            iy_min = max(0, int(np.floor((miny - self.low[1]) / self.cell_size)) - 1)
             iy_max = min(ny - 1, int(np.ceil((maxy - self.low[1]) / self.cell_size)))
             if ix_min > ix_max or iy_min > iy_max:
                 continue
@@ -211,5 +213,15 @@ class PathGrid:
             )
             xv, yv = np.meshgrid(x, y)
             mask = sh.contains_xy(obstacle, xv, yv)
+            # A touched cell whose centre is outside meets the boundary (all of a line
+            # or point), so it is within one cell of a boundary sample half a cell apart.
+            pts = sh.get_coordinates(sh.segmentize(obstacle, half))
+            sx = np.floor((pts[:, 0] - self.low[0]) / self.cell_size).astype(int) - ix_min
+            sy = np.floor((pts[:, 1] - self.low[1]) / self.cell_size).astype(int) - iy_min
+            near = np.zeros_like(mask)
+            near[np.clip(sy, 0, mask.shape[0] - 1), np.clip(sx, 0, mask.shape[1] - 1)] = True
+            edge = ndimage.binary_dilation(near, np.ones((3, 3), bool)) & ~mask
+            ex, ey = xv[edge], yv[edge]
+            mask[edge] = sh.intersects(obstacle, sh.box(ex - half, ey - half, ex + half, ey + half))
             grid_2d[iy_min : iy_max + 1, ix_min : ix_max + 1][mask] = np.inf
         return grid_2d

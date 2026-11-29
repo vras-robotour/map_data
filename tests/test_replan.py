@@ -343,3 +343,25 @@ def test_endpoint_legs_keep_the_search_ends_when_the_shortcut_collides():
 
     np.testing.assert_allclose(result, [[0, 0], *way, [0, 10]])
     assert not any(replanner._collides(LineString(leg)) for leg in itertools.pairwise(result))
+
+
+# ── thin obstacles at coarse cells ───────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("obstacle", "cell_size"),
+    [
+        (LineString([(20, -1), (20, 41)]), 0.5),  # a fence line, no area
+        (box(19.8, -1, 20.2, 41), 1.0),  # 0.4 m wide: no cell centre inside
+        (LineString([(18, -1), (22, 41)]).buffer(1.0), 3.0),  # slanted 2 m wall
+        (LineString([(18, -1), (22, 41)]).buffer(1.0), 5.0),
+    ],
+)
+def test_wall_across_the_grid_blocks_every_cell_size(obstacle, cell_size):
+    replanner = ReplanPath(
+        [obstacle], **{**ARGS, "high": (40, 40), "cell_size": cell_size, "simplify_path": False}
+    )
+    replanner.fill_grid(SimpleNamespace(get_points=dict, footways_list=[], roads_list=[]))
+
+    assert replanner.replan(np.array([[5.0, 20.0], [35.0, 20.0]])) is None
+    assert replanner.failure_reason == "no_path"
