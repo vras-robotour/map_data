@@ -41,6 +41,7 @@ from map_data.pathsolver.route import (
 from map_data.traversability import TraversabilityRules
 from map_data.utils.config import resolve_data_file
 from map_data.utils.gpx import create_gpx_content, create_gpx_track
+from map_data.utils.serialization import atomic_write_text
 
 logger = logging.getLogger("map_data_plan")
 
@@ -228,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.wpt
             else create_gpx_track(result.latlon, name=Path(args.save).stem)
         )
-        Path(args.save).write_text(text)
+        atomic_write_text(args.save, text)
         logger.info("Saved %d waypoints to %s", len(result.latlon), args.save)
 
     if args.json:

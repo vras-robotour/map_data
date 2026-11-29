@@ -128,6 +128,7 @@ from map_data.utils.config import (
 )
 from map_data.utils.geodesy import latlon_to_ecef
 from map_data.utils.gpx import create_gpx_track, mission_gpx_path
+from map_data.utils.serialization import atomic_write_text
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
 from map_data_interfaces.action import PlanRoute
 
@@ -611,7 +612,10 @@ class RoutePlanner(Node):
         if save_gpx == "-":
             return ""
         if not save_gpx:
-            save_gpx = time.strftime("route_%Y%m%d-%H%M%S.gpx")
+            # Milliseconds: warm plans take a few ms, two can finish within one second.
+            now = time.time()
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+            save_gpx = f"route_{stamp}-{int(now * 1000) % 1000:03d}.gpx"
         out = mission_gpx_path(save_gpx, self.mission_dir)
         if out is None:
             self.get_logger().error(
@@ -621,7 +625,7 @@ class RoutePlanner(Node):
             return ""
         try:
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(create_gpx_track(route.latlon, name=out.stem))
+            atomic_write_text(out, create_gpx_track(route.latlon, name=out.stem))
         except OSError as e:
             self.get_logger().error(f"Could not write {out}: {e}")
             return ""

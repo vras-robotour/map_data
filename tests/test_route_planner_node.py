@@ -9,7 +9,9 @@ import importlib
 import os
 import sys
 import threading
+import time
 import uuid
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -22,6 +24,7 @@ from map_data.map_data import MapData
 from map_data.pathsolver import replan
 from map_data.pathsolver.graph_planner import GraphPlanner
 from map_data.pathsolver.route import RoutePlanningError
+from map_data.utils.serialization import atomic_write_text
 from map_data.utils.way import Way
 
 try:
@@ -378,6 +381,28 @@ def test_a_parameter_read_only_at_startup_is_rejected(make_node, name):
     """Accepting it would show the new value in ``ros2 param get`` with no effect."""
     node = make_node()
     assert _set(node, **{name: "x"}) == (False, [f"{name} is read at startup; restart the node"])
+
+
+def test_auto_named_routes_within_a_second_do_not_overwrite(tmp_path, monkeypatch):
+    """Warm graph plans take a few ms; both routes are kept, each written atomically."""
+    clock = iter([1000.1, 1000.2])
+    fake_time = SimpleNamespace(
+        time=lambda: next(clock), strftime=time.strftime, localtime=time.gmtime
+    )
+    monkeypatch.setattr(stubbed, "time", fake_time)
+    spy = MagicMock(side_effect=atomic_write_text)
+    monkeypatch.setattr(stubbed, "atomic_write_text", spy, raising=False)
+    node = SimpleNamespace(mission_dir=str(tmp_path), get_logger=MagicMock)
+    route = SimpleNamespace(latlon=[(50.0, 14.0), (50.001, 14.001)])
+
+    first = stubbed.RoutePlanner._save_gpx(node, route, "")
+    second = stubbed.RoutePlanner._save_gpx(node, route, "")
+
+    assert first != second
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        Path(p).name for p in (first, second)
+    )
+    assert spy.call_count == 2
 
 
 @pytest.mark.parametrize("name", [*stubbed.PLANNER_PARAMETERS, "use_sim_time"])

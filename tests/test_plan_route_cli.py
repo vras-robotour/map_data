@@ -3,12 +3,14 @@
 import argparse
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 import utm
 
 from map_data.map_data import MapData
 from map_data.plan_route_cli import main, parse_latlon
+from map_data.utils.serialization import atomic_write_text
 
 
 def _latlon(lat0, lon0, dx, dy):
@@ -47,6 +49,21 @@ def test_cli_plans_and_saves_gpx(footway_network_mapdata, tmp_path, capsys):
     assert data["success"]
     assert data["waypoints"] > 50
     assert data["length_m"] == pytest.approx(190.0, abs=10.0)
+    assert "<trk>" in out.read_text()
+
+
+def test_cli_saves_the_gpx_atomically(footway_network_mapdata, tmp_path, monkeypatch):
+    """A failed write must not truncate an existing mission file."""
+    path, lat0, lon0 = footway_network_mapdata
+    out = tmp_path / "route.gpx"
+    spy = MagicMock(side_effect=atomic_write_text)
+    monkeypatch.setattr("map_data.plan_route_cli.atomic_write_text", spy, raising=False)
+    start, goal = _latlon(lat0, lon0, 0.0, 0.0), _latlon(lat0, lon0, 100.0, 95.0)
+
+    assert main(["-f", str(path), "--start", start, "--goal", goal, "--save", str(out)]) == 0
+
+    spy.assert_called_once()
+    assert Path(spy.call_args.args[0]) == out
     assert "<trk>" in out.read_text()
 
 

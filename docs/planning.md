@@ -141,7 +141,7 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 - **Cancellable goals:** Action goals can be cancelled during execution. When cancelled, the action returns status `CANCELLED` and failure reason `cancelled`.
 - **Boolean goal fields:** Goal booleans (`simplify_path`, `smooth_path`) are evaluated as sent without falling back to node defaults.
 - **`save_gpx` field:**
-    - Empty string (`""`): automatically writes a timestamped track to `mission_dir/route_<timestamp>.gpx`.
+    - Empty string (`""`): automatically writes a timestamped track to `mission_dir/route_<YYYYmmdd-HHMMSS-ms>.gpx` (local time, with milliseconds so back-to-back plans do not overwrite each other).
     - `"-"`: disables GPX file output.
     - A `.gpx` file name: writes `mission_dir/<name>`. A path, `..` or another suffix is refused (logged, nothing saved), since any host on the network can send goals.
 - **`spacing` semantics:**
