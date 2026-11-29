@@ -112,7 +112,7 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `mapdata_file` | `""` | Default `.mapdata` filename or absolute path |
 | `data_dir` | package share `data` | Directory where bare `.mapdata` filenames are resolved (then the package `demo/`) |
 | `annotations` | `auto` | Annotation store merged into the map: `auto`, `none`, or file path |
-| `exclude_highway` | `["steps"]` | Non-routable highway types excluded from the map and from both planners |
+| `exclude_highway` | `["steps"]` | Non-routable highway types excluded from the map and the graph; the grid crosses them as open ground (no discount, no barrier opening) |
 | `traversability_file` | `""` | Tag rule file (`""` = package `config/traversability.yaml`). [Traversability rules warning](#traversability-rules) |
 | `preload` | `true` | Load map and build graph at startup |
 | `mission_dir` | `~/missions` | Directory where planned GPX tracks are saved |

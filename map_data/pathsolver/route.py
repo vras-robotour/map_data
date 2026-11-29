@@ -292,12 +292,13 @@ def plan_route(
     network is actually reached. The off-network leg is resampled by ``spacing``
     like the rest of the route.
 
-    ``exclude_highway`` is the ``highway`` tag values neither planner routes over
-    (stairs by default), and ``traversability`` the tag rules that decide the same
-    question from the map's own tags (``None`` = the package's
-    ``config/traversability.yaml``). The graph planner leaves refused ways out of its
-    network; the grid planner neither lowers the cost near them nor lets them open a
-    barrier, and adds a rule's ``cost`` to a way's (capped below the off-path cost).
+    ``exclude_highway`` is the ``highway`` tag values refused as ways (stairs by
+    default), and ``traversability`` the tag rules that decide the same question from
+    the map's own tags (``None`` = the package's ``config/traversability.yaml``). The
+    graph planner leaves refused ways out of its network, so never routes over them;
+    the grid planner treats them as open ground (off-path cost, still passable): it
+    neither lowers the cost near them nor lets them open a barrier. It adds a rule's
+    ``cost`` to a way's (capped below the off-path cost).
     The graph planner ignores both when ``planner`` is given, which brings its own.
 
     ``highway_costs``/``surface_costs`` price the ``highway``/``surface`` tags
