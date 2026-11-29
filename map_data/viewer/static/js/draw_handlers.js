@@ -559,7 +559,7 @@ function setupDrawEvents() {
 
         // Re-arm the path draw tool for the next segment
         if (currentMode === 'path' && pathLineDraw)
-            setTimeout(() => { if (currentMode === 'path') pathLineDraw.enable(); }, 50);
+            setTimeout(() => { if (currentMode === 'path') enablePathDraw(); }, 50);
     });
 
     map.on(L.Draw.Event.DELETED, async e => {
