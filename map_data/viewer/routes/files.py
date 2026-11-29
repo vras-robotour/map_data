@@ -429,8 +429,9 @@ def upload_gpx() -> Response:
     ------
     werkzeug.exceptions.HTTPException
         400 if the file (not a GPX, or no points), ``name`` or ``options`` is
-        invalid or the area is too large. 429 if two Overpass fetches already run. 503 if Overpass is
-        unreachable. 500 if parsing fails or on an unexpected error.
+        invalid or the area is too large. 429 if two Overpass fetches already
+        run. 503 if Overpass is unreachable. 500 if parsing fails or on an
+        unexpected error.
 
     """
     if "file" not in request.files:

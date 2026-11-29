@@ -24,6 +24,8 @@ from map_data.map_data import MapData
 from map_data.pathsolver.replan import grid_defaults
 from map_data.pathsolver.route import RoutePlanningError
 from map_data.utils.way import Way
+from map_data.viewer import app as viewer_app
+from map_data.viewer import cache as viewer_cache
 from map_data.viewer.app import (
     ACCESS_TOKEN_COOKIE,
     MAX_CONTENT_LENGTH,
@@ -31,8 +33,6 @@ from map_data.viewer.app import (
     _redact_token,
     create_app,
 )
-from map_data.viewer import app as viewer_app
-from map_data.viewer import cache as viewer_cache
 from map_data.viewer.cache import _file_signature, load_mapdata_cached
 from map_data.viewer.routes import files as viewer_files
 from map_data.viewer.routes import planning as viewer_planning
