@@ -176,9 +176,7 @@ def get_detached_node_ids(store: dict[str, Any], way_id: int | str) -> dict[int,
     }
 
 
-def next_synthetic_node_id(
-    store: dict[str, Any], nodes_cache: dict[int, Any] | None = None
-) -> int:
+def next_synthetic_node_id(store: dict[str, Any], nodes_cache: dict[int, Any] | None = None) -> int:
     """
     Next free negative node ID, shared by added nodes and detached split ends.
 
@@ -524,8 +522,8 @@ def apply_node_position_overrides(
         return _keep_uneditable(way)
 
     nc = nodes_cache or {}
+    # Only the rare fallback below reads it, so its vertices are projected on demand.
     raw = list(geom.exterior.coords if hasattr(geom, "exterior") else geom.coords)
-    geom_latlon = [utm.to_latlon(e, n, zone_number, zone_letter) for e, n in raw]
 
     utm_coords = []
     for i, nid in enumerate(node_ids):
@@ -535,8 +533,8 @@ def apply_node_position_overrides(
         elif nid in nc:
             lat = float(nc[nid]["lat"])
             lon = float(nc[nid]["lon"])
-        elif i < len(geom_latlon):
-            lat, lon = geom_latlon[i]
+        elif i < len(raw):
+            lat, lon = utm.to_latlon(*raw[i], zone_number, zone_letter)
         else:
             continue
         utm_coords.append(_to_utm(lat, lon, zone_number, zone_letter))

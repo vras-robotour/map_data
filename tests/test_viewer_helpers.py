@@ -264,6 +264,18 @@ def test_apply_node_position_overrides_linestring():
     assert abs(new_coords[0][1] - (_N0 + 50)) < 1.0
 
 
+def test_apply_node_position_overrides_falls_back_to_the_geometry():
+    # Node 2 is in neither the overrides nor a nodes cache: its position comes from way.line.
+    way = _make_way(56, [1, 2], [(_E0, _N0), (_E0 + 100, _N0 + 100)])
+    lat, lon = utm.to_latlon(_E0 + 50, _N0, _ZN, _ZL)
+
+    result = apply_node_position_overrides(way, {1: {"lat": lat, "lon": lon}}, _ZN, _ZL)
+
+    (e1, n1), (e2, n2) = result.line.coords
+    assert (e1, n1) == pytest.approx((_E0 + 50, _N0), abs=1e-3)
+    assert (e2, n2) == pytest.approx((_E0 + 100, _N0 + 100), abs=1e-3)
+
+
 def _closed_fence():
     square = [(_E0, _N0), (_E0 + 50, _N0), (_E0 + 50, _N0 + 50), (_E0, _N0 + 50)]
     nodes_cache = {
