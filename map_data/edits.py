@@ -82,6 +82,9 @@ def load_annotations(path: str) -> dict[str, Any]:
     try:
         with p.open(encoding="utf-8") as f:
             store = json.load(f)
+    except FileNotFoundError:
+        # Quarantined by a parallel request after the is_file() check: as absent.
+        return {"version": 1, "annotations": []}
     except (OSError, ValueError) as e:
         raise AnnotationStoreError(path, str(e)) from e
     if not isinstance(store, dict):

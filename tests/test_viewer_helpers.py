@@ -1,6 +1,7 @@
 import json
 import threading
 import types
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -110,6 +111,13 @@ def test_save_and_load_annotations_roundtrip(tmp_path):
         s.update(store)
     loaded = load_annotations(path)
     assert loaded == store
+
+
+def test_load_annotations_store_moved_aside_mid_read_is_empty(tmp_path, monkeypatch):
+    # A parallel request quarantines the store between the is_file() check and the open.
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    result = load_annotations(str(tmp_path / "gone.json"))
+    assert result == {"version": 1, "annotations": []}
 
 
 def test_quarantine_leaves_a_readable_store_alone(tmp_path):
