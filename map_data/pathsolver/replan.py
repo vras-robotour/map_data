@@ -1,3 +1,4 @@
+import array
 import logging
 import random
 import threading
@@ -12,6 +13,7 @@ from shapely.geometry import LineString
 from map_data.pathsolver.grid_astar import (
     GRID_COST_WEIGHT,
     grid_astar,
+    grid_step_costs,
     nearest_free_cell,
     simplify_path_checked,
 )
@@ -165,6 +167,8 @@ class ReplanPath:
         self.obstacles_tree = sh.STRtree(self.obstacles) if self.obstacles else None
         # (grid, its 4-connected free regions), see _free_ends
         self._regions: tuple[np.ndarray, np.ndarray] | None = None
+        # (grid, its grid_step_costs), see _astar: built once, not per leg
+        self._step_costs: tuple[np.ndarray, tuple[list[float], array.array]] | None = None
         #: Why the last replan() returned None: "no_path", "start_blocked",
         #: "goal_blocked" or "cancelled".
         self.failure_reason: str | None = None
@@ -317,14 +321,16 @@ class ReplanPath:
 
     def _astar(self, start: np.ndarray, goal: np.ndarray) -> np.ndarray | None:
         grid = self._grid()
+        if self._step_costs is None or self._step_costs[0] is not grid:
+            self._step_costs = (grid, grid_step_costs(grid, self.grid_cost_weight))
         return grid_astar(
             grid,
             start,
             goal,
             self.low,
             self.cell_size,
-            grid_cost_weight=self.grid_cost_weight,
             cancelled=self._cancelled,
+            costs=self._step_costs[1],
         )
 
     def _collides(self, path_seg: LineString) -> bool:

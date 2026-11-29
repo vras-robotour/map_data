@@ -3,6 +3,7 @@ import shapely.geometry as sh
 
 from map_data.pathsolver.grid_astar import (
     grid_astar,
+    grid_step_costs,
     simplify_path_checked,
 )
 from map_data.pathsolver.replan import ReplanPath
@@ -246,6 +247,35 @@ def test_grid_astar_checks_cancelled_during_the_search():
 
     assert path is None
     assert calls == [1]  # stopped at the first check, long before the 160 k cells
+
+
+def test_grid_astar_reused_step_costs_give_the_same_path():
+    grid = _two_corridor_grid()
+    costs = grid_step_costs(grid, 5.0)
+    args = ((0.5, 2.5), (10.5, 2.5), (0.0, 0.0), 1.0)
+
+    reused = grid_astar(grid, *args, grid_cost_weight=5.0, costs=costs)
+
+    np.testing.assert_array_equal(reused, grid_astar(grid, *args, grid_cost_weight=5.0))
+    np.testing.assert_array_equal(reused, grid_astar(grid, *args, costs=costs))
+
+
+def test_replan_astar_builds_the_step_costs_once_per_grid(monkeypatch):
+    import map_data.pathsolver.replan as replan_mod
+
+    builds = []
+    real = replan_mod.grid_step_costs
+    monkeypatch.setattr(replan_mod, "grid_step_costs", lambda *a: builds.append(1) or real(*a))
+    replanner = ReplanPath([], **ARGS)
+    replanner.path_grid.grid_2d_cache = np.zeros((20, 20))
+
+    replanner._astar((1.0, 1.0), (9.0, 9.0))
+    replanner._astar((9.0, 1.0), (1.0, 9.0))
+    assert builds == [1]
+
+    replanner.path_grid.grid_2d_cache = np.zeros((20, 20))  # a new grid
+    replanner._astar((1.0, 1.0), (9.0, 9.0))
+    assert builds == [1, 1]
 
 
 def test_replan_astar_stops_on_a_cancel():

@@ -138,6 +138,37 @@ def simplify_path_checked(
     return np.array(out)
 
 
+def grid_step_costs(
+    grid: np.ndarray,
+    grid_cost_weight: float = GRID_COST_WEIGHT,
+) -> tuple[list[float], array.array]:
+    """
+    The straight and diagonal step-cost tables :func:`grid_astar` searches.
+
+    They depend only on the grid, so a caller planning several legs on one grid
+    builds them once and passes them as ``costs``.
+
+    Parameters
+    ----------
+    grid : np.ndarray
+        ``(Y, X)`` cell costs, ``inf`` is blocked.
+    grid_cost_weight : float, optional
+        Weight multiplier for non-zero cell costs (default 5.0).
+
+    Returns
+    -------
+    tuple of (list of float, array.array)
+        ``1 + cost * grid_cost_weight`` and ``sqrt(2)`` times that, per cell of the
+        grid padded with one ``inf`` cell on each side, column-major.
+
+    """
+    padded_costs = np.full((grid.shape[1] + 2, grid.shape[0] + 2), np.inf, dtype=np.float32)
+    padded_costs[1:-1, 1:-1] = (1.0 + grid * grid_cost_weight).T
+    # A diagonal step's cost, sqrt(2) * cost, as float32 like every g score below.
+    diag_costs = array.array("f", (np.float32(math.sqrt(2)) * padded_costs).tobytes())
+    return padded_costs.ravel().tolist(), diag_costs
+
+
 def grid_astar(
     grid: np.ndarray,
     start_utm: tuple[float, float] | np.ndarray,
@@ -147,6 +178,7 @@ def grid_astar(
     *,
     grid_cost_weight: float = GRID_COST_WEIGHT,
     cancelled: Callable[[], bool] | None = None,
+    costs: tuple[list[float], array.array] | None = None,
 ) -> np.ndarray | None:
     """
     8-connected A* over a cost grid; a step costs ``length * (1 + cost * grid_cost_weight)``.
@@ -167,6 +199,9 @@ def grid_astar(
         Weight multiplier for non-zero cell costs (default 5.0).
     cancelled : callable, optional
         Polled every 65536 expansions; the search returns ``None`` once it is true.
+    costs : tuple, optional
+        :func:`grid_step_costs` of *grid*, reused across legs; when given,
+        *grid_cost_weight* is already in it. Built here when omitted.
 
     Returns
     -------
@@ -200,11 +235,7 @@ def grid_astar(
     # heap ties by (ix, iy).
     p_nx = nx + 2
     p_ny = ny + 2
-    padded_costs = np.full((p_nx, p_ny), np.inf, dtype=np.float32)
-    padded_costs[1:-1, 1:-1] = (1.0 + grid * grid_cost_weight).T
-    flat_costs = padded_costs.ravel().tolist()
-    # A diagonal step's cost, sqrt(2) * cost, as float32 like every g score below.
-    diag_costs = array.array("f", (np.float32(math.sqrt(2)) * padded_costs).tobytes())
+    flat_costs, diag_costs = grid_step_costs(grid, grid_cost_weight) if costs is None else costs
     # Straight-line heuristic of every cell, in cells.
     hx = (np.arange(p_nx) - 1 - goal_ix) ** 2
     hy = (np.arange(p_ny) - 1 - goal_iy) ** 2
