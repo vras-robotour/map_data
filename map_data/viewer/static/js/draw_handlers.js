@@ -417,7 +417,7 @@ async function _onOsmDragUp(e) {
     const label = tags.highway || tags.barrier || '';
     const isLine = currentClickedFeature?.geometry?.type === 'LineString';
     // A rejected request (network down) rolls back like a refused one. Not tryEdit: the
-    // rollback's loadNodesForEditing sets its own status, so the error is shown after it.
+    // rollback's loadNodesForEditing sets "Editing way <id>", so the error is shown after it.
     let error = null;
     try {
         const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
