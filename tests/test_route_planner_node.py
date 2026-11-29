@@ -320,3 +320,10 @@ def test_main_configures_python_logging(monkeypatch):
     stubbed.main()
 
     setup.assert_called_once_with()
+
+
+def test_goal_topic_is_volatile(make_node):
+    """A latched reader misses volatile publishers and replays an old goal after a respawn."""
+    node = make_node()
+    qos = node.subscriptions["~/goal"]
+    assert getattr(qos, "durability", None) != stubbed.QoSDurabilityPolicy.TRANSIENT_LOCAL

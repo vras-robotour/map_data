@@ -116,7 +116,7 @@ allowing dynamic updates via `ros2 param set`.
 | `preload` | `true` | Load map and build graph at startup |
 | `mission_dir` | `~/missions` | Directory where planned GPX tracks are saved |
 | `gps_fix_topic` | `/fixposition/odometry_llh` | `NavSatFix` topic for `start_from_robot` |
-| `goal_topic` | `~/goal` | `GeoPointStamped` topic that triggers planning from current robot fix |
+| `goal_topic` | `~/goal` | `GeoPointStamped` topic that triggers planning from current robot fix (volatile: a respawned node does not replay an old goal) |
 | `route_topic` | `~/route` | Latched `geographic_msgs/GeoPath` topic |
 | `route_path_topic` | `~/route_path` | Latched `nav_msgs/Path` topic in `local_frame` |
 | `status_topic` | `~/status` | Latched `std_msgs/String` status topic |

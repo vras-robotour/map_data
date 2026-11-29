@@ -223,7 +223,9 @@ class RoutePlanner(Node):
             GeoPointStamped,
             self.goal_topic,
             self._goal_topic_cb,
-            latched,
+            # Volatile: matches volatile and latched publishers, and a respawned node does
+            # not replay a goal the mission already handled.
+            QoSProfile(depth=10),
             # Its own exclusive group: a topic goal waits for the lock, holding one thread at most.
             callback_group=MutuallyExclusiveCallbackGroup(),
         )
