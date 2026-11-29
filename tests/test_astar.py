@@ -224,6 +224,44 @@ def test_grid_astar_diagonal_wall_with_gap_is_passable():
     assert len(path) >= 2
 
 
+def _enclosed_goal_grid(n=400):
+    """Free ``n x n`` grid whose goal cell (centre) is walled in: A* floods it all."""
+    grid = np.zeros((n, n))
+    grid[n // 2 - 1 : n // 2 + 2, n // 2 - 1 : n // 2 + 2] = np.inf
+    grid[n // 2, n // 2] = 0.0
+    return grid
+
+
+def test_grid_astar_checks_cancelled_during_the_search():
+    calls = []
+
+    path = grid_astar(
+        _enclosed_goal_grid(),
+        (0.5, 0.5),
+        (200.5, 200.5),
+        (0.0, 0.0),
+        1.0,
+        cancelled=lambda: calls.append(1) or True,
+    )
+
+    assert path is None
+    assert calls == [1]  # stopped at the first check, long before the 160 k cells
+
+
+def test_replan_astar_stops_on_a_cancel():
+    from map_data.pathsolver.replan import _discard_cancelled, cancel_replan_backend
+
+    replanner = ReplanPath([], transfer_id="astar-cancel", **{**ARGS, "high": (400, 400)})
+    replanner.cell_size = replanner.path_grid.cell_size = 1.0
+    replanner.path_grid.grid_2d_cache = _enclosed_goal_grid()
+    cancel_replan_backend("astar-cancel")
+    try:
+        assert replanner._astar((0.5, 0.5), (200.5, 200.5)) is None
+        assert replanner.failure_reason == "cancelled"
+    finally:
+        _discard_cancelled("astar-cancel")
+
+
 def _two_corridor_grid():
     """
     3 x 11 grid with two corridors between the endpoints.

@@ -146,6 +146,7 @@ def grid_astar(
     cs: float,
     *,
     grid_cost_weight: float = GRID_COST_WEIGHT,
+    cancelled: Callable[[], bool] | None = None,
 ) -> np.ndarray | None:
     """
     8-connected A* over a cost grid; a step costs ``length * (1 + cost * grid_cost_weight)``.
@@ -164,11 +165,14 @@ def grid_astar(
         Cell size (m).
     grid_cost_weight : float, optional
         Weight multiplier for non-zero cell costs (default 5.0).
+    cancelled : callable, optional
+        Polled every 65536 expansions; the search returns ``None`` once it is true.
 
     Returns
     -------
     np.ndarray or None
-        Path of cell centers in world coordinates, or ``None`` if there is none.
+        Path of cell centers in world coordinates, or ``None`` if there is none
+        or the search was cancelled.
 
     """
     ny, nx = grid.shape
@@ -221,9 +225,13 @@ def grid_astar(
     pq = [(heuristic[start_flat], 0.0, start_flat)]
     inf = math.inf
     heappush, heappop = heapq.heappush, heapq.heappop
+    pops = 0
 
     while pq:
         _f, g_pushed, u = heappop(pq)
+        pops += 1
+        if not pops & 0xFFFF and cancelled is not None and cancelled():
+            return None
 
         g = g_scores[u]
         if g < g_pushed - 1e-4:

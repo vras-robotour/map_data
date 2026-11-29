@@ -324,6 +324,7 @@ class ReplanPath:
             self.low,
             self.cell_size,
             grid_cost_weight=self.grid_cost_weight,
+            cancelled=self._cancelled,
         )
 
     def _collides(self, path_seg: LineString) -> bool:
