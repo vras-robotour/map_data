@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import utm
+from shapely.geometry import LineString
 
 route_planner = pytest.importorskip(
     "map_data.route_planner", reason="needs ROS 2 (rclpy, map_data_interfaces, ...)"
@@ -13,8 +14,11 @@ route_planner = pytest.importorskip(
 from geographic_msgs.msg import GeoPoint  # noqa: E402
 
 from map_data.annotations import load_mapdata_with_annotations  # noqa: E402
+from map_data.map_data import MapData  # noqa: E402
 from map_data.pathsolver import replan  # noqa: E402
 from map_data.pathsolver.graph_planner import GraphPlanner  # noqa: E402
+from map_data.pathsolver.route import RoutePlanningError  # noqa: E402
+from map_data.utils.way import Way  # noqa: E402
 
 
 def _latlon(lat0, lon0, dx, dy):
@@ -97,6 +101,8 @@ def _plan_node(md=None, path=None):
         ),
         outside_map_tolerance=100.0,
         default_goal_max_snap=30.0,
+        exclude_highway=sorted(route_planner.NON_ROUTABLE_HIGHWAY_VALUES),
+        traversability_file="",
     )
 
 
@@ -137,3 +143,31 @@ def test_plan_goal_too_far_from_any_footway_fails_with_snap_too_far(footway_netw
     assert (result.success, result.reason) == (False, "snap_too_far")
     assert "goal limit 30 m" in result.message
     assert not node._lock.locked()
+
+
+def test_a_grid_goal_uses_the_nodes_rules(footway_network_mapdata, tmp_path, monkeypatch):
+    """exclude_highway/traversability_file reach the grid planner, not just the graph one."""
+    path, lat0, lon0 = footway_network_mapdata
+    md = MapData.load(str(path))
+    e0, n0, _, _ = utm.from_latlon(lat0, lon0)
+    # A wall at y=50 that only the T-branch, retagged as stairs, crosses.
+    wall = LineString([(e0 - 1000.0, n0 + 50.0), (e0 + 1000.0, n0 + 50.0)]).buffer(1.0)
+    md.barriers_list.append(Way(id=9, is_area=True, nodes=[], tags={}, line=wall, in_out=""))
+    next(w for w in md.footways_list if w.id == 2).tags["highway"] = "steps"
+    rules = tmp_path / "allow_all.yaml"
+    rules.write_text("rules: []\n")
+    node = _plan_node(md, path)
+    node.exclude_highway, node.traversability_file = [], str(rules)
+    node.default_keep_goal = True
+
+    real_plan_route = route_planner.plan_route
+
+    def planned(*args, **kwargs):
+        real_plan_route(*args, **kwargs)  # no_path if the stairs are refused
+        raise RoutePlanningError("planned", "stop before publishing")
+
+    monkeypatch.setattr(route_planner, "plan_route", planned)
+    goal = _goal(_latlon(lat0, lon0, 100.0, 10.0), _latlon(lat0, lon0, 100.0, 90.0))
+    goal.algorithm, goal.cell_size = "astar", 0.5
+    result = route_planner.RoutePlanner._plan(node, goal, None)
+    assert result.reason == "planned"

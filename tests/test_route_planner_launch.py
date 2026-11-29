@@ -82,8 +82,9 @@ def test_launch_maps_traversability_onto_the_node_parameter():
 def test_traversability_file_reaches_the_map_load_and_the_planner():
     src = (PKG / "map_data" / "route_planner.py").read_text()
     assert "traversability=self.traversability_file or None" in src
-    # once for load_mapdata_with_annotations, once for the GraphPlanner
-    assert src.count("traversability=self.traversability_file or None") == 2
+    # load_mapdata_with_annotations, the GraphPlanner and plan_route (for grid goals)
+    assert src.count("traversability=self.traversability_file or None") == 3
+    assert src.count("exclude_highway=self.exclude_highway") == 3
 
 
 def test_traversability_file_is_part_of_both_cache_keys():

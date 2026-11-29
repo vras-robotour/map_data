@@ -490,6 +490,9 @@ class RoutePlanner(Node):
                     points,
                     **kwargs,
                     planner=planner,
+                    # The map's rules, so the grid refuses what the graph does.
+                    exclude_highway=self.exclude_highway,
+                    traversability=self.traversability_file or None,
                     transfer_id=transfer_id,
                     # The robot is where it is: keep its GNSS fix as the first
                     # route point instead of jumping to the nearest path.
