@@ -1,5 +1,6 @@
 """MapData: download, cache and parse the OpenStreetMap data of an area."""
 
+import csv
 import json
 import logging
 import time
@@ -198,12 +199,12 @@ class MapData:
 
     @staticmethod
     def _csv_to_dict(path: str | Path) -> dict[str, list[str]]:
-        # atleast_2d: for a single-row CSV genfromtxt returns a 1-D array,
-        # whose "rows" would iterate as individual strings (characters).
-        arr = np.atleast_2d(np.genfromtxt(path, dtype=str, delimiter=","))
+        with Path(path).open(newline="") as f:
+            rows = [r for r in csv.reader(f) if r and not r[0].lstrip().startswith("#")]
         result: dict[str, list[str]] = {}
-        for row in arr:
-            result.setdefault(row[0], []).append(row[1])
+        # A row without exactly two fields raises ValueError.
+        for key, value in rows:
+            result.setdefault(key.strip(), []).append(value.strip())
         return result
 
     def _get_osm_cache_path(self) -> Path | None:

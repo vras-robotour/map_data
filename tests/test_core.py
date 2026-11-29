@@ -4,6 +4,7 @@ import pytest
 from shapely.geometry import LineString
 
 from map_data.create_mapdata import process_map_data
+from map_data.map_data import MapData
 from map_data.utils.parsing import combine_ways
 from map_data.utils.serialization import way_from_dict, way_to_dict
 from map_data.utils.way import Way
@@ -179,3 +180,18 @@ def test_create_mapdata_warns_when_overwriting_an_annotated_map(
         process_map_data(str(gpx), download=True)
 
     assert ("map.annotations.json" in caplog.text) == with_store
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", {}),
+        ("# no rows\n", {}),
+        ("barrier, gate\n", {"barrier": ["gate"]}),
+        (" barrier ,gate\nbarrier,wall\n", {"barrier": ["gate", "wall"]}),
+    ],
+)
+def test_tag_table_csv_loader(tmp_path, text, expected):
+    path = tmp_path / "tags.csv"
+    path.write_text(text)
+    assert MapData._csv_to_dict(path) == expected
