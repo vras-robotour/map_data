@@ -19,6 +19,7 @@ import pytest
 import utm
 from shapely.geometry import LineString
 
+import map_data
 from map_data.annotations import load_mapdata_with_annotations
 from map_data.map_data import MapData
 from map_data.pathsolver import replan
@@ -107,8 +108,12 @@ class _FakeNode:
 
 
 def _import_with_ros_stubs():
-    """map_data.route_planner imported against stubs; sys.modules is left as it was."""
+    """
+    map_data.route_planner imported against stubs; sys.modules and the package's
+    ``route_planner`` attribute are left as they were.
+    """
     saved = {name: sys.modules.get(name) for name in (*_ROS_STUBS, "map_data.route_planner")}
+    saved_attr = vars(map_data).get("route_planner")
     stubs = {name: MagicMock() for name in _ROS_STUBS}
     stubs["rclpy.node"].Node = _FakeNode
     stubs["rclpy"].executors.ExternalShutdownException = _Shutdown
@@ -127,9 +132,21 @@ def _import_with_ros_stubs():
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = module
+        vars(map_data).pop("route_planner", None)
+        if saved_attr is not None:
+            map_data.route_planner = saved_attr
 
 
 stubbed = _import_with_ros_stubs()
+
+
+def test_the_stubbed_import_leaves_the_package_attribute_alone():
+    """``from map_data import route_planner`` reads the attribute before sys.modules."""
+    try:
+        from map_data import route_planner as attr
+    except ImportError:
+        attr = None
+    assert attr is route_planner
 
 
 @pytest.fixture
