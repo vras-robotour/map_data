@@ -83,6 +83,10 @@ class TooManyTransfers(RuntimeError):
     """Raised by :meth:`WormholeManager.create_transfer` when :data:`MAX_ACTIVE_TRANSFERS` run."""
 
 
+class WormholeExited(RuntimeError):
+    """Raised by :meth:`WormholeManager.get_transfer_code` when ``wormhole`` exits first."""
+
+
 class WormholeManager:
     """
     Manage ``magic-wormhole`` subprocesses that send a GPX file to a companion app.
@@ -167,7 +171,8 @@ class WormholeManager:
         sets its ``"code_ready"`` event (waking up :meth:`get_transfer_code`),
         then waits (up to 600 s, then kills it) for the process to exit.
         Always calls :meth:`_cleanup_transfer` on exit (success, failure, or
-        exception).
+        exception), setting ``"code_ready"`` first so a waiter wakes up at once
+        when the process exits without a code.
         """
         transfer_info = self.active_transfers.get(transfer_id)
         if not transfer_info:
@@ -182,6 +187,7 @@ class WormholeManager:
                     logger.info("Wormhole code for transfer %s: %s", transfer_id, match.group(1))
                     break
                 if line.strip():
+                    transfer_info["last_line"] = line.strip()
                     logger.warning("Wormhole output (%s): %s", transfer_id, line.strip())
             process.wait(timeout=600)  # the receiver may take minutes to type the code
         except subprocess.TimeoutExpired:
@@ -192,6 +198,7 @@ class WormholeManager:
             if process.poll() is None:
                 process.kill()
         finally:
+            transfer_info["code_ready"].set()
             self._cleanup_transfer(transfer_id)
 
     def get_transfer_code(self, transfer_id: str, timeout: float = 10) -> str | None:
@@ -200,9 +207,19 @@ class WormholeManager:
 
         Returns the code, or ``None`` if *transfer_id* is unknown or the code
         was not captured within *timeout*.
+
+        Raises
+        ------
+        WormholeExited
+            If the process exited without printing a code; the message is its
+            last output line.
         """
         transfer_info = self.active_transfers.get(transfer_id)
         if transfer_info and transfer_info["code_ready"].wait(timeout):
+            if transfer_info["code"] is None:
+                raise WormholeExited(
+                    transfer_info.get("last_line") or "wormhole exited without a code"
+                )
             return str(transfer_info["code"])
         return None
 
@@ -219,10 +236,12 @@ class WormholeManager:
             ``(True, "Transfer cancelled")`` on success, or ``(False,
             "Invalid or unknown transfer ID")`` if *transfer_id* isn't active.
         """
-        if transfer_id not in self.active_transfers:
+        # get, not a membership check: the capture thread may pop the entry meanwhile.
+        transfer_info = self.active_transfers.get(transfer_id)
+        if transfer_info is None:
             return False, "Invalid or unknown transfer ID"
         logger.info("Cancelling wormhole transfer %s", transfer_id)
-        process = self.active_transfers[transfer_id]["process"]
+        process = transfer_info["process"]
         if process.poll() is None:
             process.kill()
         return True, "Transfer cancelled"
@@ -245,7 +264,8 @@ def create_wormhole() -> ResponseReturnValue:
     Waits up to 15 s for the wormhole code, cancelling the transfer if it
     does not come. Returns ``{"success": true, "code": ..., "transfer_id": ...}``;
     400 if ``gpx`` is missing or not a string, 429 if :data:`MAX_ACTIVE_TRANSFERS`
-    transfers run, 500 if no code came in time or on an error.
+    transfers run, 500 if no code came in time (or ``wormhole`` exited first, with its
+    last output line) or on an error.
     """
     gpx_data = _json_object().get("gpx")
     if not gpx_data:
@@ -258,6 +278,8 @@ def create_wormhole() -> ResponseReturnValue:
         code = wormhole_manager.get_transfer_code(transfer_id, timeout=15)
     except TooManyTransfers as e:
         abort(429, str(e))
+    except WormholeExited as e:
+        abort(500, f"wormhole failed: {e}")
     except Exception:
         logger.exception("Error creating wormhole")
         abort(500, "Internal server error")

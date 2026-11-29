@@ -1632,6 +1632,36 @@ def test_create_wormhole_code_timeout_cancels_transfer(app_client):
     mock_cancel.assert_called_once_with("tid-2")
 
 
+def test_create_wormhole_reports_an_early_exit_at_once(app_client):
+    client, _ = app_client
+    process = MagicMock(pid=1)
+
+    def _output():
+        time.sleep(0.2)  # a real process takes a moment to start, so the request is waiting
+        yield "ERROR: Could not connect to relay\n"
+
+    process.stdout = _output()
+    process.wait.return_value = 1
+    process.poll.return_value = 1
+    with patch.object(viewer_sharing.subprocess, "Popen", return_value=process):
+        start = time.time()
+        resp = client.post("/api/create_wormhole", json={"gpx": "<gpx></gpx>"})
+    assert time.time() - start < 5
+    assert resp.status_code == 500
+    assert "Could not connect to relay" in resp.get_json()["error"]
+    assert viewer_sharing.wormhole_manager.active_transfers == {}
+
+
+def test_cancel_transfer_survives_a_concurrent_cleanup():
+    class _PoppedAfterCheck(dict):
+        def __contains__(self, key):
+            return True  # the capture thread pops the entry right after this check
+
+    manager = viewer_sharing.WormholeManager()
+    manager.active_transfers = _PoppedAfterCheck()
+    assert manager.cancel_transfer("tid") == (False, "Invalid or unknown transfer ID")
+
+
 def test_cancel_wormhole_unknown_transfer(app_client):
     client, _ = app_client
     resp = client.post("/api/cancel_wormhole", json={"transfer_id": "does-not-exist"})
