@@ -178,7 +178,7 @@ Removes one split point; the detached copy and the moves of both ends are droppe
 
 ## Nodes
 
-All take `?file=<name>&way_id=<id>`.
+All take `?file=<name>&way_id=<id>`. The nodes of a `MultiPolygon` way (a relation part split by its holes) cannot be edited: splitting it, adding a node or moving one answers **400**, and a stored node edit on such a way is ignored.
 
 ### `GET /api/way_nodes`
 

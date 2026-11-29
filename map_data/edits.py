@@ -244,6 +244,22 @@ def _buffer_radius(geom: "BaseGeometry", min_radius: float = 0.0) -> float:
     return max(r, min_radius)
 
 
+_EDITABLE_GEOMS = ("LineString", "Polygon")
+_warned_uneditable: set[int | str] = set()
+
+
+def _keep_uneditable(way: "Way") -> "Way":
+    """Return *way* unchanged, warning once per way that its node edits are ignored."""
+    if way.id not in _warned_uneditable:
+        _warned_uneditable.add(way.id)
+        logger.warning(
+            "Way %s: node edits on a %s are not supported, ignoring them",
+            way.id,
+            way.line.geom_type if way.line is not None else None,
+        )
+    return way
+
+
 class _PolygonTooSmall(Exception):
     """Too few coordinates to rebuild a closed ring or flat polygon."""
 
@@ -474,8 +490,9 @@ def apply_node_position_overrides(
     Returns
     -------
     Way or None
-        The edited copy; *way* itself when there is nothing to apply or it
-        cannot be rebuilt; ``None`` when a ``Polygon`` can be neither
+        The edited copy; *way* itself when there is nothing to apply, it
+        cannot be rebuilt or its geometry is neither a ``LineString`` nor a
+        ``Polygon`` (a ``MultiPolygon`` relation part); ``None`` when a ``Polygon`` can be neither
         re-buffered nor rebuilt as a flat ring (callers use ``result or way``).
 
     """
@@ -494,6 +511,9 @@ def apply_node_position_overrides(
         w = copy.copy(way)
         w.line = _affine_translate(geom, xoff=e_new - centroid.x, yoff=n_new - centroid.y)
         return w
+
+    if geom.geom_type not in _EDITABLE_GEOMS:
+        return _keep_uneditable(way)
 
     nc = nodes_cache or {}
     raw = list(geom.exterior.coords if hasattr(geom, "exterior") else geom.coords)
@@ -527,7 +547,7 @@ def apply_node_position_overrides(
     w = copy.copy(way)
     if geom.geom_type == "LineString":
         w.line = _LineString(utm_coords)
-    elif geom.geom_type == "Polygon":
+    else:
         try:
             w.line = _rebuild_polygon(
                 geom,
@@ -550,8 +570,6 @@ def apply_node_position_overrides(
             except (ValueError, TypeError) as e2:
                 logger.warning("Way %s: flat ring is invalid too (%r), dropping it", way.id, e2)
                 return None
-    else:
-        return way
     return w
 
 
@@ -707,10 +725,13 @@ def rebuild_way_without_nodes(
     -------
     Way or None
         The edited copy, or ``None`` when the way became degenerate (too
-        few nodes or coordinates, or an unsupported geometry type) and
-        should be dropped.
+        few nodes or coordinates) and should be dropped. A way whose
+        geometry is neither a ``LineString`` nor a ``Polygon`` (a
+        ``MultiPolygon`` relation part) is returned unchanged.
 
     """
+    if way.line is not None and way.line.geom_type not in _EDITABLE_GEOMS:
+        return _keep_uneditable(way)
     node_ids = way.nodes
     keep = [i for i, nid in enumerate(node_ids) if nid not in del_nids]
     if len(keep) < 2:
@@ -760,9 +781,6 @@ def rebuild_way_without_nodes(
             # Buffering the centerline failed; keep the (unbuffered) centerline itself.
             logger.warning("Way %s: polygon rebuild failed (%r), keeping the centerline", way.id, e)
             w.line = _LineString(utm_coords)
-
-    else:
-        return None
 
     return w
 

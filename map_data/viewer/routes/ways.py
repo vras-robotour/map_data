@@ -149,16 +149,25 @@ def _way_node_ids(md: MapData, store: dict[str, Any], way_id: int) -> list[int]:
     """
     Return the node IDs of way *way_id* with its node deletions and added nodes applied.
 
+    Used to validate a node edit (split, add, move) before it is stored.
+
     Raises
     ------
     werkzeug.exceptions.HTTPException
-        404 if the map has no way *way_id*.
+        404 if the map has no way *way_id*. 400 if its geometry is neither a
+        ``LineString`` nor a ``Polygon`` (a ``MultiPolygon`` relation part),
+        whose node edits the merge would ignore.
 
     """
     resolved = _resolve_way(md, store, way_id)
     if resolved.category is None:
         abort(404, f"Way {way_id} not found")
-    return list(resolved.way.nodes) if resolved.way is not None else []
+    if resolved.way is None:
+        return []
+    line = resolved.way.line
+    if resolved.way.nodes and line is not None and line.geom_type not in ("LineString", "Polygon"):
+        abort(400, f"Nodes of way {way_id} ({line.geom_type}) cannot be edited")
+    return list(resolved.way.nodes)
 
 
 def _apply_segment_deletions(

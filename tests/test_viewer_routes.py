@@ -2168,6 +2168,34 @@ def test_new_synthetic_node_ids_stay_below_the_maps_own(tmp_path):
     assert added["id"] == -7
 
 
+def test_node_edits_on_a_multipolygon_way_are_refused(tmp_path):
+    e, n, zn, zl = utm.from_latlon(50.0, 14.0)
+    md = MapData([np.array([[e, n], [e + 100, n + 100]]), int(zn), zl], coords_type="array")
+    pts = {1: (e, n), 2: (e + 50, n), 3: (e + 50, n + 50), 4: (e, n + 50)}
+    # A relation outer split in two by its courtyard.
+    line = box(e, n, e + 50, n + 50).difference(box(e + 20, n - 1, e + 30, n + 51))
+    md.barriers_list.append(
+        Way(id=-1, nodes=[1, 2, 3, 4, 1], tags={"building": "yes"}, line=line, in_out="")
+    )
+    md.nodes_cache = {
+        nid: dict(zip(("lat", "lon"), utm.to_latlon(x, y, int(zn), zl), strict=True), tags={})
+        for nid, (x, y) in pts.items()
+    }
+    md.save(str(tmp_path / "mp.mapdata"))
+    app = create_app(data_dir=str(tmp_path))
+    app.config["TESTING"] = True
+    client = app.test_client()
+
+    resp = client.put(
+        "/api/way_nodes/move?file=mp.mapdata&way_id=-1",
+        json={"nodes": [{"id": 1, "lat": 50.0001, "lon": 14.0001}]},
+    )
+
+    assert resp.status_code == 400
+    assert "cannot be edited" in resp.get_json()["error"]
+    assert not (tmp_path / "mp.annotations.json").exists()
+
+
 # ── hardening ────────────────────────────────────────────────────────────────
 
 _GPX = (

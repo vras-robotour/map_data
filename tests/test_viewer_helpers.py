@@ -287,6 +287,40 @@ def test_apply_node_position_overrides_keeps_a_closed_fence_a_ring():
     assert result.line.covers(Point(_E0 + 55, _N0))
 
 
+def _multipolygon_building():
+    """A building whose courtyard splits it in two (a MultiPolygon), nodes 1-4."""
+    square = [(_E0, _N0), (_E0 + 50, _N0), (_E0 + 50, _N0 + 50), (_E0, _N0 + 50)]
+    nodes_cache = {
+        nid: dict(zip(("lat", "lon"), utm.to_latlon(e, n, _ZN, _ZL), strict=True), tags={})
+        for nid, (e, n) in enumerate(square, 1)
+    }
+    line = Polygon(square).difference(
+        Polygon(
+            [(_E0 + 20, _N0 - 1), (_E0 + 30, _N0 - 1), (_E0 + 30, _N0 + 51), (_E0 + 20, _N0 + 51)]
+        )
+    )
+    assert line.geom_type == "MultiPolygon"
+    way = Way(id=-1, nodes=[1, 2, 3, 4, 1], line=line, tags={"building": "yes"}, in_out="")
+    return way, nodes_cache
+
+
+def test_apply_node_position_overrides_leaves_a_multipolygon_unchanged():
+    way, nodes_cache = _multipolygon_building()
+    lat, lon = utm.to_latlon(_E0 + 1, _N0 + 1, _ZN, _ZL)
+
+    result = apply_node_position_overrides(
+        way, {1: {"lat": lat, "lon": lon}}, _ZN, _ZL, nodes_cache, category="barrier"
+    )
+
+    assert result is way
+
+
+def test_rebuild_way_without_nodes_keeps_a_multipolygon():
+    way, nodes_cache = _multipolygon_building()
+
+    assert rebuild_way_without_nodes(way, {2}, _ZN, _ZL, nodes_cache, category="barrier") is way
+
+
 # ── mapdata_to_geojson ────────────────────────────────────────────────────────
 
 
