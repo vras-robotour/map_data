@@ -1,10 +1,10 @@
 # Overview
 
-ROS 2 tools to work with OSM data and perform path planning.
+ROS 2 tools to work with OpenStreetMap (OSM) data and perform path planning.
 
 ## About
 
-This package parses a `.gpx` file with GPS waypoints into a Python class, queries [OpenStreetMap](https://www.openstreetmap.org) for map features within the area, and serializes the result as a `.mapdata` file.
+This package reads a `.gpx` file with GPS waypoints into a Python class, queries [OpenStreetMap](https://www.openstreetmap.org) for map features within the area, and saves the result as a `.mapdata` file.
 
 Parsed features are classified into three categories:
 
@@ -14,7 +14,7 @@ Parsed features are classified into three categories:
 
 Additional tools let you visualize the data, annotate it interactively, perform path planning, and publish a cost-aware footway point cloud for autonomous navigation.
 
-The `MapData` class, the path planning modules, the `create_mapdata` CLI, and the interactive viewer work **standalone** without ROS 2 for data parsing, annotation, and planning. ROS 2 is required for `osm_cloud`, `route_planner`, and the viewer's live Tracker mode.
+ROS 2 is required for `osm_cloud`, `route_planner`, and the viewer's live Tracker mode. The `MapData` class, the path planning modules, the `create_mapdata` CLI, and the interactive viewer work **standalone**, without ROS 2, for data parsing, annotation, and planning.
 
 The package targets **ROS 2 Jazzy** or later on Ubuntu 24.04, and Python >= 3.12 for standalone use.
 
@@ -31,8 +31,9 @@ uv sync
 uv run python -m pytest
 ```
 
-With the uv install, prefix the CLI commands with `uv run` (e.g. `uv run map_data_viewer`) or
-activate `.venv` first (`source .venv/bin/activate`); in a sourced ROS 2 workspace they are on PATH.
+With the uv install, prefix the CLI commands with `uv run` (e.g. `uv run map_data_viewer`).
+Alternatively, activate `.venv` first (`source .venv/bin/activate`). In a sourced ROS 2 workspace,
+the commands are on `PATH`.
 
 Alternatively, install as an editable package with pip:
 
@@ -59,8 +60,8 @@ source install/setup.bash
     cannot resolve it. Clone its `jazzy` branch into your colcon workspace `src/` and build it
     alongside this package.
 
-`map_data_viewer` also wants `simple-websocket` (`pip install simple-websocket`), which
-`rosdep` cannot install; without it the browser polls over HTTP instead of a WebSocket
+`map_data_viewer` also uses `simple-websocket`, which `rosdep` cannot install. Install it with
+`pip install simple-websocket`. Without it, the browser polls over HTTP instead of a WebSocket
 (see [Tracker](viewer_tracker.md)).
 
 To check the ROS 2 runtime nodes, run the smoke test script:

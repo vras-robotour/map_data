@@ -1,6 +1,6 @@
 # map_data
 
-ROS 2 tools to work with OSM data and perform path planning.
+ROS 2 tools to work with OpenStreetMap (OSM) data and perform path planning.
 
 [![CI](https://github.com/vras-robotour/map_data/actions/workflows/ci.yml/badge.svg)](https://github.com/vras-robotour/map_data/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://vras-robotour.github.io/map_data/)
@@ -8,16 +8,18 @@ ROS 2 tools to work with OSM data and perform path planning.
 
 ## Overview
 
-This package parses a `.gpx` file with GPS waypoints into a Python class, queries [OpenStreetMap](https://www.openstreetmap.org) for map features, and performs path planning. It provides ROS 2 nodes as well as standalone Python tools.
+This package reads a `.gpx` file with GPS waypoints into a Python class, queries [OpenStreetMap](https://www.openstreetmap.org) for map features, and performs path planning. It provides ROS 2 nodes as well as standalone Python tools.
 
 ## Features
 
 - Parse GPX waypoints and download OSM map features (barriers, footways, roads)
-- Serialize and reload map data as `.mapdata` files
+- Save and reload map data as `.mapdata` files
 - Interactive web-based viewer for inspection, annotation, and mission planning
-- Path planning via Graph A\*, Grid A\*, and RRT\*
+- Path planning via Graph A\*, Grid A\*, and rapidly-exploring random tree (RRT\*)
 - ROS 2 nodes for route planning and publishing cost-aware footway point clouds
-- Standalone Python library — ROS 2 is required for `osm_cloud`, `route_planner`, and the viewer's live Tracker mode; parsing, CLI planning (`map_data_plan`), inspection (`map_data_info`), and the web viewer's Viewer and Planner modes run standalone without ROS 2
+- Standalone Python library:
+    - ROS 2 is required for `osm_cloud`, `route_planner`, and the viewer's live Tracker mode
+    - Parsing, CLI planning (`map_data_plan`), inspection (`map_data_info`), and the web viewer's Viewer and Planner modes run without ROS 2
 
 ## Documentation
 
@@ -55,7 +57,7 @@ pip install -e .
 
 #### ROS 2 workspace (colcon)
 
-The ROS 2 nodes additionally depend on [`ros2_numpy`](https://github.com/Box-Robotics/ros2_numpy), which is not released as a binary package — clone its `jazzy` branch into your colcon workspace `src/` and build it from source. `rosdep` installs the other dependencies from `package.xml`.
+The ROS 2 nodes also depend on [`ros2_numpy`](https://github.com/Box-Robotics/ros2_numpy). It is not released as a binary package, so clone its `jazzy` branch into your colcon workspace `src/` and build it from source. `rosdep` installs the other dependencies from `package.xml`.
 
 The `map_data_interfaces` package is nested inside this repository. Because `colcon` does not discover nested packages from a plain clone, create the workspace symlink using `scripts/setup_ws.sh` before building:
 
@@ -76,7 +78,7 @@ bash src/map_data/scripts/ros_smoke.sh
 
 ### Basic usage
 
-With the uv install, prefix each command with `uv run` (e.g. `uv run map_data_viewer`) or activate `.venv` first (`source .venv/bin/activate`); in a sourced ROS 2 workspace they are on PATH.
+With the uv install, prefix each command with `uv run` (e.g. `uv run map_data_viewer`). Alternatively, activate `.venv` first (`source .venv/bin/activate`). In a sourced ROS 2 workspace, the commands are on `PATH`.
 
 Download and parse OSM data for a GPX file:
 
@@ -101,7 +103,7 @@ map_data_plan -f coords.mapdata --start 50.1038,14.4294 --goal geo:50.1067,14.41
 ros2 launch map_data route_planner.launch.py mapdata_file:=coords.mapdata   # PlanRoute action on /route_planner/plan_route
 ```
 
-Publish the cost grid of a `.mapdata` file as a ROS 2 point cloud:
+Publish a `.mapdata` file as a cost-aware ROS 2 point cloud:
 
 ```bash
 ros2 launch map_data osm_cloud.launch.py mapdata_file:=coords.mapdata   # PointCloud2 on /osm_grid (parameters in config/osm_grid.yaml)
@@ -115,9 +117,13 @@ map_data_viewer
 map_data_viewer --data-dir /path/to/data --host 0.0.0.0 --port 8080
 ```
 
-Then open http://127.0.0.1:5000. Without `--data-dir`, a source checkout lists the empty `data/` folder; copy the demo there first (`cp demo/buchlovice.* data/`) to open it. Avoid `--data-dir demo`: viewer edits would then change the committed `demo/buchlovice.annotations.json`.
+Then open http://127.0.0.1:5000.
 
-Bound beyond loopback, the viewer requires an access token and logs the URL to open; see
+Without `--data-dir`, a source checkout lists the empty `data/` folder. Copy the demo there first (`cp demo/buchlovice.* data/`) to open it.
+
+Avoid `--data-dir demo`: viewer edits would then change the committed `demo/buchlovice.annotations.json`.
+
+If the viewer listens on an address other than loopback (`127.0.0.1`), it requires an access token and logs the URL to open. See
 [Deployment security](https://vras-robotour.github.io/map_data/viewer/#deployment-security).
 
 ## License
