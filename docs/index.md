@@ -31,6 +31,9 @@ uv sync
 uv run python -m pytest
 ```
 
+With the uv install, prefix the CLI commands with `uv run` (e.g. `uv run map_data_viewer`) or
+activate `.venv` first (`source .venv/bin/activate`); in a sourced ROS 2 workspace they are on PATH.
+
 Alternatively, install as an editable package with pip:
 
 ```bash
@@ -43,7 +46,9 @@ The `map_data_interfaces` package is nested inside this repository. Because `col
 
 ```bash
 # From your colcon workspace root (with this repo in src/map_data):
+git clone -b jazzy https://github.com/Box-Robotics/ros2_numpy.git src/ros2_numpy
 bash src/map_data/scripts/setup_ws.sh
+rosdep install --from-paths src --ignore-src -r -y
 colcon build --packages-up-to map_data
 source install/setup.bash
 ```
@@ -61,7 +66,7 @@ source install/setup.bash
 To check the ROS 2 runtime nodes, run the smoke test script:
 
 ```bash
-bash scripts/ros_smoke.sh
+bash src/map_data/scripts/ros_smoke.sh
 ```
 
 ## Python library
@@ -78,7 +83,8 @@ The only requirement is that the package is installed (e.g. via `pip install -e 
 from map_data.map_data import MapData
 
 md = MapData("./demo/buchlovice.gpx")
-md.run_all(save=True)  # queries OSM, parses, saves demo/buchlovice.mapdata
+md.run_all(save=False)  # queries OSM and parses
+md.save("buchlovice.mapdata")  # ./buchlovice.mapdata; save() alone would overwrite the demo
 ```
 
 **Load an existing `.mapdata` file and access parsed features:**
@@ -96,3 +102,6 @@ print(len(md.barriers_list))
 ## License
 
 BSD 3-Clause License. See the repository `LICENSE` file for full terms.
+
+Map data in `demo/` (and any `.mapdata` downloaded with `create_mapdata`) is © OpenStreetMap
+contributors, available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).

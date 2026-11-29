@@ -55,24 +55,28 @@ pip install -e .
 
 #### ROS 2 workspace (colcon)
 
+The ROS 2 nodes additionally depend on [`ros2_numpy`](https://github.com/Box-Robotics/ros2_numpy), which is not released as a binary package — clone its `jazzy` branch into your colcon workspace `src/` and build it from source. `rosdep` installs the other dependencies from `package.xml`.
+
 The `map_data_interfaces` package is nested inside this repository. Because `colcon` does not discover nested packages from a plain clone, create the workspace symlink using `scripts/setup_ws.sh` before building:
 
 ```bash
 # From your colcon workspace root (with this repo in src/map_data):
+git clone -b jazzy https://github.com/Box-Robotics/ros2_numpy.git src/ros2_numpy
 bash src/map_data/scripts/setup_ws.sh
+rosdep install --from-paths src --ignore-src -r -y
 colcon build --packages-up-to map_data
 source install/setup.bash
 ```
 
-The ROS 2 nodes additionally depend on [`ros2_numpy`](https://github.com/Box-Robotics/ros2_numpy), which is not released as a binary package — clone its `jazzy` branch into your colcon workspace `src/` and build it from source.
-
 To verify the ROS 2 runtime stack, run the smoke test script:
 
 ```bash
-bash scripts/ros_smoke.sh
+bash src/map_data/scripts/ros_smoke.sh
 ```
 
 ### Basic usage
+
+With the uv install, prefix each command with `uv run` (e.g. `uv run map_data_viewer`) or activate `.venv` first (`source .venv/bin/activate`); in a sourced ROS 2 workspace they are on PATH.
 
 Download and parse OSM data for a GPX file:
 
@@ -97,6 +101,12 @@ map_data_plan -f coords.mapdata --start 50.1038,14.4294 --goal geo:50.1067,14.41
 ros2 launch map_data route_planner.launch.py mapdata_file:=coords.mapdata   # PlanRoute action on /route_planner/plan_route
 ```
 
+Publish the cost grid of a `.mapdata` file as a ROS 2 point cloud:
+
+```bash
+ros2 launch map_data osm_cloud.launch.py mapdata_file:=coords.mapdata   # PointCloud2 on /osm_grid (parameters in config/osm_grid.yaml)
+```
+
 Launch the interactive viewer:
 
 ```bash
@@ -105,9 +115,13 @@ map_data_viewer
 map_data_viewer --data-dir /path/to/data --host 0.0.0.0 --port 8080
 ```
 
+Then open http://127.0.0.1:5000. Without `--data-dir`, a source checkout lists the empty `data/` folder; copy the demo there first (`cp demo/buchlovice.* data/`) to open it. Avoid `--data-dir demo`: viewer edits would then change the committed `demo/buchlovice.annotations.json`.
+
 Bound beyond loopback, the viewer requires an access token and logs the URL to open; see
 [Deployment security](https://vras-robotour.github.io/map_data/viewer/#deployment-security).
 
 ## License
 
 BSD 3-Clause License. See [LICENSE](LICENSE) for more information.
+
+Map data in `demo/` (and any `.mapdata` downloaded with `create_mapdata`) is © OpenStreetMap contributors, available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).

@@ -37,7 +37,8 @@ latitude/longitude to form the Overpass query bounding box `[min_lat, min_long, 
 ## Inspecting a .mapdata file
 
 `map_data_info` prints statistics about a `.mapdata` file — feature counts, total footway
-distance, covered area, UTM zone, and any stored annotations. Like `create_mapdata` and
+distance, covered area, UTM zone, and the number of freehand annotations in the store (way
+edits are not counted; the statistics are for the unedited map). Like `create_mapdata` and
 `map_data_plan`, it takes a path or a name in `data/` (then `demo/`).
 
 ```bash
@@ -64,8 +65,8 @@ Annotations: 3 (manual edits)
 ========================================
 ```
 
-`map_data_info` is available after installing the package (standalone `pip install -e .`,
-`uv sync`, or `colcon build`).
+`map_data_info` is on PATH after `pip install -e .` or `colcon build`; after `uv sync`, run it
+as `uv run map_data_info`.
 
 With `--validate`, the tool checks the file for structural issues instead of printing
 statistics: missing metadata fields, ways without geometry, duplicate way IDs, nodes
@@ -133,8 +134,8 @@ rejected (`SetParametersResult(successful=False)`).
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `mapdata_file` | `""` | `.mapdata` path, or a name in the package `data/` (then `demo/`). A missing file (or a failed `gpx_file` download) makes the node log the error and idle instead of respawning |
-| `gpx_file` | `""` | `.gpx` path or name, resolved like `mapdata_file` (used when `mapdata_file` is empty) |
+| `mapdata_file` | unset | `.mapdata` path, or a name in the package `data/` (then `demo/`). A missing file (or a failed `gpx_file` download) makes the node log the error and idle instead of respawning |
+| `gpx_file` | unset | `.gpx` path or name, resolved like `mapdata_file` (used when `mapdata_file` is empty) |
 | `grid_topic` | `grid` | Topic name for the published point cloud (`osm_grid` in `osm_cloud.launch.py`) |
 | `intersections_topic` | `intersections` | Topic name for intersection poses (`PoseArray`) |
 | `intersection_markers_topic` | `intersection_markers` | Topic name for intersection markers (`MarkerArray`) |
