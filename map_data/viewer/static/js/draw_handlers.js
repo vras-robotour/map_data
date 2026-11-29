@@ -256,15 +256,10 @@ async function _saveAnnotationGeometry(layer) {
     return true;
 }
 
+// Live groups, not copies: MarkerSnap walks group._layers on every move, so a path
+// saved after the tool was armed is a guide too.
 function getSnappableLayers() {
-    const targets = [];
-    ['road', 'footway', 'barrier'].forEach(cat => {
-        if (geoLayers[cat]) {
-            geoLayers[cat].eachLayer(l => targets.push(l));
-        }
-    });
-    drawnItems.eachLayer(l => targets.push(l));
-    return targets;
+    return [...['road', 'footway', 'barrier'].map(cat => geoLayers[cat]).filter(Boolean), drawnItems];
 }
 
 function enableAnnotationEditMode() {

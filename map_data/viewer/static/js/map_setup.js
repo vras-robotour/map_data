@@ -31,8 +31,8 @@ function _enforceLayerOrder() {
 
 let pathSnap = null; // L.Handler.MarkerSnap for the path tool's mouse marker
 
-// Every enable() makes a new mouse marker, and ways and annotations change between
-// paths, so the snapper is re-pointed each time. (Leaflet.snap's guideLayers option
+// Every enable() makes a new mouse marker, and a map load replaces the way groups,
+// so the snapper is re-pointed each time. (Leaflet.snap's guideLayers option
 // does not work here: Leaflet.draw's Evented include drops the mixin's init hook.)
 function enablePathDraw() {
     if (!pathLineDraw) {
