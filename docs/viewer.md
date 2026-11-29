@@ -44,7 +44,7 @@ Then open `http://127.0.0.1:5000` in a browser.
 ### API error handling and file safety
 
 - **JSON error format:** All API error responses return JSON `{"error": "<message>"}` with the corresponding HTTP status code.
-- **No file overwriting:** Map uploads (`/api/upload_mapdata`, `/api/upload_gpx`) and OSM area fetching (`/api/fetch_area`) never overwrite an existing `.mapdata` file. If a file with that name already exists in the data directory, a numerical suffix (`_1`, `_2`, etc.) is appended automatically.
+- **No file overwriting:** Map uploads (`/api/upload_mapdata`, `/api/upload_gpx`) and OSM area fetching (`/api/fetch_area`) never overwrite an existing `.mapdata` file. If a file with that name already exists in the data directory, a numerical suffix (`_1`, `_2`, etc.) is appended automatically. The finished map is hard-linked into place, so a file another process wrote under that name in the meantime is kept too.
 - **Corrupt annotation store recovery:** If an annotation sidecar file (`<stem>.annotations.json`) cannot be loaded (due to corruption or invalid JSON), it is moved aside to `<path>.corrupt-<timestamp>` and answered with HTTP `409 Conflict`, preserving the damaged file for recovery without losing edits.
 
 ### Deployment security

@@ -4,6 +4,7 @@ import copy
 import io
 import json
 import logging
+import os
 import re
 import tempfile
 import threading
@@ -156,6 +157,25 @@ def _release_mapdata_path(path: Path) -> None:
         _reserved_paths.discard(path)
 
 
+def _publish_mapdata(tmp: Path, dest: Path) -> Path:
+    """
+    Move the finished map *tmp* to *dest*, or to the next free name if *dest* exists by now.
+
+    The reservation only covers this process; ``os.link`` fails instead of replacing a
+    map another process (``create_mapdata``, a second viewer) wrote meanwhile. Returns
+    the path the map was saved under; *tmp* is removed either way.
+    """
+    try:
+        while True:
+            try:
+                os.link(tmp, dest)
+                return dest
+            except FileExistsError:
+                dest = _free_mapdata_path(dest.parent, dest.stem)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 _fetch_tasks: dict[str, dict[str, Any]] = {}
 
 # Overpass fetches (fetch_area threads and upload_gpx) running at once; more answer 429.
@@ -199,6 +219,8 @@ def _query_parse_save(
     """
     Query Overpass, parse the result into *md*, and save it to *out_path*.
 
+    Saved to the next free name instead if *out_path* exists by then (:func:`_publish_mapdata`).
+
     *progress_cb* goes to ``md.run_queries``; *on_parse_start* is called
     once querying succeeds.
 
@@ -220,7 +242,9 @@ def _query_parse_save(
         on_parse_start()
     if md.run_parse() != 0:
         raise _FetchFailed("parse", "Parsing failed")
-    md.save(str(out_path))
+    tmp = out_path.with_name(f"{out_path.name}.{uuid.uuid4().hex}.tmp")
+    md.save(str(tmp))
+    out_path = _publish_mapdata(tmp, out_path)
     return {
         "filename": out_path.name,
         "roads": len(md.roads_list),
@@ -510,12 +534,12 @@ def upload_mapdata() -> Response:
         except Exception as e:
             logger.warning("Rejected uploaded .mapdata %s: %r", dest.name, e)
             abort(400, "Invalid .mapdata file")
-        tmp.replace(dest)
+        saved = _publish_mapdata(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
         _release_mapdata_path(dest)
 
-    return jsonify({"filename": dest.name})
+    return jsonify({"filename": saved.name})
 
 
 def _download(

@@ -1534,6 +1534,48 @@ def test_fetch_area_reserves_its_path_until_it_saves(app_client, mock_overpass_c
     assert viewer_files._reserved_paths == set()
 
 
+def test_fetch_area_keeps_a_map_another_process_wrote_meanwhile(app_client, mock_overpass_client):
+    client, tmp_path = app_client
+    release = threading.Event()
+    canned = mock_overpass_client.query_raw.return_value
+
+    def _blocked_query(*args, **kwargs):
+        release.wait(5)
+        return canned
+
+    mock_overpass_client.query_raw.side_effect = _blocked_query
+    bbox = {"min_lat": 50.0, "max_lat": 50.001, "min_lon": 14.0, "max_lon": 14.001}
+    task_id = client.post("/api/fetch_area", json={**bbox, "name": "park"}).get_json()["task_id"]
+    # A second process (create_mapdata, another viewer) does not see the reservation.
+    (tmp_path / "park.mapdata").write_text("other process")
+    release.set()
+    assert _poll_fetch(client, task_id)["result"]["filename"] == "park_1.mapdata"
+    assert (tmp_path / "park.mapdata").read_text() == "other process"
+    assert MapData.load(str(tmp_path / "park_1.mapdata"))
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_upload_mapdata_keeps_a_map_another_process_wrote_meanwhile(app_client):
+    client, tmp_path = app_client
+    payload = _mapdata_bytes(tmp_path)
+    real_load = MapData.load
+
+    def _load_while_another_process_saves(path):
+        (tmp_path / "race.mapdata").write_text("other process")
+        return real_load(path)
+
+    with patch.object(viewer_files.MapData, "load", side_effect=_load_while_another_process_saves):
+        resp = client.post(
+            "/api/upload_mapdata",
+            data={"file": (io.BytesIO(payload), "race.mapdata")},
+            content_type="multipart/form-data",
+        )
+    assert resp.get_json()["filename"] == "race_1.mapdata"
+    assert (tmp_path / "race.mapdata").read_text() == "other process"
+    assert (tmp_path / "race_1.mapdata").read_bytes() == payload
+    assert not list(tmp_path.glob("*.tmp"))
+
+
 def test_upload_gpx_does_not_overwrite_an_existing_map(app_client, mock_overpass_client):
     client, tmp_path = app_client
     (tmp_path / "trk.mapdata").write_text("old")
