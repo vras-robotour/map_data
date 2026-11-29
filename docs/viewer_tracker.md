@@ -6,17 +6,19 @@ It requires the viewer to be launched inside a sourced ROS 2 workspace so that t
 
 !!! note "ROS 2 required"
     The Tracker tab is only shown when a ROS 2 context is available. Launching the viewer
-    with `map_data_viewer` inside a sourced workspace is sufficient — no additional nodes
-    need to be started. The tab also needs `nav2_msgs`, `diagnostic_msgs`, `tf2_ros` and
-    `ros2_numpy` (built from source, see the README) to be importable. If any is missing, the
-    tab and the Robot layer are hidden without a log message; check with
+    with `map_data_viewer` inside a sourced workspace is sufficient; no additional nodes
+    need to be started.
+
+    The tab also needs `nav2_msgs`, `diagnostic_msgs`, `tf2_ros` and `ros2_numpy` (built
+    from source, see the README) to be importable. If any is missing, the tab and the Robot
+    layer are hidden without a log message. Check with
     `python3 -c "import rclpy, nav2_msgs.msg, diagnostic_msgs.msg, ros2_numpy, tf2_ros"`.
 
 ## Robot marker
 
 When telemetry is received, a green arrow marker appears on the map at the robot's current
-position. The marker rotates to the robot's heading (`heading_topic`, or `azimuth_topic` when that is empty).
-In Viewer and Planner mode the marker follows the **Robot** layer checkbox; Tracker mode always
+position. The marker rotates to the robot's heading, read from `heading_topic`, or from `azimuth_topic` when `heading_topic` is empty.
+In Viewer and Planner mode the marker follows the **Robot** layer checkbox. Tracker mode always
 shows it.
 
 ## Sidebar controls
@@ -47,7 +49,7 @@ if the corresponding ROS 2 topic is not configured.
 
 | Field | Description |
 |-------|-------------|
-| Localization | GPS fix quality: **Fixed** (RTK fixed), **Float** (RTK float), **Fix** (standalone fix), or **No Fix** |
+| Localization | GPS fix quality: **Fixed** or **Float** for a Real-Time Kinematic (RTK) fixed or float solution, **Fix** for a standalone fix, or **No Fix** |
 | Fix age | Seconds since the last fix; displays red `STALE` after `stale_after` |
 | Speed | Current robot speed in m/s (from odometry) |
 | Limit | Active speed limit value and unit (m/s or %) |
@@ -67,7 +69,7 @@ The sidebar also displays the **last five speech messages** (info / warn / error
 
 ## Map layers
 
-All robot geometry is part of the **Robot** layer; the Tracker sidebar includes a **Map legend**
+All robot geometry is part of the **Robot** layer. The Tracker sidebar includes a **Map legend**
 listing active layers:
 
 | Layer | Source | Style |
@@ -78,12 +80,14 @@ listing active layers:
 | Road path | `road_path_topic` (`path_centerline` prediction) | cyan polyline |
 | Goal | `goal_topic` | orange circle |
 | Trail | last `trail_length` fixes of `gps_filtered_topic` (else `gps_fix_topic`), spaced by `trail_min_step` m; no-fix messages are skipped | thin green polyline |
-| Intersections | `intersections_topic` (`PoseArray`, from `osm_cloud`) | magenta rings |
+| Intersections | `intersections_topic`: intersections (the map's crossroads) as a `PoseArray` from `osm_cloud` | magenta rings |
 | Active intersection | `active_intersection_topic` with `intersection_enter_threshold` and `intersection_exit_threshold` | colored radius circles |
 
-Poses may be stamped in **any TF frame**. With `earth_frame` set (such as `FP_ECEF`),
-coordinates are transformed via TF into ECEF and converted to exact lat/lon. If `earth_frame`
-is empty, coordinates are transformed into `utm_frame` and converted with the UTM zone of the current fix.
+Poses may be stamped in any frame of the ROS 2 transform tree (TF). With `earth_frame` set
+(such as `FP_ECEF`), coordinates are transformed via TF into Earth-Centered, Earth-Fixed
+(ECEF) coordinates and converted to exact lat/lon. If `earth_frame` is empty, coordinates are
+transformed into `utm_frame` and converted with the Universal Transverse Mercator (UTM) zone
+of the current fix.
 
 ## ROS 2 topic configuration
 
@@ -93,14 +97,14 @@ string (`""`) to disable the corresponding feature and hide its UI row.
 ### Config file
 
 Topic configurations are defined in a ROS 2 parameter file under a `map_data_tracker` section.
-By default the viewer reads `config/tracker.yaml` (generic Nav2 topics); `--config` selects
-another file, such as `config/helhest_jr.yaml`:
+By default the viewer reads `config/tracker.yaml` (generic Nav2 topics). Use `--config` to
+select another file, such as `config/helhest_jr.yaml`:
 
 ```bash
 map_data_viewer --config config/helhest_jr.yaml
 ```
 
-The config file is a standard ROS 2 parameter file, so `--ros-args --params-file` can also be used.
+Because it is a standard ROS 2 parameter file, you can also pass it with `--ros-args --params-file`.
 
 ### Changing topics in the web app
 
@@ -121,7 +125,7 @@ grey = not published, hollow = disabled).
 | `utm_frame` | `utm` | UTM TF frame used when `earth_frame` is empty |
 | `tf_static_only` | `true` | Read frames from `/tf_static` only; set `false` if frames are published on dynamic `/tf` |
 | `gps_fix_topic` | `/gps/fix` | Raw GPS fix (`sensor_msgs/NavSatFix`) |
-| `gps_filtered_topic` | `/gps/filtered` | EKF-fused GPS position (`sensor_msgs/NavSatFix`) |
+| `gps_filtered_topic` | `/gps/filtered` | GPS position fused by an Extended Kalman Filter (EKF), as `sensor_msgs/NavSatFix` |
 | `heading_topic` / `heading_type` | `""` / `imu` | Heading source: `imu` (`Imu`), `yaw_vector3` (`Vector3Stamped`), `odometry` (`Odometry`) |
 | `azimuth_topic` | `/gps/azimuth_imu` | Legacy IMU heading topic, used when `heading_topic` is empty |
 | `odom_topic` | `/odom_2d` | Odometry for speed display (`nav_msgs/Odometry`) |
@@ -136,7 +140,7 @@ grey = not published, hollow = disabled).
 | `estop_topic` | `""` | Emergency stop state (`std_msgs/Bool`) |
 | `diagnostics_topic` | `""` | `diagnostic_msgs/DiagnosticArray` summary |
 | `commander_state_topic` | `""` | Navigation state string (`std_msgs/String`); replaces `bt_log_topic` |
-| `follower_state_topic` | `""` | Road follower state string (`std_msgs/String`, latched) |
+| `follower_state_topic` | `""` | Road follower state string (`std_msgs/String`), latched (transient-local durability: late subscribers still get the last message) |
 | `bt_log_topic` | `/behavior_tree_log` | Nav2 behavior tree log (`nav2_msgs/BehaviorTreeLog`) |
 | `speed_limit_topic` | `/speed_limit` | Active speed limit (`nav2_msgs/SpeedLimit`) |
 | `collision_monitor_state_topic` | `/collision_monitor_state` | Collision monitor state (`nav2_msgs/CollisionMonitorState`) |
@@ -161,14 +165,16 @@ grey = not published, hollow = disabled).
 | `follow_gps_waypoints_feedback_topic` | `/follow_gps_waypoints/_action/feedback` | Nav2 FollowGPSWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowGPSWaypoints_FeedbackMessage`: goal id plus feedback) |
 | `follow_waypoints_feedback_topic` | `/follow_waypoints/_action/feedback` | Nav2 FollowWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowWaypoints_FeedbackMessage`: goal id plus feedback) |
 
-Telemetry is broadcast to the browser over WebSocket at **2 Hz** by default, configurable
-via `map_data_viewer --telemetry-rate <Hz>`. A message goes out only when something changed;
-the paths, intersections and waypoints only when they changed, and the trail as the fixes
-added since the previous message. A browser receives the full state when it connects.
+Telemetry is broadcast to the browser over WebSocket at **2 Hz** by default. Change the rate
+with `map_data_viewer --telemetry-rate <Hz>`.
+
+A browser receives the full state when it connects. After that, a message goes out only when
+something changed. It carries the paths, intersections and waypoints only when they changed,
+and the trail as the fixes added since the previous message.
 
 !!! note "WebSocket needs `simple-websocket`"
-    Without the `simple-websocket` Python package the browser falls back to HTTP
-    long-polling, one request per message; the viewer logs a warning at startup. pip and
-    `uv sync` install it, but `rosdep` has no key for it: on a ROS install add it with
+    Without the `simple-websocket` Python package, the viewer logs a warning at startup and
+    the browser falls back to HTTP long-polling, one request per message. pip and `uv sync`
+    install it, but `rosdep` has no key for it. On a ROS install, add it with
     `pip install simple-websocket` (or `apt install python3-simple-websocket` where the
     distribution packages it).

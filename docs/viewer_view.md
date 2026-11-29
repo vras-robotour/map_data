@@ -7,7 +7,7 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 
 | Tool | Shortcut | Action |
 |------|:--------:|--------|
-| **VIEW** | `v` | Inspect map features. Click any object to view its OSM tags and properties in the sidebar |
+| **VIEW** | `v` | Inspect map features. Click any object to view its OpenStreetMap (OSM) tags and properties in the sidebar |
 | **EDIT** | `e` | Select and edit existing ways, nodes, and custom annotations |
 | **+ OBS** | `a` | Draw rectangles, polygons, or circles to add manual obstacle annotations |
 | **+ PATH** | `p` | Draw custom paths or footways as line annotations. Intersections with other ways form crossroads |
@@ -18,34 +18,35 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 
 ### Keyboard shortcuts
 
-Keyboard shortcuts operate when not typing into input fields or modals (and mutating actions are disabled in the read-only demo):
+Keyboard shortcuts work while you are not typing into an input field or modal. Mutating
+actions are disabled in the read-only demo.
 
 | Key | Action |
 |-----|--------|
-| `v` | Switch to View mode |
-| `e` | Switch to Edit mode |
-| `a` | Add obstacle annotation mode |
-| `p` | Add path annotation mode |
-| `d` | Delete mode |
-| `f` | Fetch OSM area mode |
+| `v` | Switch to the **VIEW** tool |
+| `e` | Switch to the **EDIT** tool |
+| `a` | Switch to the **+ OBS** tool (add obstacle annotation) |
+| `p` | Switch to the **+ PATH** tool (add path annotation) |
+| `d` | Switch to the **DEL** tool |
+| `f` | Switch to the **FETCH** tool (fetch OSM area) |
 | `g` | Open GPX file picker |
-| `n` | Toggle display of way vertices (in View mode) |
-| `h` | Hide or unhide currently selected way (in View mode) |
-| `Escape` | Deselect current selection, or return to View mode |
-| `Delete` / `Backspace` | Delete selected annotation (Edit mode), or selected node/way (View mode) |
+| `n` | Toggle display of way vertices (**VIEW** tool) |
+| `h` | Hide or unhide currently selected way (**VIEW** tool) |
+| `Escape` | Deselect current selection, or return to the **VIEW** tool |
+| `Delete` / `Backspace` | Delete selected annotation (**EDIT** tool), or selected node/way (**VIEW** tool) |
 | `Ctrl+Z` / `Cmd+Z` | Undo last change |
 | `Ctrl+Shift+Z` / `Ctrl+Y` / `Cmd+Shift+Z` | Redo last undone change |
 
 ## Editing ways and annotations
 
-In **EDIT** mode:
+With **EDIT** active:
 
 - Click a road, footway or barrier to load its nodes. Drag a node to move it, drag a midpoint
   handle to insert a node, or drag the way's body to move the whole way.
-- Press on an annotation to select it and drag it to move it; its vertex and midpoint handles
-  move or insert vertices the same way.
+- Press on an annotation to select it, then drag to move it. Its vertex and midpoint handles
+  move and insert vertices, as they do for ways.
 
-In **VIEW** mode, right-click opens a context menu:
+With **VIEW** active, right-click opens a context menu:
 
 | Target | Entries |
 |--------|---------|
@@ -53,9 +54,14 @@ In **VIEW** mode, right-click opens a context menu:
 | Node (shown with **Show Nodes** or `n`) | **Split Way** (interior nodes of roads, footways and open barriers), **Delete Node** |
 | Annotation | **Edit Properties**, **Delete Annotation** |
 
-A new obstacle or path opens the **New Annotation** dialog: the type, a barrier type (obstacle)
-or a highway type and width (path), and any extra properties. While drawing with **+ PATH**, the
-cursor snaps to existing roads, footways, barriers and annotations.
+Drawing a new obstacle or path opens the **New Annotation** dialog. It asks for:
+
+- the type;
+- a barrier type (obstacle), or a highway type and width (path);
+- any extra properties.
+
+While drawing with **+ PATH**, the cursor snaps to existing roads, footways, barriers and
+annotations.
 
 ## Layers panel
 
@@ -75,13 +81,13 @@ A search box at the top filters the map to ways whose ID or tag values (such as 
 and annotations whose ID, type or properties match. Roads, Footways and Barriers expand into one
 checkbox per `highway` / `barrier` value, with feature counts.
 
-A base-layer switcher in the bottom-left corner of the map toggles between standard
+The layer control in the bottom-left corner of the map switches the base layer between standard
 **OpenStreetMap** tiles and **Satellite** imagery (Esri World Imagery). The choice is
-preserved across sessions.
+remembered in the browser.
 
 ## Properties panel
 
-Clicking any feature in **VIEW** mode opens its properties in the sidebar, displaying
+With **VIEW** active, clicking any feature opens its properties in the sidebar, displaying
 its OSM tags, category, and geometry. When inspecting individual nodes, copy buttons next
 to latitude and longitude copy coordinates to the clipboard.
 
@@ -90,21 +96,24 @@ to latitude and longitude copy coordinates to the clipboard.
 Three collapsible panels track manual edits:
 
 - **Annotations** — list of drawn obstacles and paths. Revert buttons restore individual geometries.
-- **Changes** — features modified since load (tag edits, node moves, splits, additions, deletions). Each entry supports revert; `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo edits sequentially.
+- **Changes** — features modified since load (tag edits, node moves, splits, additions, deletions). Each entry supports revert. `Ctrl+Z` / `Ctrl+Shift+Z` undo and redo edits sequentially.
 - **Hidden** — features hidden from the map via the context menu or `h` key.
+
+Incremental edits are automatically saved to the annotation store (`<stem>.annotations.json`)
+in the data directory.
 
 ### Exporting edited map data
 
-- **Export button:** Downloads the fully merged map (with all annotations, node moves, splits, and deletions applied) as a downloadable `<stem>.exported.mapdata` file. It does not overwrite the source `.mapdata` file on disk.
-- **GeoJSON button:** Downloads the merged map as a `.geojson` file for inspection in GIS tools (such as QGIS).
-
-Incremental edits are automatically saved to `<stem>.annotations.json` in the data directory.
+- **Export button:** Downloads the fully merged map as `<stem>.exported.mapdata`, with all annotations, node moves, splits, and deletions applied. It does not overwrite the source `.mapdata` file on disk.
+- **GeoJSON button:** Downloads the merged map as a `.geojson` file for inspection in geographic information system (GIS) tools such as QGIS.
 
 ---
 
 ## Programmatic annotations
 
-`map_data.edits.annotation_store` opens a store for editing and writes it back atomically (see [Data formats](dev/data_formats.md#annotationsjson-sidecar-format) for the schema). Its lock is per process, so do not edit a map the viewer is editing at the same time.
+`map_data.edits.annotation_store` opens a store for editing and writes it back atomically. See [Data formats](dev/data_formats.md#annotationsjson-sidecar-format) for the schema.
+
+Do not edit a map from a script while the viewer is editing it, because the store's lock is per process.
 
 ```python
 import uuid
