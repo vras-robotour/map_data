@@ -100,13 +100,15 @@ class OverpassClient:
         status_url = endpoint.replace("/api/interpreter", "/api/status")
         try:
             status, text = self._http(status_url, timeout=10)
-            if status == http.HTTPStatus.OK and "slots available now" in text:
-                m = re.search(r"(\d+) slots available now", text)
-                if m is not None and int(m.group(1)) > 0:
-                    return
-                m_wait = re.search(r"in (\d+) seconds", text)
-                wait_secs = min(int(m_wait.group(1)) + 2 if m_wait else 60, max_wait)
+            m = re.search(r"(\d+) slots available now", text)
+            if m is not None and int(m.group(1)) > 0:
+                return
+            # With no free slot the page has only "Slot available after: <ts>,
+            # in N seconds." lines, one per busy slot.
+            if status == http.HTTPStatus.OK:
+                waits = [int(s) for s in re.findall(r"in (\d+) seconds", text)]
+                wait_secs = min(min(waits) + 2 if waits else 60, max_wait)
                 logger.info("Overpass busy, waiting %ss...", wait_secs)
                 time.sleep(wait_secs)
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:
             logger.debug("Could not check Overpass status at %s: %s", status_url, e)

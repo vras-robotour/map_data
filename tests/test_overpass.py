@@ -202,13 +202,67 @@ def test_wait_for_slot_returns_immediately_if_slots_available():
     mock_sleep.assert_not_called()
 
 
-def test_wait_for_slot_sleeps_when_no_slots():
+# /api/status bodies in the format overpass-api.de serves: with no free slot
+# there is no "N slots available now" line, only "Slot available after" ones.
+STATUS_BUSY = (
+    "Connected as: 1234567890\n"
+    "Current time: 2024-05-01T10:00:00Z\n"
+    "Announced endpoint: z.overpass-api.de/api/\n"
+    "Rate limit: 2\n"
+    "Slot available after: 2024-05-01T10:01:10Z, in 70 seconds.\n"
+    "Slot available after: 2024-05-01T10:00:40Z, in 40 seconds.\n"
+    "Currently running queries (pid, space limit, time limit, start time):\n"
+)
+STATUS_ONE_FREE = (
+    "Connected as: 1234567890\n"
+    "Rate limit: 2\n"
+    "1 slots available now.\n"
+    "Slot available after: 2024-05-01T10:00:40Z, in 40 seconds.\n"
+    "Currently running queries (pid, space limit, time limit, start time):\n"
+)
+
+
+def test_wait_for_slot_sleeps_until_first_slot_frees():
     client = OverpassClient()
-    status_text = "0 slots available now\nin 30 seconds\n"
     with (
-        patch.object(client, "_http", return_value=_resp(200, status_text)),
+        patch.object(client, "_http", return_value=_resp(200, STATUS_BUSY)),
         patch("map_data.utils.overpass.time.sleep") as mock_sleep,
     ):
         client._wait_for_slot("https://overpass-api.de/api/interpreter")
-    mock_sleep.assert_called_once()
-    assert mock_sleep.call_args[0][0] <= 32
+    mock_sleep.assert_called_once_with(42)
+
+
+def test_wait_for_slot_caps_wait_at_max_wait():
+    client = OverpassClient()
+    with (
+        patch.object(client, "_http", return_value=_resp(200, STATUS_BUSY)),
+        patch("map_data.utils.overpass.time.sleep") as mock_sleep,
+    ):
+        client._wait_for_slot("https://overpass-api.de/api/interpreter", max_wait=10)
+    mock_sleep.assert_called_once_with(10)
+
+
+def test_wait_for_slot_returns_if_one_slot_free():
+    client = OverpassClient()
+    with (
+        patch.object(client, "_http", return_value=_resp(200, STATUS_ONE_FREE)),
+        patch("map_data.utils.overpass.time.sleep") as mock_sleep,
+    ):
+        client._wait_for_slot("https://overpass-api.de/api/interpreter")
+    mock_sleep.assert_not_called()
+
+
+def test_query_raw_status_probe_http_exception_still_queries():
+    """A truncated /api/status response is not fatal: the query is still sent."""
+    client = OverpassClient(endpoints=["https://overpass-api.de/api/interpreter"])
+
+    def fake_http(url, data=None, timeout=None):
+        if url.endswith("/api/status"):
+            raise http.client.IncompleteRead(b"partial")
+        return _resp(200, MINIMAL_OVERPASS_JSON)
+
+    with (
+        patch.object(client, "_http", side_effect=fake_http),
+        patch("map_data.utils.overpass.time.sleep"),
+    ):
+        assert client.query_raw("test query") == MINIMAL_OVERPASS_JSON
