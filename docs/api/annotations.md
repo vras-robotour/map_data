@@ -1,6 +1,6 @@
 # Annotations and edits
 
-Load a map the way the viewer shows it: with its annotation store merged and the traversability rules applied.
+Load a map the way `map_data_plan`, `route_planner` and `osm_cloud` see it: with its annotation store merged and the traversability rules applied.
 
 ```python
 from map_data.annotations import load_mapdata_with_annotations
@@ -20,6 +20,7 @@ md, store = load_mapdata_with_annotations("my_area.mapdata")
         - apply_store
         - annotation_path_for
         - load_summary
+        - NO_ANNOTATIONS
 
 ## Store and way edits
 

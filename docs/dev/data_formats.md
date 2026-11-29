@@ -55,8 +55,8 @@ md = MapData.load("route.mapdata")
 | `is_area` | bool | `true` if `line` is a polygon |
 | `nodes` | list[int] | Ordered list of OSM node IDs |
 | `tags` | object | OSM tag key-value pairs |
-| `line` | str or null | WKT geometry in UTM, 6 decimals. Roads, footways and open barrier lines are buffered `POLYGON`s |
-| `in_out` | str | `"outer"` or `"inner"` for multipolygon relation members, else `""` |
+| `line` | str or null | WKT geometry in UTM, 6 decimals. Roads, footways, open barrier lines and closed linear barriers (fence/wall rings) are buffered `POLYGON`s |
+| `in_out` | str | `"outer"` or `"inner"` for members of multipolygon and boundary relations, else `""` |
 
 ### Export
 
@@ -66,9 +66,11 @@ The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same sch
 
 ## `.annotations.json` sidecar format
 
-`<stem>.annotations.json` next to the `.mapdata` file holds every viewer edit; the `.mapdata` file is never modified. `apply_store()` in `map_data/annotations.py` merges it; the viewer, `map_data_plan`, `route_planner` and `osm_cloud` load maps with it (`load_mapdata_with_annotations`).
+`<stem>.annotations.json` next to the `.mapdata` file holds every viewer edit; the `.mapdata` file is never modified. `apply_store()` in `map_data/annotations.py` merges it; `map_data_plan`, `route_planner` and `osm_cloud` load maps with it (`load_mapdata_with_annotations`), the viewer with `apply_store` directly.
 
-A store that exists but is not a readable JSON object raises `AnnotationStoreError` and is never overwritten; the viewer answers 409 and moves it aside to `<path>.corrupt-<timestamp>` (`quarantine_annotation_store`).
+A store that exists but is not a readable JSON object makes `load_annotations` raise `AnnotationStoreError` and is never overwritten; the viewer answers 409 and moves it aside to `<path>.corrupt-<timestamp>` (`quarantine_annotation_store`).
+
+Outside the viewer, `load_mapdata_with_annotations` / `edit_mapdata` (used by `map_data_plan`, `route_planner` and `osm_cloud`) only log `Ignoring unreadable annotation store ...` and use the unedited map: deletions, moves and drawn obstacles are not applied. Repair or remove the store before planning.
 
 ### Top-level keys
 
@@ -78,7 +80,7 @@ A store that exists but is not a readable JSON object raises `AnnotationStoreErr
 | `annotations` | list | Drawn obstacles and paths |
 | `deleted_ways` | list | Deleted ways and segments |
 | `hidden_ways` | list | Ways hidden in the viewer only |
-| `tag_overrides` | object | Replacement tags per way |
+| `tag_overrides` | object | Tags merged over each way's OSM tags |
 | `tag_override_meta` | object | `{category, label}` of each overridden way, for the change list |
 | `split_ways` | object | Node IDs a way is split at |
 | `detached_nodes` | list | Synthetic node that starts the segment after a split |
@@ -106,7 +108,7 @@ Each entry is a GeoJSON Feature-like object:
 }
 ```
 
-`id` is a uuid4. `type` is `"path"` (a drawn way: a road or footway, buffered by half its `width` property; `highway` defaults to `path`) or anything else, usually `"obstacle"` (a barrier).
+`id` is a uuid4. `type` is `"path"` (a drawn way: a road or footway, buffered by half its `width` property, default 1.5 m; `highway` defaults to `path`) or anything else, usually `"obstacle"` (a barrier, tagged `barrier=wall` unless its properties set `barrier`).
 
 ### `deleted_ways` list
 
@@ -122,7 +124,7 @@ Same structure as `deleted_ways`, by original way ID. Hiding only affects render
 
 ### `tag_overrides` object
 
-Keys are way IDs as strings; values are dicts of tag key-value pairs that replace the original OSM tags for that way:
+Keys are way IDs as strings; values are dicts of tag key-value pairs merged over the original OSM tags: a key in the override replaces that tag, and a key missing from it keeps its OSM value, so a tag cannot be removed:
 
 ```json
 {

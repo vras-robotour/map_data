@@ -12,8 +12,8 @@
 #   reason: text                 shown in the load log next to the count of removed ways
 #
 # YAML reads a bare `yes` as the boolean true, but rule and tag values are both compared
-# as the strings OSM uses, so `informal: yes` and `informal: "yes"` mean the same thing
-# and quoting is never needed.
+# as the strings OSM uses, so `informal: yes` and `informal: "yes"` mean the same thing;
+# only values YAML would read as something else need quotes (`"off"`, `"on"`, `"1.50"`).
 #
 # Used by the route_planner and osm_cloud nodes (parameter `traversability_file`, empty =
 # this file), by `ros2 launch ... traversability:=<file>` and by

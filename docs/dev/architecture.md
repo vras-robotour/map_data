@@ -336,7 +336,7 @@ The `map_data` package has four layers: **data ingestion**, **representation**, 
 **Parsing.** `run_parse()`:
 
 1. `parse_osm_ways` builds a `Way` per OSM way (closed ways become polygons, except linear barriers such as fences and walls).
-2. `parse_osm_rels` merges multipolygon relation members into rings, stamps the relation's tags onto untagged outers and subtracts inner rings.
+2. `parse_osm_rels` merges multipolygon and boundary relation members into rings, stamps the relation's tags onto untagged outers and subtracts inner rings.
 3. `parse_osm_nodes` turns standalone obstacle nodes into circles.
 4. `separate_ways` sorts ways into roads, footways and barriers (see [Tag configuration](tag_configuration.md)).
 5. `parse_intersections` adds a crossroad wherever a footway/road node branches.
@@ -354,11 +354,11 @@ The `map_data` package has four layers: **data ingestion**, **representation**, 
 | `waypoints` | `np.ndarray` | `(N, 2)` UTM input waypoints |
 | `min_x`, `max_x`, `min_y`, `max_y` | `float` | UTM bounding box including `grid_margin` |
 
-**OSM cache.** The raw Overpass response is saved as `<stem>.osm_cache.json` next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and it is younger than 30 days (`OSM_CACHE_MAX_AGE`). `run_queries()` uses it by default (the viewer's fetch and GPX upload); `run_all()` bypasses it, and `create_mapdata` uses it only with `--cache`.
+**OSM cache.** The raw Overpass response is saved as `<stem>.osm_cache.json` next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and it is younger than 30 days (`OSM_CACHE_MAX_AGE`). `run_queries()` uses it by default (`osm_cloud` with `download`, and the viewer's GPX upload, which keeps it beside the new map; the viewer's *Fetch area* has no source file and never caches); `run_all()` bypasses it, and `create_mapdata` uses it only with `--cache`.
 
 **Serialization.** `MapData.save()` writes JSON (`.mapdata`) atomically; `MapData.load()` reads it and recomputes the node-based crossroads. See [Data formats](data_formats.md).
 
-**Traversability.** `MapData.apply_traversability(rules)` removes the roads and footways the [traversability rules](../planning.md#traversability-rules) refuse and recomputes the crossroads. It runs at load time (`load_mapdata_with_annotations`), not at parse time, so the `.mapdata` file keeps the full OSM classification.
+**Traversability.** `MapData.apply_traversability(rules)` removes the roads and footways the [traversability rules](../planning.md#traversability-rules) refuse and recomputes the crossroads. It runs at load time (`load_mapdata_with_annotations`), not at parse time, so the `.mapdata` file keeps the full OSM classification. The viewer does not call it: it passes the rules to `plan_route`, whose graph planner and grid apply them on each plan, so refused ways stay visible on the map.
 
 ---
 
@@ -380,7 +380,7 @@ Every OSM feature is a `Way` (`map_data/utils/way.py`):
 Viewer edits live in `<stem>.annotations.json` next to the `.mapdata` file, which is never modified.
 
 - `map_data/edits.py`: the annotation store (load, quarantine of an unreadable store, the locked `annotation_store()` context manager) and the way-edit pipeline that rebuilds a way's `nodes` and `line` from deleted, moved, added and split nodes.
-- `map_data/annotations.py`: `apply_store(md, store)` merges a store into a `MapData` (way edits, tag overrides, drawn paths and obstacles, `join_ways`). `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call; `edit_mapdata()` does the same for an already loaded map. The viewer, `map_data_plan`, `route_planner` and `osm_cloud` all use it, so they see the same map.
+- `map_data/annotations.py`: `apply_store(md, store)` merges a store into a `MapData` (way edits, tag overrides, drawn paths and obstacles, `join_ways`). `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call; `edit_mapdata()` does the same for an already loaded map. `map_data_plan`, `route_planner` and `osm_cloud` use it. The viewer merges with `apply_store` (cached, `routes/common.py:get_merged_mapdata`) and passes the rules to `plan_route`, so it plans on the same network but still displays refused ways.
 
 `join_ways` gives ways that meet without a shared node ID a junction node: a drawn path's loose end or a moved end node within `JOIN_DISTANCE_M` (5 m) of another way, and every crossing of a drawn path.
 
@@ -520,6 +520,7 @@ map_data/                          # repository root
 ├── demo/                          # demo map, installed to share/map_data/data
 ├── data/                          # local maps (untracked)
 ├── scripts/
+│   ├── bench/                     # planner, mapload, viewer, frontend benchmarks (--quick)
 │   ├── setup_ws.sh                # symlink map_data_interfaces into the workspace
 │   ├── ros_smoke.sh               # ROS 2 runtime smoke test
 │   └── build_static_demo.sh       # static viewer demo for GitHub Pages

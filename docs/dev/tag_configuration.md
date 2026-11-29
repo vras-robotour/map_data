@@ -22,6 +22,8 @@ key,value
 
 Rows with the same key merge into `{key: [value1, value2, ...]}`.
 
+Blank lines and lines starting with `#` are ignored; whitespace around fields is stripped; a row with other than two fields raises `ValueError` when `MapData` is constructed.
+
 ---
 
 ## Precedence
@@ -44,7 +46,7 @@ Each tag is checked independently: a feature with one excepted tag and another m
 
 - any `highway` value in `FOOTWAY_VALUES` → footway, buffered to `buffer_widths.footway` (default 3 m full width);
 - any other `highway` value → road, buffered to `buffer_widths.road` (default 7 m);
-- otherwise, if `is_barrier` with the barrier tables → barrier. Closed ways and multipolygons stay polygons; open lines are buffered to `buffer_widths.barrier` (default 2 m).
+- otherwise, if `is_barrier` with the barrier tables → barrier. Closed ways and multipolygons stay polygons, except closed linear barriers (fence, wall, hedge, cliff, ... without `area=yes`), which stay rings; open lines and those rings are buffered to `buffer_widths.barrier` (default 2 m).
 
 The `highway` check runs first, so a way tagged both `highway=*` and `barrier=*` is a road or footway.
 
@@ -54,7 +56,7 @@ The `highway` check runs first, so a way tagged both `highway=*` and `barrier=*`
 
 `parse_osm_nodes` checks nodes that are not part of any parsed way. A node that passes `is_barrier` with the obstacle tables becomes a circle of radius `obstacle_radius` (default 2 m) and is added to `barriers_list`.
 
-`not_obstacle_tags.csv` repeats the `man_made` and `amenity` exemptions of `not_barrier_tags.csv` that apply to nodes (`manhole`, `embankment`, `cutline`, `pier`, `parking`, `parking_space`, `marketplace`, `school`, `university`), so the same tag is passable whether it is mapped as a way or a node.
+`not_obstacle_tags.csv` repeats the `man_made` and `amenity` exemptions of `not_barrier_tags.csv` that apply to nodes (`surveillance`, `torii`, `manhole`, `embankment`, `cutline`, `pier`, `parking`, `parking_space`, `marketplace`, `school`, `university`) and the `historic` ones (`archaeological_site`, `battlefield`, `city_gate`, `farm`), plus the node-only `man_made,survey_point`, so the same tag is passable whether it is mapped as a way or a node.
 
 `anti_obstacle_tags.csv` holds passable openings in walls (`barrier,entrance`, `barrier,coupure`, `barrier,sally_port`, `historic,city_gate`).
 
@@ -74,4 +76,4 @@ Make a feature passable:
 - covered by a wildcard rule: add `key,value` to the `not_*` file;
 - an exact match, or a tag that should cancel every other match (`location,underground`): add it to the `anti_*` file.
 
-Tag tables are read when `MapData` is constructed. After editing a CSV, regenerate the `.mapdata` file with `create_mapdata` or the viewer's GPX upload; existing `.mapdata` files keep their old classification.
+Tag tables are read when `MapData` is constructed. After editing a CSV, regenerate the `.mapdata` file with `create_mapdata` or the viewer's GPX upload; existing `.mapdata` files keep their old classification. In a sourced ROS 2 workspace the tables are read from `install/map_data/share/map_data/parameters/`; run `colcon build --packages-up-to map_data` again after editing (or build with `--symlink-install`) before regenerating the map.

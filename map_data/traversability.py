@@ -323,7 +323,8 @@ def _parse_cost(value: Any, where: str, source: str) -> float:
 
 def resolve_traversability_path(path: str | Path | None = None) -> Path | None:
     """
-    The rule file a ``path`` of ``None``/``""`` (the package default) resolves to.
+    The rule file *path* names (``~`` expanded), or the package default
+    ``config/traversability.yaml`` for ``None``/``""``.
 
     Returns ``None`` when the file does not exist, which is how the nodes tell
     "no file to watch for changes" from a real path.

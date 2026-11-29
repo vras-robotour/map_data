@@ -542,7 +542,8 @@ def load_mapdata_with_annotations(
     Load a ``.mapdata`` file and merge its annotation store.
 
     ``annotations_path`` defaults to `annotation_path_for`; a missing
-    store yields the unedited map, `NO_ANNOTATIONS` skips it.
+    store yields the unedited map, `NO_ANNOTATIONS` skips it. An unreadable store is
+    logged and ignored: the map is returned unedited (no `AnnotationStoreError`).
 
     ``traversability`` is a
     `TraversabilityRules`, a rule file, or
