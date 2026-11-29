@@ -3,6 +3,7 @@
 import copy
 import json
 
+import numpy as np
 import pytest
 import utm
 from conftest import STROMOVKA_FIXTURE
@@ -594,6 +595,30 @@ def test_way_ending_on_a_drawn_path_joins_it(footway_network_mapdata):
     store = {"annotations": [_path_annotation(lat0, lon0, [(200.0, -50.0), (200.0, 50.0)])]}
     res = _plan_with_store(path, lat0, lon0, store, (0.0, 0.0), (200.0, 50.0))
     assert res.length_m == pytest.approx(250.0, abs=5.0)
+
+
+def test_relation_chain_with_a_negative_id_is_not_a_drawn_path():
+    """
+    A merged relation chain (negative id, like a drawn path) crossed by a bridge with no
+    shared node: only paths drawn in the store are junctioned at their crossings.
+    """
+    e0, n0, zn, zl = utm.from_latlon(50.0, 14.0)
+    md = MapData([np.array([[e0 - 50, n0 - 50], [e0 + 150, n0 + 150]]), int(zn), zl], "array")
+    pts = {1: (0, 0), 2: (100, 0), 3: (100, 100), 4: (0, 100), 11: (50, -20), 12: (50, 20)}
+    md.nodes_cache = {
+        nid: dict(zip(("lat", "lon"), utm.to_latlon(e0 + x, n0 + y, zn, zl), strict=True), tags={})
+        for nid, (x, y) in pts.items()
+    }
+    for way_id, nodes, tags in (
+        (-1, [1, 2, 3, 4, 1], {"highway": "pedestrian", "area": "yes"}),
+        (500, [11, 12], {"highway": "footway", "bridge": "yes", "layer": "1"}),
+    ):
+        line = LineString([(e0 + pts[n][0], n0 + pts[n][1]) for n in nodes])
+        md.footways_list.append(Way(id=way_id, nodes=nodes, tags=tags, line=line.buffer(1.0)))
+
+    merged = apply_store(md, {"version": 1, "annotations": []})
+
+    assert {w.id: w.nodes for w in merged.footways_list} == {-1: [1, 2, 3, 4, 1], 500: [11, 12]}
 
 
 def test_drawn_path_baked_into_an_export_survives_a_split_and_a_new_path(footway_network_mapdata):

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -318,6 +318,7 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
     all_ways = md.footways_list + md.roads_list + md.barriers_list
     ann_id = min([0, *(int(str(w.id).split(":")[0]) for w in all_ways)]) - 1
     ann_lines: list[tuple[Way, Any]] = []  # annotated path ways with their centre lines
+    drawn_ids: set[int] = set()  # the paths drawn here; a negative id alone is not one
     # Below the synthetic ids apply_way_edits may already have put in the cache.
     node_id = min([0, *md.nodes_cache]) - 1
     for ann in store.get("annotations", []):
@@ -349,6 +350,7 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
                 w.is_area = True
                 ann_lines.append((w, geom))
             (md.roads_list if w.is_road() else md.footways_list).append(w)
+            drawn_ids.add(w.id)
         else:
             w.tags = {
                 "barrier": props.get("barrier", "wall"),
@@ -368,11 +370,15 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
         md.crossroads_list = list(md.crossroads_list) + MapData.geometric_intersections(
             ann_lines, others
         )
-    join_ways(md, store, xy=xy)
+    join_ways(md, store, drawn_ids, xy=xy)
 
 
 def join_ways(
-    md: MapData, store: dict[str, Any], *, xy: dict[int, np.ndarray] | None = None
+    md: MapData,
+    store: dict[str, Any],
+    drawn_ids: Collection[int] = (),
+    *,
+    xy: dict[int, np.ndarray] | None = None,
 ) -> None:
     """
     Give ways that meet on the map, but share no node id, a node to meet at.
@@ -380,7 +386,8 @@ def join_ways(
     The graph planner connects ways by node id only, and drawn paths have synthetic
     nodes of their own. Joined here are
 
-    - an unshared end node of a drawn path (negative way id), or one *store* moved,
+    - an unshared end node of a drawn path (a way id in *drawn_ids*; merged relation
+      chains have negative ids too, so the sign tells nothing), or one *store* moved,
       to the nearest way within :data:`JOIN_DISTANCE_M`, preferring one of its own
       kind (a footway-only plan never sees the roads);
     - a drawn path and every way its centre line crosses or that ends on it.
@@ -394,7 +401,7 @@ def join_ways(
     ways = md.footways_list + md.roads_list
     n_foot = len(md.footways_list)
     origin = [str(w.id).split(":")[0] for w in ways]
-    drawn = [o.startswith("-") for o in origin]
+    drawn = [w.id in drawn_ids for w in ways]
     moved_to = {
         wid: {(float(p["lat"]), float(p["lon"])) for p in way_ov.values()}
         for wid, way_ov in store.get("node_position_overrides", {}).items()
