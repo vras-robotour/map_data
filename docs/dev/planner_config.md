@@ -15,7 +15,7 @@
 | `obstacle_radius`, `buffer_widths` | `map_data/utils/parsing.py` | import |
 | everything | viewer `GET /api/planner_defaults` | every request |
 
-`grid_defaults()` is the source for the `ReplanPath` keyword defaults, `plan_route`, the `map_data_plan` flag defaults and the defaults of the `route_planner` parameters `cell_size`, `inflate_obstacles`, `simplify_path` and `smooth_path`. Missing keys fall back to `GRID_DEFAULTS` in the same module. An edit to the file applies to the next plan; import-time keys need a restart.
+`grid_defaults()` is the source for the `ReplanPath` keyword defaults, `plan_route`, the `map_data_plan` flag defaults and the defaults of the `route_planner` parameters `cell_size`, `inflate_obstacles`, `simplify_path` and `smooth_path`. Missing keys fall back to `GRID_DEFAULTS` in the same module. An edit to the file applies to the next plan (for `route_planner`, `cell_size`, `inflate_obstacles`, `simplify_path` and `smooth_path` are taken from the file once, at node startup: restart the node or use `ros2 param set`); import-time keys need a restart.
 
 ---
 
@@ -60,7 +60,7 @@ Whether a way may be driven on at all is decided by the traversability rules, no
 | `obstacle_radius` | 2.0 m | Radius of the circle a point obstacle (bollard, tree) becomes. |
 | `buffer_widths` | road 7, footway 3, barrier 2 (m) | Full width a road, footway or open barrier line is buffered to. |
 
-Only cells inside an obstacle polygon are `inf` and block the grid search; every finite cost is passable.
+Only cells whose square touches an obstacle (inflated barrier) are `inf` and block the grid search; every finite cost is passable.
 
 ---
 
@@ -85,7 +85,7 @@ Each `RRTStar` draws from its own `random.Random`. `seed` fixes that stream for 
 | Where | What |
 |---|---|
 | `map_data_plan` | `--cell-size`, `--inflate-obstacles`, `--simplify/--no-simplify`, `--smooth/--no-smooth` for one run. |
-| `route_planner` | The parameters above, set in `config/route_planner.yaml` or with `ros2 param set`; read on every goal. A PlanRoute goal's `simplify_path`/`smooth_path` are used as sent. |
+| `route_planner` | `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path` only, set in `config/route_planner.yaml` or with `ros2 param set` and read on every goal; the other keys are not node parameters, so edit this file. A PlanRoute goal's `simplify_path`/`smooth_path` are used as sent. |
 | Viewer | Planner fields and the *Highway Costs* modal (highway and surface tables) apply to the requests of the session; the file is not modified. Under ROS the toggles start from the `route_planner` node's parameters, see [Planner](../viewer_planner.md). |
 | Viewer map download | `grid_margin`, `obstacle_radius`, `buffer_widths` in the *Advanced* section of the fetch and GPX dialogs. |
 | Python | Any `ReplanPath` keyword (`cell_size`, `inflate_obstacles`, `highway_costs`, ...); `None` takes the file value. |

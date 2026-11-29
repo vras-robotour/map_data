@@ -27,12 +27,14 @@ readable ``reason`` instead of a bare ``None``:
 ``start_outside_map`` / ``goal_outside_map``
     the start or goal lies too far outside the map's area (wrong map file?);
 ``grid_too_large``
-    the requested grid would exceed ``max_grid_cells`` cells;
+    the requested grid would exceed ``max_grid_cells`` cells (default 4 000 000);
 ``route_too_long``
     the route would have more than `MAX_ROUTE_POINTS` vertices;
 ``bad_parameter``
     an unknown ``algorithm`` / ``sub_algorithm``, ``cell_size`` not finite and above zero,
-    ``inflate_obstacles`` negative or not finite, or ``spacing`` not finite.
+    ``inflate_obstacles`` negative or not finite, a positive ``spacing`` below
+    `MIN_SPACING_M` (0.1 m) or not finite, or a waypoint coordinate that is not finite
+    or that UTM cannot express.
 """
 
 from __future__ import annotations

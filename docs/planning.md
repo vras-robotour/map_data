@@ -18,7 +18,7 @@ is useful when an annotation store was pruned for another area.
 
 Planner defaults come from `config/planner_defaults.yaml` (`cell_size`, `inflate_obstacles`,
 `simplify_path`, `smooth_path`, `max_path_dist`, `grid_cost_weight`). `route_planner` exposes
-the first four as ROS 2 parameters, re-read on every goal.
+the first four as ROS 2 parameters, re-read on every goal; their defaults come from the file at node startup.
 
 ### Goal QR codes (Planner screen)
 
@@ -120,21 +120,29 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `goal_topic` | `~/goal` | `GeoPointStamped` topic that triggers planning from current robot fix (volatile: a respawned node does not replay an old goal) |
 | `route_topic` | `~/route` | Latched `geographic_msgs/GeoPath` topic |
 | `route_path_topic` | `~/route_path` | Latched `nav_msgs/Path` topic in `local_frame` |
-| `status_topic` | `~/status` | Latched `std_msgs/String` status topic |
+| `status_topic` | `~/status` | Latched `std_msgs/String`: `PLANNED <summary>` or `FAILED <reason>: <message>` after every plan (action goal or `~/goal`) |
 | `earth_frame` | `FP_ECEF` | ECEF frame name for exact coordinate conversion |
-| `local_frame` | `FP_ENU0` | Target local frame for `route_path` |
+| `local_frame` | `FP_ENU0` | Target local frame for `route_path`. Needs `earth_frame -> local_frame` on `/tf_static` (not `/tf`); without it `route_local` is empty and `~/route_path` is not published |
 | `fix_max_age` | `10.0` | Maximum age (s) before GPS fix is considered stale |
 | `algorithm` | `graph` | Fallback algorithm (`graph`, `astar`, `rrt`) |
 | `highway_types` | `["footway"]` | Fallback way types (`footway`, `road`, or both) |
 | `spacing` | `3.0` | Fallback waypoint spacing in meters |
-| `max_snap_distance` | `100.0` | Maximum snap distance (m) from start to nearest way |
-| `goal_max_snap_distance` | `30.0` | Maximum snap distance (m) for goal; farther fails with `snap_too_far` |
+| `max_snap_distance` | `100.0` | Graph: reject any waypoint farther than this (m) from every allowed way (`snap_too_far`); a goal's `max_snap_distance` may only lower it |
+| `goal_max_snap_distance` | `30.0` | Graph only: tighter limit (m) for the last waypoint; farther fails with `snap_too_far` |
 | `outside_map_tolerance` | `100.0` | Allowed distance (m) endpoints may lie outside map bounds |
 | `keep_goal` | `true` | End route at exact goal coordinate rather than projected point |
 | `cell_size` | `0.25` | Grid cell size (m), defaults from `planner_defaults.yaml` |
 | `inflate_obstacles` | `0.25` | Obstacle inflation buffer (m), defaults from `planner_defaults.yaml` |
-| `simplify_path` | `true` | Simplify grid path, defaults from `planner_defaults.yaml` |
-| `smooth_path` | `false` | Smooth grid path, defaults from `planner_defaults.yaml` |
+| `simplify_path` | `true` | Simplify grid path, defaults from `planner_defaults.yaml`; used for `~/goal` goals only (a PlanRoute goal's bool is used as sent) |
+| `smooth_path` | `false` | Smooth grid path, defaults from `planner_defaults.yaml`; used for `~/goal` goals only (a PlanRoute goal's bool is used as sent) |
+
+#### PlanRoute interface
+
+```text
+--8<-- "map_data_interfaces/action/PlanRoute.action"
+```
+
+A goal with no waypoints or more than 100 (`MAX_GOAL_WAYPOINTS`) is rejected outright (not accepted, so there is no result). Feedback `stage` is `loading map`, `planning (<algorithm>, <way types>)`, then `publishing`.
 
 #### Goal execution, GPX saving, and waypoint spacing
 
@@ -219,7 +227,7 @@ rules:
   - match: {access: [no, private]}
     traversable: false
     reason: no access
-  - match: {highway: path, informal: yes}   # multiple keys: all must match (AND)
+  - match: {informal: yes}   # add more keys to AND them, e.g. {highway: path, informal: yes}
     cost: 1.0
     reason: informal path
 ```
@@ -229,7 +237,7 @@ rules:
 - `cost:` is optional and **additive on top of** `highway`/`surface` costs from `config/planner_defaults.yaml`: graph edge weights are `(1 + way cost + rule cost) × length`; the grid prices the way at `min(path_cost_cap, way cost + rule cost)`.
 - `plan_route` applies the rules (with `exclude_highway`) to both planners, also on a map loaded without them (the viewer's): the graph planner leaves refused ways out, and the grid planner neither lowers the cost near them nor lets them cut an opening in a barrier.
 - Rule and tag values are compared as strings (`informal: yes` matches `informal: "yes"`).
-- Shipped defaults refuse stairs, soft surfaces (`grass`, `mud`, `sand`), boardwalk bridges (`bridge: boardwalk`), rough surfaces, and non-accessible ways.
+- Shipped defaults refuse stairs, soft surfaces (`grass`, `mud`, `sand`), boardwalk bridges (`bridge: boardwalk`), rough surfaces, and non-accessible ways, and add cost `1.0` to informal ways.
 
 ## Available algorithms
 
@@ -300,12 +308,12 @@ one value per grid cell representing a `cell_size × cell_size` meter patch.
 ### Obstacle inflation (`inflate_obstacles`)
 
 Increasing `inflate_obstacles` adds a safety margin around barriers at the expense of
-potentially closing narrow corridors. If planning returns `None`, consider reducing this
-value.
+potentially closing narrow corridors. If planning fails with `no_path` (or `start_blocked`/`goal_blocked`), consider
+reducing this value.
 
 ### Path post-processing
 
-- `simplify_path` (Douglas-Peucker) drops collinear and redundant vertices, reducing waypoint count without altering path geometry.
+- `simplify_path` (Douglas-Peucker) drops redundant vertices (tolerance `cell_size`); a shortcut that would cross an obstacle keeps the original vertices.
 - `smooth_path` applies gradient-descent smoothing to round sharp corners.
 
 ### Algorithm choice
@@ -350,5 +358,5 @@ path = astar_search(
 ```
 
 `get_neighbors_func` must return an iterable of `(neighbor_node, edge_cost)` tuples.
-`heuristic_func` must be admissible (never overestimate the true cost to the goal) for A\* to
-return an optimal path.
+`heuristic_func` must be consistent (h(u) <= cost(u,v) + h(v), which implies admissible) for A\*
+to return an optimal path: closed nodes are never re-expanded.
