@@ -25,7 +25,7 @@ All endpoints are served by `map_data_viewer`. Handlers live in `map_data.viewer
 
 ### `GET /api/mapdata?file=<name>`
 
-The map with its way edits and tag overrides applied, as a GeoJSON `FeatureCollection`. Drawn annotations are not included (the client draws them from `/api/annotations`). The response has an `ETag`; a matching `If-None-Match` gets 304.
+The map with its way edits and tag overrides applied, as a GeoJSON `FeatureCollection`. Drawn annotations are not included (the client draws them from `/api/annotations`). The response has an `ETag`, salted per server process so a restarted or upgraded viewer never answers 304 with a body built by older code; a matching `If-None-Match` gets 304.
 
 Way feature properties:
 
@@ -82,7 +82,7 @@ Builds a map around an uploaded GPX track, synchronously. `multipart/form-data`:
 
 Saved under the next free name, as for `fetch_area`; the Overpass cache is written next to it. Returns `{"filename", "roads", "footways", "barriers", "crossroads"}`.
 
-**400**: bad file, name or options, or the area (with margin) exceeds 25 km². **429**: two Overpass fetches already running. **503**: Overpass unreachable. **500**: parsing failed.
+**400**: bad file (not a GPX, or no points), name or options, or the area (with margin) exceeds 25 km². **429**: two Overpass fetches already running. **503**: Overpass unreachable. **500**: parsing failed.
 
 ### `POST /api/upload_mapdata`
 
@@ -306,7 +306,7 @@ A QR code of the goal as PNG or SVG; the payload is `geo:<lat>,<lon>`, also sent
 
 Body `{"gpx": "<GPX text>"}`. Starts `wormhole send` (the [magic-wormhole](https://magic-wormhole.readthedocs.io/) CLI must be on `PATH`) and waits up to 15 s for the code. Returns `{"success": true, "code": "7-guitar-academy", "transfer_id": "<uuid4>"}`; the receiver runs `wormhole receive <code>`.
 
-**400**: no `gpx`, or not a string. **429**: 4 transfers already running. **500**: the CLI failed to start or no code within 15 s.
+**400**: no `gpx`, or not a string. **429**: 4 transfers already running. **500**: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.
 
 ### `POST /api/cancel_wormhole`
 
