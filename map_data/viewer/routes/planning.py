@@ -290,7 +290,8 @@ def get_cost_grid() -> Response:
         JSON-encoded cost-override dicts (str -> finite non-negative number).
     allowed_ways : str, optional
         Comma-separated ``footway``/``road``, the way categories drawn as
-        paths; default ``footway``, as in planning.
+        paths; default ``footway``, as in planning. Ways the rule file (plus
+        stairs) refuses are left out, as in grid planning.
 
     Returns
     -------
@@ -301,7 +302,8 @@ def get_cost_grid() -> Response:
     Raises
     ------
     werkzeug.exceptions.HTTPException
-        400 if a parameter is missing or invalid or the box is too large.
+        400 if a parameter is missing or invalid, the box is too large or the
+        rule file is malformed.
         404 if the file doesn't exist.
 
     """
@@ -371,7 +373,9 @@ def get_cost_grid() -> Response:
         inflate_obstacles=0.0,
     )
 
-    replanner.fill_grid(md, highway_types=highway_types)
+    # The rule file plus stairs, as plan_route's grid uses, so the overlay shows what it searches.
+    rules = _request_rules({}).extend(NON_ROUTABLE_HIGHWAY_VALUES)
+    replanner.fill_grid(md, highway_types=highway_types, traversability=rules)
 
     # Obstacle cells are inf, not filtered out as in planning, so they can be visualized too.
     path_grid = replanner.path_grid

@@ -1114,6 +1114,18 @@ def test_cost_grid_draws_only_the_allowed_ways(app_client_with_file):
     assert client.get(f"{url}&allowed_ways=footway,stairs").status_code == 400
 
 
+def test_cost_grid_leaves_out_ways_the_planner_refuses(app_client_with_file):
+    client, tmp_path, filename = app_client_with_file
+    md = MapData.load(str(tmp_path / filename))
+    md.footways_list[0].tags["highway"] = "steps"  # refused like in /api/create_replan
+    md.save(str(tmp_path / filename))
+    bbox = "min_lat=50.0&min_lon=14.0&max_lat=50.0005&max_lon=14.0005"
+
+    data = client.get(f"/api/cost_grid?file={filename}&{bbox}").get_json()
+
+    assert 153 not in set(np.unique(_decode_png_rgba(data["image"])[..., 3]).tolist())
+
+
 def test_cost_grid_oversized_bbox_rejected(app_client_with_file):
     client, _, filename = app_client_with_file
     # 0.1 x 0.1 deg near Prague is ~80 km^2 -> ~80M cells at 1 m, over the cap
