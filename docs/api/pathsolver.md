@@ -110,6 +110,10 @@ Constructor keywords left `None` (`cell_size`, `inflate_obstacles`, `simplify_pa
     options:
       heading_level: 3
 
+::: map_data.pathsolver.grid_astar.grid_step_costs
+    options:
+      heading_level: 3
+
 ## RRT*
 
 ::: map_data.pathsolver.rrt_star.RRTStar

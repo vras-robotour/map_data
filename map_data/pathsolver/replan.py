@@ -93,6 +93,21 @@ def _discard_cancelled(transfer_id: str | None) -> None:
 
 
 class ReplanPath:
+    """
+    Grid planner (Grid A* or RRT*) over the box ``[low, high)`` around a route.
+
+    Legs whose straight segment misses every obstacle are kept as they are; the
+    others are searched on the cost grid built by :meth:`fill_grid` (or lazily, see
+    :meth:`fill_grid_lazily`). Keywords left ``None`` take :func:`grid_defaults`
+    and ``config/planner_defaults.yaml``.
+
+    Attributes
+    ----------
+    failure_reason : str or None
+        Why the last :meth:`replan` returned ``None``.
+
+    """
+
     def __init__(
         self,
         obstacles: list[sh.geometry.base.BaseGeometry] | None = None,
@@ -177,6 +192,26 @@ class ReplanPath:
         self.failure_reason: str | None = None
 
     def replan(self, path: np.ndarray, algorithm: str = "astar") -> np.ndarray | None:
+        """
+        Route through the waypoints of *path*, searching around obstacles leg by leg.
+
+        Parameters
+        ----------
+        path : np.ndarray
+            ``(N, 2)`` (or wider; extra columns are ignored) waypoints in UTM, N >= 2.
+        algorithm : str
+            ``"astar"`` (Grid A*) or ``"rrt"`` (RRT*, falling back to Grid A* on a
+            leg it fails).
+
+        Returns
+        -------
+        np.ndarray or None
+            ``(M, 2)`` route from the first to the last waypoint, post-processed by
+            ``simplify_path``/``smooth_path``; ``None`` with :attr:`failure_reason`
+            set to ``"no_path"``, ``"start_blocked"``, ``"goal_blocked"`` or
+            ``"cancelled"``.
+
+        """
         # A cancel registered before this run started still aborts it; the id is
         # consumed on exit either way.
         self.failure_reason = None
