@@ -4,6 +4,7 @@ import argparse
 import logging
 
 import map_data.map_data as md
+from map_data.annotations import annotation_path_for
 from map_data.utils.config import resolve_data_file, setup_logging
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,15 @@ def process_map_data(file_name: str, *, download: bool, use_cache: bool = False)
 
     try:
         if download:
+            target = full_path.with_suffix(".mapdata")
+            store = annotation_path_for(target)
+            if target.is_file() and store.is_file():
+                logger.warning(
+                    "Overwriting %s; its annotation store %s still applies, and edits "
+                    "of ways that changed in OSM may now hit other ways or none",
+                    target,
+                    store,
+                )
             map_data = md.MapData(str(full_path))
             map_data.run_queries(use_cache=use_cache)
             if map_data.run_parse() != 0:

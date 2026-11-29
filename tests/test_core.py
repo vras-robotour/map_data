@@ -1,6 +1,9 @@
+import logging
+
 import pytest
 from shapely.geometry import LineString
 
+from map_data.create_mapdata import process_map_data
 from map_data.utils.parsing import combine_ways
 from map_data.utils.serialization import way_from_dict, way_to_dict
 from map_data.utils.way import Way
@@ -160,3 +163,19 @@ def test_combine_ways_closed_ring_becomes_area():
     # The node chain closes back on the starting node
     assert new_way.nodes[0] == new_way.nodes[-1]
     assert new_way.nodes == [1, 2, 3, 1]
+
+
+@pytest.mark.parametrize("with_store", [True, False])
+def test_create_mapdata_warns_when_overwriting_an_annotated_map(
+    tmp_path, caplog, mock_overpass_client, with_store
+):
+    gpx = tmp_path / "map.gpx"
+    gpx.write_text('<gpx><wpt lat="50.0" lon="14.0"/><wpt lat="50.001" lon="14.001"/></gpx>')
+    (tmp_path / "map.mapdata").write_text("{}")
+    if with_store:
+        (tmp_path / "map.annotations.json").write_text("{}")
+
+    with caplog.at_level(logging.WARNING, logger="map_data.create_mapdata"):
+        process_map_data(str(gpx), download=True)
+
+    assert ("map.annotations.json" in caplog.text) == with_store
