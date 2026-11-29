@@ -445,10 +445,10 @@ function showOsmNodeProps(node, index, total) {
 async function splitCurrentWay(wayId, nodeId) {
     if (!currentFile) return;
 
-    const res = await api('POST', '/api/ways/split', {
+    const res = await tryEdit('Split', () => api('POST', '/api/ways/split', {
         query: { file: currentFile }, body: { way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
-    });
-    if (res.ok) {
+    }));
+    if (res) {
         redoStack = [];
         const data = await res.json();
         setStatus('Way split successfully', 'text-success');
@@ -471,8 +471,6 @@ async function splitCurrentWay(wayId, nodeId) {
 
         // Refresh only metadata (changes list, etc.) without map flashing
         refreshMetadata(currentFile);
-    } else {
-        setStatus('Split failed', 'text-danger');
     }
 }
 
@@ -585,10 +583,10 @@ async function deleteCurrentWay() {
     const cat = feature.properties.category;
     const tags = feature.properties.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await api('DELETE', `/api/ways/${wayId}`, {
+    const res = await tryEdit('Delete', () => api('DELETE', `/api/ways/${wayId}`, {
         query: { file: currentFile }, body: { category: cat, label }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Delete failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     redoStack = [];
     if (currentClickedLayer && geoLayers[cat]) removeWayLayer(cat, currentClickedLayer);
     currentClickedLayer = null;
@@ -606,14 +604,15 @@ async function deleteCurrentWay() {
 
 async function deleteCurrentNode(wayId, nodeId) {
     if (!currentFile) return;
-    const res = await api('DELETE', '/api/way_node', {
+    const res = await tryEdit('Delete', () => api('DELETE', '/api/way_node', {
         query: { file: currentFile, way_id: wayId, node_id: nodeId }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Delete failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     redoStack = [];
-    changeLog.push({ type: 'node', way_id: wayId, node_id: nodeId });
     await _reloadWay(wayId);
     if (currentClickedFeature) await toggleNodes();
+    // Deleting an added node drops its add_node entry instead of logging a deletion
+    await refreshMetadata(currentFile);
     setStatus('Node deleted', 'text-success');
 }
 
@@ -624,10 +623,10 @@ async function hideCurrentWay() {
     const cat = feature.properties.category;
     const tags = feature.properties.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await api('PUT', `/api/ways/${wayId}/hide`, {
+    const res = await tryEdit('Hide', () => api('PUT', `/api/ways/${wayId}/hide`, {
         query: { file: currentFile }, body: { category: cat, label }, readOnlyMsg: 'Editing',
-    });
-    if (!res.ok) { setStatus('Hide failed', 'text-danger'); return; }
+    }));
+    if (!res) return;
     if (currentClickedLayer && geoLayers[cat]) {
         // Kept in subtypeLayers so Show can bring it back; drop the highlight
         currentClickedLayer.setStyle(STYLES[cat]);
@@ -649,8 +648,10 @@ async function hideCurrentWay() {
 async function showWay(wayId) {
     if (!currentFile) return;
     const origId = String(wayId).split(':')[0];
-    const res = await api('PUT', `/api/ways/${wayId}/show`, { query: { file: currentFile }, readOnlyMsg: 'Editing' });
-    if (res.ok) {
+    const res = await tryEdit('Show', () => api('PUT', `/api/ways/${wayId}/show`, {
+        query: { file: currentFile }, readOnlyMsg: 'Editing',
+    }));
+    if (res) {
         hiddenWays = hiddenWays.filter(d => String(d.id).split(':')[0] !== origId && d.id !== wayId);
         hiddenWayIds.delete(wayId);
         hiddenWayIds.delete(origId);

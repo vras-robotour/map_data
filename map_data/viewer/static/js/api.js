@@ -32,6 +32,24 @@ async function api(method, path, { query, body, readOnlyMsg, signal } = {}) {
     return await fetch(`${path}${qs}`, opts);
 }
 
+// Runs the edit request `send()`. On a network error or a non-2xx answer it shows
+// "<what> failed: <reason>" and returns null; otherwise the response.
+async function tryEdit(what, send) {
+    let res;
+    try {
+        res = await send();
+    } catch (err) {
+        // The static demo has already said why it refused.
+        if (!STATIC_BASE) setStatus(`${what} failed: ${err.message}`, 'text-danger');
+        return null;
+    }
+    if (!res.ok) {
+        setStatus(`${what} failed: ${await errorText(res)}`, 'text-danger');
+        return null;
+    }
+    return res;
+}
+
 async function fetchFileList() {
     if (STATIC_BASE) return await _staticJson('api/files.json');
     const res = await api('GET', '/api/files');

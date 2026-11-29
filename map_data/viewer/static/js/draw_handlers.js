@@ -372,12 +372,12 @@ async function _onOsmDragUp(e) {
 
     if (type === 'midpoint') {
         if (!currentFile || !wayId) return;
-        const res = await api('POST', '/api/way_node', {
+        const res = await tryEdit('Add node', () => api('POST', '/api/way_node', {
             query: { file: currentFile, way_id: wayId },
             body: { after_node_id: afterNodeId, lat: e.latlng.lat, lon: e.latlng.lng },
             readOnlyMsg: 'Editing',
-        });
-        if (!res.ok) { setStatus('Add node failed', 'text-danger'); return; }
+        }));
+        if (!res) return;
         redoStack = [];
         await _reloadWay(wayId);
         if (currentClickedFeature && currentClickedLayer) {
@@ -421,8 +421,15 @@ async function _onOsmDragUp(e) {
     const category = currentClickedFeature?.properties?.category ?? 'unknown';
     const tags = currentClickedFeature?.properties?.tags || {};
     const label = tags.highway || tags.barrier || '';
-    const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
-    if (!res.ok) {
+    // A rejected request (network down) rolls back like a refused one
+    let error = null;
+    try {
+        const res = await moveWayNodesApi(currentFile, wayId, nodesToSave, category, label);
+        if (!res.ok) error = await errorText(res);
+    } catch (err) {
+        error = err.message;
+    }
+    if (error !== null) {
         origPositions.forEach((pos, i) => {
             if (currentNodes[i]) {
                 currentNodes[i].lat = pos.lat;
@@ -442,7 +449,7 @@ async function _onOsmDragUp(e) {
         if (currentClickedFeature && currentClickedLayer) {
             await loadNodesForEditing(currentClickedFeature, currentClickedLayer);
         }
-        setStatus('Move failed', 'text-danger');
+        setStatus(`Move failed: ${error}`, 'text-danger');
         return;
     }
     redoStack = [];
@@ -452,11 +459,8 @@ async function _onOsmDragUp(e) {
         await _reloadWay(wayId);
     }
 
-    // Record move in changelog (once per way; re-drags don't add duplicates)
-    if (!changeLog.some(c => c.type === 'move' && c.id === wayId)) {
-        changeLog.push({ type: 'move', id: wayId, category, label });
-    }
-    renderChangesPanel();
+    // The server logs the move (once per base way id); its change_log is authoritative
+    await refreshMetadata(currentFile);
 
     if (isLine) {
         // Update ghost to match the visually-updated layer
