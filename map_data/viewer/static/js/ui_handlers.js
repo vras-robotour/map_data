@@ -661,7 +661,7 @@ async function showWay(wayId) {
     }
 }
 
-function focusFeatureById(wayId) {
+async function focusFeatureById(wayId) {
     // Search visible layers first
     const shown = _reselectFeature(wayId);
     if (shown) {
@@ -684,13 +684,13 @@ function focusFeatureById(wayId) {
     }
     // Fall back to API for deleted ways
     if (!currentFile) return;
-    fetchWayApi(currentFile, wayId).then(res => {
+    try {
+        const res = await fetchWayApi(currentFile, wayId);
         if (!res.ok) return;
-        res.json().then(feature => {
-            showProps(feature.properties, feature);
-            try { map.fitBounds(L.geoJSON(feature).getBounds(), { maxZoom: 18, padding: [40, 40] }); } catch (_) { }
-        });
-    });
+        const feature = await res.json();
+        showProps(feature.properties, feature);
+        map.fitBounds(L.geoJSON(feature).getBounds(), { maxZoom: 18, padding: [40, 40] });
+    } catch (_) { } // the static demo refuses the lookup (and says so); a failed one shows nothing
 }
 
 // Panel rows are built with DOM APIs, not inline onclick strings, so IDs and
