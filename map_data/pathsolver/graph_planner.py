@@ -467,7 +467,7 @@ class GraphPlanner:
 
         def get_pos(node: int | str) -> np.ndarray:
             pos = positions.get(node)
-            return pos if pos is not None else self.nodes[node].ravel()[:2]  # type: ignore[index]
+            return pos if pos is not None else self.nodes[node].ravel()[:2]  # type: ignore[index]  # str ids are all in positions
 
         def get_neighbors(u: int | str) -> list[tuple[int | str, float]]:
             neighs: list[tuple[int | str, float]] = []
