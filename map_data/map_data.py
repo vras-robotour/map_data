@@ -125,7 +125,7 @@ class MapData:
         elif coords_type == "array":
             # coords is the (ndarray, int, str) tuple here (see above).
             self.waypoints = np.array(coords[0])
-            self.zone_number = coords[1]  # type: ignore[assignment]
+            self.zone_number = coords[1]  # type: ignore[assignment]  # coords is the tuple here
             self.zone_letter = coords[2]
             self.coords_file = None
         else:
