@@ -1024,6 +1024,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#map_data.pathsolver.graph_planner.GraphPlanner.snap_distances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        snap_distances
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#map_data.pathsolver.graph_planner.GraphPlanner.edge_factor" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1228,6 +1239,17 @@
     <span class="md-ellipsis">
       
         grid_astar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#map_data.pathsolver.grid_astar.grid_step_costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        grid_step_costs
       
     </span>
   </a>
@@ -1950,6 +1972,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#map_data.pathsolver.graph_planner.GraphPlanner.snap_distances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        snap_distances
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#map_data.pathsolver.graph_planner.GraphPlanner.edge_factor" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2154,6 +2187,17 @@
     <span class="md-ellipsis">
       
         grid_astar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#map_data.pathsolver.grid_astar.grid_step_costs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        grid_step_costs
       
     </span>
   </a>
@@ -2498,11 +2542,14 @@ effect on the grid planners, which already start at the requested point.</p>
 requested coordinate instead of at its projection, so a goal off the mapped
 network is actually reached. The off-network leg is resampled by <code>spacing</code>
 like the rest of the route.</p>
-<p><code>exclude_highway</code> is the <code>highway</code> tag values the graph planner never
-routes over (stairs by default), and <code>traversability</code> the tag rules that
-decide the same question from the map's own tags (<code>None</code> = the package's
-<code>config/traversability.yaml</code>); both are ignored when <code>planner</code> is
-given, which brings its own.</p>
+<p><code>exclude_highway</code> is the <code>highway</code> tag values refused as ways (stairs by
+default), and <code>traversability</code> the tag rules that decide the same question from
+the map's own tags (<code>None</code> = the package's <code>config/traversability.yaml</code>). The
+graph planner leaves refused ways out of its network, so never routes over them;
+the grid planner treats them as open ground (off-path cost, still passable): it
+neither lowers the cost near them nor lets them open a barrier. It adds a rule's
+<code>cost</code> to a way's (capped below the off-path cost).
+The graph planner ignores both when <code>planner</code> is given, which brings its own.</p>
 <p><code>highway_costs</code>/<code>surface_costs</code> price the <code>highway</code>/<code>surface</code> tags
 for <em>both</em> planners: the grid planner's cells and the graph planner's edge
 weights (<code>length * (1 + cost)</code>). <code>None</code> takes
@@ -2871,8 +2918,28 @@ fewer than two waypoints were given, a waypoint is beyond
 
         <p>Distance (m) from <code>point_utm</code> (<code>[easting, northing]</code>) to the nearest
 graph edge, 0 inside a walkable area, or <code>inf</code> when the graph has no
-edges. This is the distance :meth:<code>plan</code> compares against
-<code>max_snap_distance</code>.</p>
+edges. :meth:<code>plan</code> can snap farther (see :meth:<code>snap_distances</code>).</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="map_data.pathsolver.graph_planner.GraphPlanner.snap_distances" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">snap_distances</span><span class="p">(</span><span class="n">path_utm</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Distance (m) each of the <code>(N, 2)</code> waypoints is snapped by :meth:<code>plan</code>: onto
+an edge of the component they all reach, so up to :data:<code>MAX_SNAP_DETOUR</code>
+beyond the nearest edge. 0 inside a walkable area, <code>inf</code> with no edges.
+These are the distances :meth:<code>plan</code> compares against <code>max_snap_distance</code>.</p>
 
 
     </div>
@@ -3342,6 +3409,248 @@ gravel track is worse than a gravel footway, but nothing is worse than
 
 
 
+        <p>Grid planner (Grid A<em> or RRT</em>) over the box <code>[low, high)</code> around a route.</p>
+<p>Legs whose straight segment misses every obstacle are kept as they are; the
+others are searched on the cost grid built by :meth:<code>fill_grid</code> (or lazily, see
+:meth:<code>fill_grid_lazily</code>). Keywords left <code>None</code> take :func:<code>grid_defaults</code>
+and <code>config/planner_defaults.yaml</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>obstacles</code>
+            </td>
+            <td>
+                  <code>list of shapely geometries</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Barrier geometries in UTM, impassable except where :meth:<code>fill_grid</code> lets
+a way through.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>transfer_id</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Id that :func:<code>cancel_replan_backend</code> cancels this run by.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>grid_cost_weight</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A Grid A* step costs <code>length * (1 + cost * grid_cost_weight)</code>.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>highway_costs</code>
+            </td>
+            <td>
+                  <code>dict of str to float</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Way cost tables by <code>highway</code>/<code>surface</code> tag; <code>None</code> takes the ones in
+<code>planner_defaults.yaml</code>.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>surface_costs</code>
+            </td>
+            <td>
+                  <code>dict of str to float</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Way cost tables by <code>highway</code>/<code>surface</code> tag; <code>None</code> takes the ones in
+<code>planner_defaults.yaml</code>.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>rng</code>
+            </td>
+            <td>
+                  <code><span title="random.Random">Random</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>RRT* sampler; default <code>rrt.seed</code> from <code>planner_defaults.yaml</code>, else unseeded.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>low</code>
+            </td>
+            <td>
+                  <code>tuple of float</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>UTM <code>(x, y)</code> corners of the grid box.</p>
+              </div>
+            </td>
+            <td>
+                  <code>(0.0, 0.0)</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>high</code>
+            </td>
+            <td>
+                  <code>tuple of float</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>UTM <code>(x, y)</code> corners of the grid box.</p>
+              </div>
+            </td>
+            <td>
+                  <code>(0.0, 0.0)</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>cell_size</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Grid cell edge (m).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>inflate_obstacles</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Buffer (m) added around every obstacle; <code>0</code> keeps them as given.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>simplify_path</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Simplify / smooth the route after the search.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>smooth_path</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Simplify / smooth the route after the search.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Attributes:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td><code><span title="map_data.pathsolver.replan.ReplanPath.failure_reason">failure_reason</span></code></td>
+            <td>
+                  <code><span title="str">str</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Why the last :meth:<code>replan</code> returned <code>None</code>: <code>"no_path"</code>,
+<code>"start_blocked"</code>, <code>"goal_blocked"</code> or <code>"cancelled"</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
 
 
 
@@ -3374,6 +3683,82 @@ gravel track is worse than a gravel footway, but nothing is worse than
 
     <div class="doc doc-contents ">
 
+        <p>Route through the waypoints of <em>path</em>, searching around obstacles leg by leg.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>path</code>
+            </td>
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>(N, 2)</code> (or wider; extra columns are ignored) waypoints in UTM, N &gt;= 2.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>algorithm</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>"astar"</code> (Grid A<em>) or <code>"rrt"</code> (RRT</em>, falling back to Grid A* on a
+leg it fails).</p>
+              </div>
+            </td>
+            <td>
+                  <code>&#39;astar&#39;</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>(M, 2)</code> route from the first to the last waypoint, post-processed by
+<code>simplify_path</code>/<code>smooth_path</code>; <code>None</code> with :attr:<code>failure_reason</code>
+set to <code>"no_path"</code>, <code>"start_blocked"</code>, <code>"goal_blocked"</code> or
+<code>"cancelled"</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
 
     </div>
 
@@ -3383,7 +3768,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
 
 
 <h3 id="map_data.pathsolver.replan.ReplanPath.fill_grid" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">fill_grid</span><span class="p">(</span><span class="n">map_data</span><span class="p">,</span> <span class="n">highway_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_path_dist</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">fill_grid</span><span class="p">(</span><span class="n">map_data</span><span class="p">,</span> <span class="n">highway_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_path_dist</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">traversability</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -3391,7 +3776,9 @@ gravel track is worse than a gravel footway, but nothing is worse than
     <div class="doc doc-contents ">
 
         <p>Populate the grid with costs based on map data.</p>
-<p><code>max_path_dist</code> <code>None</code> takes <code>max_path_dist</code> from <code>planner_defaults.yaml</code>.</p>
+<p><code>max_path_dist</code> <code>None</code> takes <code>max_path_dist</code> from <code>planner_defaults.yaml</code>.
+<code>traversability</code> drops the ways it refuses and adds its <code>cost</code> (see
+:meth:<code>PathGrid.fill &lt;map_data.pathsolver.grid_constructor.PathGrid.fill&gt;</code>).</p>
 
 
     </div>
@@ -3402,7 +3789,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
 
 
 <h3 id="map_data.pathsolver.replan.ReplanPath.fill_grid_lazily" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">fill_grid_lazily</span><span class="p">(</span><span class="n">map_data</span><span class="p">,</span> <span class="n">highway_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_path_dist</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">fill_grid_lazily</span><span class="p">(</span><span class="n">map_data</span><span class="p">,</span> <span class="n">highway_types</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_path_dist</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">traversability</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -3431,7 +3818,7 @@ unobstructed route never pays for building it (~1 s on a large map).</p>
 
 
 <h3 id="map_data.pathsolver.grid_astar.grid_astar" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">map_data</span><span class="o">.</span><span class="n">pathsolver</span><span class="o">.</span><span class="n">grid_astar</span><span class="o">.</span><span class="n">grid_astar</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">start_utm</span><span class="p">,</span> <span class="n">goal_utm</span><span class="p">,</span> <span class="n">low</span><span class="p">,</span> <span class="n">cs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">grid_cost_weight</span><span class="o">=</span><span class="n">GRID_COST_WEIGHT</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">map_data</span><span class="o">.</span><span class="n">pathsolver</span><span class="o">.</span><span class="n">grid_astar</span><span class="o">.</span><span class="n">grid_astar</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">start_utm</span><span class="p">,</span> <span class="n">goal_utm</span><span class="p">,</span> <span class="n">low</span><span class="p">,</span> <span class="n">cs</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">grid_cost_weight</span><span class="o">=</span><span class="n">GRID_COST_WEIGHT</span><span class="p">,</span> <span class="n">cancelled</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">costs</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -3548,6 +3935,39 @@ unobstructed route never pays for building it (~1 s on a large map).</p>
                   <code><span title="map_data.pathsolver.grid_astar.GRID_COST_WEIGHT">GRID_COST_WEIGHT</span></code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>cancelled</code>
+            </td>
+            <td>
+                  <code><span title="callable">callable</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Polled every 65536 expansions; the search returns <code>None</code> once it is true.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>costs</code>
+            </td>
+            <td>
+                  <code><span title="tuple">tuple</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>:func:<code>grid_step_costs</code> of <em>grid</em>, reused across legs; when given,
+<em>grid_cost_weight</em> is already in it. Built here when omitted.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -3567,7 +3987,99 @@ unobstructed route never pays for building it (~1 s on a large map).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Path of cell centers in world coordinates, or <code>None</code> if there is none.</p>
+                <p>Path of cell centers in world coordinates, or <code>None</code> if there is none
+or the search was cancelled.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="map_data.pathsolver.grid_astar.grid_step_costs" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">map_data</span><span class="o">.</span><span class="n">pathsolver</span><span class="o">.</span><span class="n">grid_astar</span><span class="o">.</span><span class="n">grid_step_costs</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">grid_cost_weight</span><span class="o">=</span><span class="n">GRID_COST_WEIGHT</span><span class="p">)</span></code>
+
+</h3>
+
+
+    <div class="doc doc-contents first">
+
+        <p>The straight and diagonal step-cost tables :func:<code>grid_astar</code> searches.</p>
+<p>They depend only on the grid, so a caller planning several legs on one grid
+builds them once and passes them as <code>costs</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>grid</code>
+            </td>
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>(Y, X)</code> cell costs, <code>inf</code> is blocked.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>grid_cost_weight</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Weight multiplier for non-zero cell costs (default 5.0).</p>
+              </div>
+            </td>
+            <td>
+                  <code><span title="map_data.pathsolver.grid_astar.GRID_COST_WEIGHT">GRID_COST_WEIGHT</span></code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>tuple of (list of float, array.array)</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>1 + cost * grid_cost_weight</code> and <code>sqrt(2)</code> times that, per cell of the
+grid padded with one <code>inf</code> cell on each side, column-major.</p>
               </div>
             </td>
           </tr>

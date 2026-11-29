@@ -2095,7 +2095,7 @@ that recomputed crossroad is dropped, the junction is already listed.</p>
 
 
 <h3 id="map_data.map_data.MapData.centre_line" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">centre_line</span><span class="p">(</span><span class="n">way</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">centre_line</span><span class="p">(</span><span class="n">way</span><span class="p">,</span> <span class="n">xy</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -2106,7 +2106,9 @@ that recomputed crossroad is dropped, the junction is already listed.</p>
 <p>Stored road/footway geometry is buffered, so it cannot locate where two
 ways cross. A way that still holds a <code>LineString</code> is returned as-is.
 Returns <code>None</code> when a node is missing from <code>nodes_cache</code> or fewer
-than two distinct points remain.</p>
+than two distinct points remain. <em>xy</em> maps node ids to their projected
+<code>[easting, northing]</code> (from :meth:<code>get_points</code>), for a caller that
+rebuilds many ways: one vectorised projection beats one per node.</p>
 
 
     </div>

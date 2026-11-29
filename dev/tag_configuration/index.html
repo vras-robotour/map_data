@@ -1534,9 +1534,10 @@
 <li>otherwise, if <code>is_barrier</code> with the barrier tables → barrier. Closed ways and multipolygons stay polygons; open lines are buffered to <code>buffer_widths.barrier</code> (default 2 m).</li>
 </ul>
 <p>The <code>highway</code> check runs first, so a way tagged both <code>highway=*</code> and <code>barrier=*</code> is a road or footway.</p>
-<p><code>anti_barrier_tags.csv</code> holds <code>location,underground</code>, <code>location,underwater</code> and <code>location,overhead</code>: tunnels and overhead lines that share keys with surface barriers.</p>
+<p><code>anti_barrier_tags.csv</code> holds <code>location,underground</code>, <code>location,underwater</code>, <code>location,overhead</code> and <code>tunnel,culvert</code>: tunnels, culverted waterways and overhead lines that share keys with surface barriers. <code>not_barrier_tags.csv</code> exempts <code>building,roof</code>, so open-sided roofs (carports, fuel-station canopies) stay passable.</p>
 <h2 id="obstacle-nodes">Obstacle nodes</h2>
 <p><code>parse_osm_nodes</code> checks nodes that are not part of any parsed way. A node that passes <code>is_barrier</code> with the obstacle tables becomes a circle of radius <code>obstacle_radius</code> (default 2 m) and is added to <code>barriers_list</code>.</p>
+<p><code>not_obstacle_tags.csv</code> repeats the <code>man_made</code> and <code>amenity</code> exemptions of <code>not_barrier_tags.csv</code> that apply to nodes (<code>manhole</code>, <code>embankment</code>, <code>cutline</code>, <code>pier</code>, <code>parking</code>, <code>parking_space</code>, <code>marketplace</code>, <code>school</code>, <code>university</code>), so the same tag is passable whether it is mapped as a way or a node.</p>
 <p><code>anti_obstacle_tags.csv</code> holds passable openings in walls (<code>barrier,entrance</code>, <code>barrier,coupure</code>, <code>barrier,sally_port</code>, <code>historic,city_gate</code>).</p>
 <p>Buffer widths and the obstacle radius come from <code>config/planner_defaults.yaml</code>; see <a href="../planner_config/">Planner configuration</a>.</p>
 <hr />

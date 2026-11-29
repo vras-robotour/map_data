@@ -1873,7 +1873,7 @@
 <tr>
 <td><code>id</code></td>
 <td>int or str</td>
-<td>OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings), <code>"&lt;id&gt;:&lt;index&gt;"</code> for a split segment in an export</td>
+<td>OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings: <code>-(relation_id * 1000 + k)</code> for the k-th chain of a relation, stable across re-downloads), <code>"&lt;id&gt;:&lt;index&gt;"</code> for a split segment in an export</td>
 </tr>
 <tr>
 <td><code>is_area</code></td>
@@ -2027,7 +2027,7 @@ Undoing the split removes the entry and the position overrides of both ends.</p>
 <p>Positions of moved nodes, including detached ends, are also what the graph
 planner uses.</p>
 <h3 id="added_nodes-list"><code>added_nodes</code> list</h3>
-<p>Nodes inserted with the viewer's <em>add node</em> tool. <code>id</code> is negative and shared with the <code>detached_nodes</code> ID space (<code>next_synthetic_node_id</code>); the node goes after <code>after_node_id</code> in the way's node list.</p>
+<p>Nodes inserted with the viewer's <em>add node</em> tool. <code>id</code> is negative, below every node ID of the map (an exported map carries negative ones too), and shared with the <code>detached_nodes</code> ID space (<code>next_synthetic_node_id</code>); the node goes after <code>after_node_id</code> in the way's node list.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">[</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">-4</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;way_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">123456789</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;after_node_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">9876542</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.1236</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.5681</span><span class="p">}</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">]</span>

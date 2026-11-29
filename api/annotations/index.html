@@ -2425,8 +2425,9 @@ without <code>area=yes</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The edited copy; <em>way</em> itself when there is nothing to apply or it
-cannot be rebuilt; <code>None</code> when a <code>Polygon</code> can be neither
+                <p>The edited copy; <em>way</em> itself when there is nothing to apply, it
+cannot be rebuilt or its geometry is neither a <code>LineString</code> nor a
+<code>Polygon</code> (a <code>MultiPolygon</code> relation part); <code>None</code> when a <code>Polygon</code> can be neither
 re-buffered nor rebuilt as a flat ring (callers use <code>result or way</code>).</p>
               </div>
             </td>
@@ -2443,7 +2444,7 @@ re-buffered nor rebuilt as a flat ring (callers use <code>result or way</code>).
 
 
 <h3 id="map_data.edits.apply_added_nodes" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">apply_added_nodes</span><span class="p">(</span><span class="n">way</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">zone_number</span><span class="p">,</span> <span class="n">zone_letter</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">apply_added_nodes</span><span class="p">(</span><span class="n">way</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="n">zone_number</span><span class="p">,</span> <span class="n">zone_letter</span><span class="p">,</span> <span class="n">added</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 </h3>
 
@@ -2457,7 +2458,8 @@ at its moved position if it has one; an entry whose anchor is not in
 the node list is skipped. A <code>LineString</code> gets the coordinate too; a
 <code>Polygon</code> keeps its geometry, since its ring is the buffer outline.
 Returns <em>way</em> itself when nothing was inserted, the geometry is another
-type, or the new line is invalid.</p>
+type, or the new line is invalid. <em>added</em> is the way's own entries, for a
+caller that grouped them already; by default they are looked up in <em>store</em>.</p>
 
 
     </div>
@@ -2609,8 +2611,9 @@ to the bare centerline if re-buffering fails.</p>
             <td>
               <div class="doc-md-description">
                 <p>The edited copy, or <code>None</code> when the way became degenerate (too
-few nodes or coordinates, or an unsupported geometry type) and
-should be dropped.</p>
+few nodes or coordinates) and should be dropped. A way whose
+geometry is neither a <code>LineString</code> nor a <code>Polygon</code> (a
+<code>MultiPolygon</code> relation part) is returned unchanged.</p>
               </div>
             </td>
           </tr>

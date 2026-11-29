@@ -2156,7 +2156,8 @@ as vector art, so it stays sharp at any size; <code>GET /api/qr?…</code> serve
 <h4 id="ros-2-parameters-route_planner">ROS 2 parameters (<code>route_planner</code>)</h4>
 <p>Parameters in <code>PLANNER_PARAMETERS</code> (<code>algorithm</code>, <code>highway_types</code>, <code>spacing</code>, <code>max_snap_distance</code>,
 <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code>) are re-read on every goal,
-allowing dynamic updates via <code>ros2 param set</code>.</p>
+allowing dynamic updates via <code>ros2 param set</code>. The other parameters are read at startup, so
+<code>ros2 param set</code> refuses them (<code>&lt;name&gt; is read at startup; restart the node</code>).</p>
 <table>
 <thead>
 <tr>
@@ -2184,7 +2185,7 @@ allowing dynamic updates via <code>ros2 param set</code>.</p>
 <tr>
 <td><code>exclude_highway</code></td>
 <td><code>["steps"]</code></td>
-<td>Non-routable highway types excluded from graph and map</td>
+<td>Non-routable highway types excluded from the map and the graph; the grid crosses them as open ground (no discount, no barrier opening)</td>
 </tr>
 <tr>
 <td><code>traversability_file</code></td>
@@ -2209,7 +2210,7 @@ allowing dynamic updates via <code>ros2 param set</code>.</p>
 <tr>
 <td><code>goal_topic</code></td>
 <td><code>~/goal</code></td>
-<td><code>GeoPointStamped</code> topic that triggers planning from current robot fix</td>
+<td><code>GeoPointStamped</code> topic that triggers planning from current robot fix (volatile: a respawned node does not replay an old goal)</td>
 </tr>
 <tr>
 <td><code>route_topic</code></td>
@@ -2303,7 +2304,7 @@ allowing dynamic updates via <code>ros2 param set</code>.</p>
 <li><strong>Cancellable goals:</strong> Action goals can be cancelled during execution. When cancelled, the action returns status <code>CANCELLED</code> and failure reason <code>cancelled</code>.</li>
 <li><strong>Boolean goal fields:</strong> Goal booleans (<code>simplify_path</code>, <code>smooth_path</code>) are evaluated as sent without falling back to node defaults.</li>
 <li><strong><code>save_gpx</code> field:</strong><ul>
-<li>Empty string (<code>""</code>): automatically writes a timestamped track to <code>mission_dir/route_&lt;timestamp&gt;.gpx</code>.</li>
+<li>Empty string (<code>""</code>): automatically writes a timestamped track to <code>mission_dir/route_&lt;YYYYmmdd-HHMMSS-ms&gt;.gpx</code> (local time, with milliseconds so back-to-back plans do not overwrite each other).</li>
 <li><code>"-"</code>: disables GPX file output.</li>
 <li>A <code>.gpx</code> file name: writes <code>mission_dir/&lt;name&gt;</code>. A path, <code>..</code> or another suffix is refused (logged, nothing saved), since any host on the network can send goals.</li>
 </ul>
@@ -2440,7 +2441,8 @@ applied when a map is loaded for planning (<code>load_mapdata_with_annotations</
 <ul>
 <li>Rules are evaluated in order and the <strong>first match wins</strong>. A way that matches no rule receives <code>default</code>.</li>
 <li><code>traversable: false</code> removes the way: it is never routed over, its junctions receive no intersection rings, and it is excluded from <code>osm_cloud</code>.</li>
-<li><code>cost:</code> is optional and <strong>additive on top of</strong> <code>highway</code>/<code>surface</code> costs from <code>config/planner_defaults.yaml</code>: graph edge weights are <code>(1 + way cost + rule cost) × length</code>.</li>
+<li><code>cost:</code> is optional and <strong>additive on top of</strong> <code>highway</code>/<code>surface</code> costs from <code>config/planner_defaults.yaml</code>: graph edge weights are <code>(1 + way cost + rule cost) × length</code>; the grid prices the way at <code>min(path_cost_cap, way cost + rule cost)</code>.</li>
+<li><code>plan_route</code> applies the rules (with <code>exclude_highway</code>) to both planners, also on a map loaded without them (the viewer's): the graph planner leaves refused ways out, and the grid planner neither lowers the cost near them nor lets them cut an opening in a barrier.</li>
 <li>Rule and tag values are compared as strings (<code>informal: yes</code> matches <code>informal: "yes"</code>).</li>
 <li>Shipped defaults refuse stairs, soft surfaces (<code>grass</code>, <code>mud</code>, <code>sand</code>), boardwalk bridges (<code>bridge: boardwalk</code>), rough surfaces, and non-accessible ways.</li>
 </ul>
@@ -2457,7 +2459,8 @@ path within the polygon boundary between entry and exit points.</p>
 <p>Discretizes the area around the route into a uniform grid and runs A* on it.
 Each cell carries a cost (see <a href="#cost-grid">Cost grid</a>); cells inside barrier polygons are impassable.
 Grid A* is complete (finds a path if one exists) and provides predictable runtime. Resolution
-and obstacle inflation are tuned via <code>--cell-size</code> and <code>--inflate-obstacles</code>.</p>
+and obstacle inflation are tuned via <code>--cell-size</code> and <code>--inflate-obstacles</code>. A cancel stops the
+search within about 65 000 cell expansions (a fraction of a second), not only between legs.</p>
 <h3 id="rrt">RRT*</h3>
 <p>Rapidly-exploring Random Tree Star is a sampling-based planner that builds a tree of
 collision-free waypoints by randomly sampling the free space. RRT* is well suited for large
@@ -2469,12 +2472,12 @@ same grid as a fallback.</p>
 one value per grid cell representing a <code>cell_size × cell_size</code> meter patch.</p>
 <p><strong>Cell cost assignment:</strong></p>
 <ol>
-<li>Barrier polygons (inflated by <code>inflate_obstacles</code>, minus the ways of <code>highway_types</code> that cross them, such as a footway through a gate) are rasterized as impassable (<code>cost = inf</code>).</li>
+<li>Barriers (inflated by <code>inflate_obstacles</code>, minus the ways of <code>highway_types</code> that cross them, such as a footway through a gate) are rasterized as impassable (<code>cost = inf</code>). Every cell whose square touches a barrier is blocked, not only those whose centre lies inside it, so a path between free cell centres never crosses a thin wall or fence, at any <code>cell_size</code>. Ways the <a href="#traversability-rules">traversability rules</a> refuse are left out of this step and the next.</li>
 <li>For each remaining cell, the distance to the nearest way centerline is computed.</li>
 <li>
 <p>If that distance is $\le$ <code>max_path_dist</code>, the cell receives a blended cost:</p>
 <p>$$\text{cost} = \text{way_cost} + (\text{default_off_path_cost} - \text{way_cost}) \times \left(\frac{\text{dist}}{\text{max_path_dist}}\right)^2$$</p>
-<p>where $\text{way_cost} = \min(\text{path_cost_cap}, \text{highway_cost} + \text{surface_cost})$.</p>
+<p>where $\text{way_cost} = \min(\text{path_cost_cap}, \text{highway_cost} + \text{surface_cost} + \text{rule_cost})$.</p>
 </li>
 <li>
 <p>Cells beyond <code>max_path_dist</code> from any way receive <code>default_off_path_cost</code> (default <code>0.9</code>).</p>

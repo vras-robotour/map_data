@@ -2530,7 +2530,7 @@
 <h3 id="get-apifiles"><code>GET /api/files</code></h3>
 <p><code>{"mapdata": [name, ...], "gpx": [name, ...]}</code>, sorted. Empty lists when the data directory does not exist.</p>
 <h3 id="get-apimapdatafilename"><code>GET /api/mapdata?file=&lt;name&gt;</code></h3>
-<p>The map with its way edits and tag overrides applied, as a GeoJSON <code>FeatureCollection</code>. Drawn annotations are not included (the client draws them from <code>/api/annotations</code>). The response has an <code>ETag</code>; a matching <code>If-None-Match</code> gets 304.</p>
+<p>The map with its way edits and tag overrides applied, as a GeoJSON <code>FeatureCollection</code>. Drawn annotations are not included (the client draws them from <code>/api/annotations</code>). The response has an <code>ETag</code>, salted per server process so a restarted or upgraded viewer never answers 304 with a body built by older code; a matching <code>If-None-Match</code> gets 304.</p>
 <p>Way feature properties:</p>
 <table>
 <thead>
@@ -2638,7 +2638,7 @@
 </tbody>
 </table>
 <p>Saved under the next free name, as for <code>fetch_area</code>; the Overpass cache is written next to it. Returns <code>{"filename", "roads", "footways", "barriers", "crossroads"}</code>.</p>
-<p><strong>400</strong>: bad file, name or options, or the area (with margin) exceeds 25 km². <strong>429</strong>: two Overpass fetches already running. <strong>503</strong>: Overpass unreachable. <strong>500</strong>: parsing failed.</p>
+<p><strong>400</strong>: bad file (not a GPX, or no points), name or options, or the area (with margin) exceeds 25 km². <strong>429</strong>: two Overpass fetches already running. <strong>503</strong>: Overpass unreachable. <strong>500</strong>: parsing failed.</p>
 <h3 id="post-apiupload_mapdata"><code>POST /api/upload_mapdata</code></h3>
 <p>Saves an uploaded <code>.mapdata</code> file (<code>multipart/form-data</code>, field <code>file</code>) under the next free name. It is checked with <code>MapData.load</code> under a temporary name first, so an unreadable file never appears. Returns <code>{"filename": "&lt;saved name&gt;"}</code>.</p>
 <p><strong>400</strong>: missing file, wrong extension or unreadable map.</p>
@@ -2686,7 +2686,7 @@
 <p>Removes one split point; the detached copy and the moves of both ends are dropped. Returns <code>{"segments": [...]}</code>.</p>
 <hr />
 <h2 id="nodes">Nodes</h2>
-<p>All take <code>?file=&lt;name&gt;&amp;way_id=&lt;id&gt;</code>.</p>
+<p>All take <code>?file=&lt;name&gt;&amp;way_id=&lt;id&gt;</code>. The nodes of a <code>MultiPolygon</code> way (a relation part split by its holes) cannot be edited: splitting it, adding, moving or deleting a node answers <strong>400</strong>, and a stored node edit on such a way is ignored.</p>
 <h3 id="get-apiway_nodes"><code>GET /api/way_nodes</code></h3>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span><span class="nt">&quot;way_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123456&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;nodes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">111</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.071</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.401</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;tags&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}}]}</span>
 </span></code></pre></div>
@@ -2694,7 +2694,7 @@
 <h3 id="post-apiway_node"><code>POST /api/way_node</code></h3>
 <p>Inserts a synthetic node after an existing one. Body <code>{"after_node_id": 111, "lat": 50.0712, "lon": 14.4013}</code>. Returns <code>{"id": &lt;negative id&gt;, "lat", "lon"}</code>. <strong>400</strong>: <code>after_node_id</code> is not on the edited way. <strong>404</strong>: unknown way.</p>
 <h3 id="delete-apiway_nodenode_idid"><code>DELETE /api/way_node?node_id=&lt;id&gt;</code></h3>
-<p>Deletes a node from the way, or from one segment when <code>way_id</code> is a segment ID. A node added with <code>POST /api/way_node</code> is removed outright. <strong>204</strong>.</p>
+<p>Deletes a node from the way, or from one segment when <code>way_id</code> is a segment ID. A node added with <code>POST /api/way_node</code> is removed outright. <strong>204</strong>. <strong>404</strong>: unknown way.</p>
 <h3 id="put-apiway_noderestorenode_idid"><code>PUT /api/way_node/restore?node_id=&lt;id&gt;</code></h3>
 <p>Undoes a node deletion (same <code>way_id</code>). Removed added nodes cannot be restored. <strong>204</strong>.</p>
 <h3 id="put-apiway_nodesmove"><code>PUT /api/way_nodes/move</code></h3>
@@ -2835,8 +2835,8 @@
 <h3 id="post-apicancel_replan"><code>POST /api/cancel_replan</code></h3>
 <p>Body <code>{"transfer_id": "..."}</code>. Returns <code>{"success": true}</code>, also for an unknown or finished ID. A cancel that arrives before its plan starts still aborts it. <strong>400</strong>: no <code>transfer_id</code>, or not a string.</p>
 <h3 id="get-apicost_grid"><code>GET /api/cost_grid</code></h3>
-<p>Query: <code>file</code>, <code>min_lat</code>, <code>min_lon</code>, <code>max_lat</code>, <code>max_lon</code>, optional JSON-encoded <code>highway_costs</code> / <code>surface_costs</code>, optional <code>allowed_ways</code> (comma-separated <code>footway</code>/<code>road</code>, default <code>footway</code>).</p>
-<p>Renders the edited map's 1 m cost grid over the box: <code>{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}</code> for <code>L.imageOverlay</code>, both <code>null</code> for an empty grid. Black = obstacle, translucent grey = off-path (≥ <code>default_off_path_cost</code>), green → red = way cost / <code>path_cost_cap</code>. <strong>400</strong>: the box needs more than 4 million cells, or <code>allowed_ways</code> names another category.</p>
+<p>Query: <code>file</code>, <code>min_lat</code>, <code>min_lon</code>, <code>max_lat</code>, <code>max_lon</code>, optional JSON-encoded <code>highway_costs</code> / <code>surface_costs</code>, optional <code>allowed_ways</code> (comma-separated <code>footway</code>/<code>road</code>, default <code>footway</code>), optional <code>traversability</code> YAML text (default: the rule file).</p>
+<p>Renders the edited map's 1 m cost grid over the box: <code>{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}</code> for <code>L.imageOverlay</code>, both <code>null</code> for an empty grid. Black = obstacle, translucent grey = off-path (≥ <code>default_off_path_cost</code>), green → red = way cost / <code>path_cost_cap</code>. Ways the rules (plus stairs) refuse are left out, as in grid planning. <strong>400</strong>: the box needs more than 4 million cells, <code>allowed_ways</code> names another category, or the rules are malformed.</p>
 <h3 id="get-apitraversability"><code>GET /api/traversability</code></h3>
 <p><code>{"yaml": "&lt;rule file text&gt;", "path": "&lt;path&gt;"}</code>; empty text if the file is missing.</p>
 <h3 id="put-apitraversability"><code>PUT /api/traversability</code></h3>
@@ -2850,7 +2850,7 @@
 <p>A QR code of the goal as PNG or SVG; the payload is <code>geo:&lt;lat&gt;,&lt;lon&gt;</code>, also sent in the <code>X-Geo-URI</code> header. <code>scale</code> is pixels per module. <code>caption</code> is the text under the code: absent = the payload, empty = none. <code>download=1</code> adds a <code>Content-Disposition</code> file name. <strong>400</strong>: missing or invalid coordinates.</p>
 <h3 id="post-apicreate_wormhole"><code>POST /api/create_wormhole</code></h3>
 <p>Body <code>{"gpx": "&lt;GPX text&gt;"}</code>. Starts <code>wormhole send</code> (the <a href="https://magic-wormhole.readthedocs.io/">magic-wormhole</a> CLI must be on <code>PATH</code>) and waits up to 15 s for the code. Returns <code>{"success": true, "code": "7-guitar-academy", "transfer_id": "&lt;uuid4&gt;"}</code>; the receiver runs <code>wormhole receive &lt;code&gt;</code>.</p>
-<p><strong>400</strong>: no <code>gpx</code>, or not a string. <strong>429</strong>: 4 transfers already running. <strong>500</strong>: the CLI failed to start or no code within 15 s.</p>
+<p><strong>400</strong>: no <code>gpx</code>, or not a string. <strong>429</strong>: 4 transfers already running. <strong>500</strong>: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.</p>
 <h3 id="post-apicancel_wormhole"><code>POST /api/cancel_wormhole</code></h3>
 <p>Body <code>{"transfer_id": "..."}</code>. Returns <code>{"success": true, "message": "Transfer cancelled"}</code>. <strong>400</strong>: no <code>transfer_id</code>, or not a string. <strong>404</strong>: unknown transfer.</p>
 <hr />

@@ -1607,7 +1607,7 @@ the data directory. Keep the default <code>--host 127.0.0.1</code>; only bind to
 <h3 id="api-error-handling-and-file-safety">API error handling and file safety</h3>
 <ul>
 <li><strong>JSON error format:</strong> All API error responses return JSON <code>{"error": "&lt;message&gt;"}</code> with the corresponding HTTP status code.</li>
-<li><strong>No file overwriting:</strong> Map uploads (<code>/api/upload_mapdata</code>, <code>/api/upload_gpx</code>) and OSM area fetching (<code>/api/fetch_area</code>) never overwrite an existing <code>.mapdata</code> file. If a file with that name already exists in the data directory, a numerical suffix (<code>_1</code>, <code>_2</code>, etc.) is appended automatically.</li>
+<li><strong>No file overwriting:</strong> Map uploads (<code>/api/upload_mapdata</code>, <code>/api/upload_gpx</code>) and OSM area fetching (<code>/api/fetch_area</code>) never overwrite an existing <code>.mapdata</code> file. If a file with that name already exists in the data directory, a numerical suffix (<code>_1</code>, <code>_2</code>, etc.) is appended automatically. The finished map is hard-linked into place, so a file another process wrote under that name in the meantime is kept too.</li>
 <li><strong>Corrupt annotation store recovery:</strong> If an annotation sidecar file (<code>&lt;stem&gt;.annotations.json</code>) cannot be loaded (due to corruption or invalid JSON), it is moved aside to <code>&lt;path&gt;.corrupt-&lt;timestamp&gt;</code> and answered with HTTP <code>409 Conflict</code>, preserving the damaged file for recovery without losing edits.</li>
 </ul>
 <h3 id="deployment-security">Deployment security</h3>

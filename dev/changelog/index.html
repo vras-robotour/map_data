@@ -1279,15 +1279,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#410-2026-11-29" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        [4.1.0] — 2026-11-29
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="[4.1.0] — 2026-11-29">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1937,15 +1937,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#unreleased" class="md-nav__link">
+  <a href="#410-2026-11-29" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Unreleased
+        [4.1.0] — 2026-11-29
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+    <nav class="md-nav" aria-label="[4.1.0] — 2026-11-29">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2546,14 +2546,49 @@
 
 
 <h1 id="changelog">Changelog</h1>
-<h2 id="unreleased">Unreleased</h2>
+<h2 id="410-2026-11-29">[4.1.0] — 2026-11-29</h2>
+<p>Existing <code>.mapdata</code> files keep loading. Re-downloading a map changes the ids of merged multipolygon ways once, so re-check annotation edits on those ways afterwards. Grid routes can change slightly (obstacles burn every touched cell, the traversability rules apply to the grid).</p>
 <h3 id="changed">Changed</h3>
 <ul>
 <li>Viewer: the PLANNER tab is disabled, with a tooltip saying why, until a <code>.mapdata</code> file is loaded; clearing the map leaves planner mode</li>
+<li>Grid planner (astar/rrt) blocks every cell an obstacle touches, of any geometry type, not only cells whose centre lies inside a polygon; some grid routes change and narrow gaps may close at coarse cell sizes</li>
+<li>Grid planner applies the traversability rules and <code>exclude_highway</code> like the graph planner (refused ways no longer lower cell costs or open barriers; rule costs are added, capped below the off-path cost); the grid still crosses refused ways as open ground; <code>route_planner</code> passes both to grid goals, and the viewer's cost-grid overlay uses the same rules, including the Planner's applied unsaved ones (<code>/api/cost_grid</code> takes an optional <code>traversability</code>); <code>PathGrid.fill</code>, <code>ReplanPath.fill_grid</code>/<code>fill_grid_lazily</code> take <code>traversability</code></li>
+<li>Graph planner: a waypoint whose nearest edge is an isolated fragment snaps up to 5 m farther onto the network the other waypoints share instead of failing as unreachable; <code>RouteResult.snap_distances</code> and <code>route_planner</code>'s <code>goal_max_snap_distance</code> check use that snap (<code>GraphPlanner.snap_distances</code>)</li>
+<li>Merged multipolygon member chains get ids derived from their relation (<code>-(relation_id * 1000 + k)</code>), so edits on them survive a re-download (ids change once on the first re-download); <code>create_mapdata</code> warns when it overwrites a <code>.mapdata</code> that has an annotation store</li>
+<li>Tag tables: <code>tunnel=culvert</code> waterways and <code>building=roof</code> are no longer barriers; the <code>man_made</code>/<code>amenity</code> exemptions of <code>not_barrier_tags.csv</code> also apply to obstacle nodes</li>
+<li><code>route_planner</code>: <code>~/goal</code> is subscribed volatile (reliable, depth 10), so default-QoS publishers connect and a respawn no longer replays a stale latched goal</li>
+<li><code>route_planner</code>, <code>osm_cloud</code>: runtime changes to parameters read only at startup are refused (<code>&lt;name&gt; is read at startup; restart the node</code>); <code>osm_cloud</code> refuses all changes while still starting</li>
+<li>Auto-named route GPX files carry milliseconds (<code>route_YYYYmmdd-HHMMSS-mmm.gpx</code>); <code>route_planner</code>, <code>map_data_plan --save</code> and the viewer's wormhole share write GPX atomically</li>
+<li>Viewer: node edits (move, delete, add, split) on a MultiPolygon way are refused with 400 (a node delete on an unknown way answers 404); stored ones leave the way unchanged with a warning</li>
+<li>Viewer: Socket.IO is pinned to <code>async_mode="threading"</code>; saved maps are hard-linked into place and take the next free name if another process wrote the same name meanwhile</li>
+<li>Pre-commit runs ruff on the whole repo like CI; the docs and demo workflows also run on <code>config/**</code> (and the demo on all of <code>map_data/**</code>)</li>
+<li>Performance: Grid A* builds its step-cost tables once per grid instead of per leg (<code>grid_step_costs</code>, <code>grid_astar(costs=...)</code>); <code>apply_store</code> with moved nodes is ~4.5x faster; see PERF.md</li>
 </ul>
 <h3 id="fixed">Fixed</h3>
 <ul>
 <li>Viewer: OpenStreetMap tiles were blocked (403) because responses sent <code>Referrer-Policy: no-referrer</code>; now <code>strict-origin-when-cross-origin</code>, which still keeps paths and <code>access_token</code> out of cross-site requests; tiles load from <code>tile.openstreetmap.org</code> without the deprecated subdomains</li>
+<li>Grid A* checks for cancel during the search; a cancel took up to a whole leg (7 s measured), now ~0.1 s</li>
+<li>A malformed package <code>config/traversability.yaml</code> raises <code>TraversabilityError</code> instead of silently making every way traversable</li>
+<li>Moving or deleting a node of a MultiPolygon way made the whole map fail to load or dropped the way; areas with holes keep their holes after a node edit</li>
+<li>New synthetic node ids stay below the map's own negative ids, so edits on an exported map no longer fuse unrelated ways; deleting a negative node of an exported map is recorded</li>
+<li><code>join_ways</code> junctions only paths drawn in the store, not merged relation chains across bridges and tunnels</li>
+<li>Annotation store locks are created atomically; a store quarantined during a read loads as empty instead of a 409</li>
+<li>Overpass: the slot wait understands the real busy status page of overpass-api.de and waits for the first free slot (it queried straight into a 429); a truncated status probe no longer aborts the download</li>
+<li>Tag-table CSVs: an empty table no longer crashes <code>MapData</code>, spaces around fields are stripped, blank lines are skipped and a malformed row names its file</li>
+<li><code>MapData</code>: a waypoint area across the equator or the antimeridian raises a clear <code>ValueError</code> (it raised <code>OutOfRangeError</code>, or queried a strip around the whole globe)</li>
+<li><code>map_data_info</code> resolves map names through <code>data/</code> and <code>demo/</code> like the other CLIs</li>
+<li><code>osm_cloud</code>: a parameter change while waiting for TF at startup crashed the node; the grid-size cap (now 1e8 cells, checked only on grid size changes) rejected bounds auto mode already publishes and then blocked every later change</li>
+<li><code>osm_cloud</code>: bare map names resolve like <code>route_planner</code>'s; a missing map, a failed Overpass download or a missing or malformed <code>traversability_file</code> logs and idles instead of respawn-looping; <code>osm_cloud.launch.py</code> no longer overrides yaml <code>mapdata_file</code>/<code>gpx_file</code> with empty launch arguments</li>
+<li><code>route_planner</code>: a <code>NavSatFix</code> with <code>STATUS_NO_FIX</code> is no longer used as the start; cached graph planners are dropped when the map reloads</li>
+<li><code>route_planner</code>, <code>osm_cloud</code>: Python logging is configured, so library logs (Overpass retries, RRT fallback, traversability summary) reach the console</li>
+<li>Viewer Tracker: Nav2 action feedback is subscribed as <code>&lt;Action&gt;.Impl.FeedbackMessage</code>, the type <code>_action/feedback</code> carries (the subscription never matched before)</li>
+<li>Viewer: in Tracker mode a way click could edit or delete it; mode switches now leave edit/delete mode and clear the selection, and the Changes, Hidden and Annotation panels stay hidden outside the Viewer; the draw toolbar no longer reappears in View mode after a Planner round trip</li>
+<li>Viewer: path-tool snapping worked only for the first path per page load; a new path also snaps to paths saved earlier in the same session</li>
+<li>Viewer: failed or unreachable way edits show the server's error and undo the local change (a failed node or polygon move is rolled back); the Changes panel is resynced from the server (no phantom undo rows), with one store fetch per edit</li>
+<li>Viewer: Clear cancels a map load in flight and leaves edit mode, and a superseded failed load no longer overwrites the status; an unreadable store gives one status message instead of two racing 409s</li>
+<li>Viewer: <code>/api/mapdata</code> ETag is salted per process, so a restarted or upgraded viewer no longer answers a stale 304</li>
+<li>Viewer: <code>/api/upload_gpx</code> answers 400 for a malformed GPX or invalid options instead of 500; wormhole share fails at once with the CLI's message when <code>wormhole send</code> exits early (was a 15 s wait), and cancel no longer races cleanup into a 500</li>
+<li>Viewer Tracker: mission lines and intersection rings are re-set only when their geometry changed (also fixes stale rings after a replan with the same count)</li>
 </ul>
 <h2 id="400-2026-11-01">[4.0.0] — 2026-11-01</h2>
 <p>Regenerate <code>.mapdata</code> files built by an earlier version: relation and fence parsing changed (see <em>Fixed</em>). Python 3.12 or newer is required.</p>
