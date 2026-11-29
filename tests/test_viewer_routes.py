@@ -2512,3 +2512,24 @@ def test_the_token_strip_redirect_stays_on_site(app_client, monkeypatch, path):
     location = unquote(resp.headers["Location"])  # werkzeug sends a backslash as %5C
     assert location.startswith("/")
     assert location[1] not in "/\\"
+
+
+def test_cost_grid_uses_the_applied_traversability_rules(app_client_with_file):
+    client, _, filename = app_client_with_file
+    box = {
+        "file": filename,
+        "min_lat": 50.0,
+        "min_lon": 14.0,
+        "max_lat": 50.0005,
+        "max_lon": 14.0005,
+    }
+
+    def alphas(**rules):
+        data = client.get("/api/cost_grid", query_string={**box, **rules}).get_json()
+        return set(np.unique(_decode_png_rgba(data["image"])[..., 3]).tolist())
+
+    refuse_footways = "rules:\n  - match: {highway: footway}\n    traversable: false\n"
+    assert 153 in alphas()  # the footway's path cells, under the rule file
+    assert 153 not in alphas(traversability=refuse_footways)
+    resp = client.get("/api/cost_grid", query_string={**box, "traversability": "rules: ["})
+    assert resp.status_code == 400
