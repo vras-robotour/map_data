@@ -189,9 +189,17 @@ def test_create_mapdata_warns_when_overwriting_an_annotated_map(
         ("# no rows\n", {}),
         ("barrier, gate\n", {"barrier": ["gate"]}),
         (" barrier ,gate\nbarrier,wall\n", {"barrier": ["gate", "wall"]}),
+        ("barrier,gate\n   \n", {"barrier": ["gate"]}),
     ],
 )
 def test_tag_table_csv_loader(tmp_path, text, expected):
     path = tmp_path / "tags.csv"
     path.write_text(text)
     assert MapData._csv_to_dict(path) == expected
+
+
+def test_tag_table_csv_loader_names_the_file_of_a_bad_row(tmp_path):
+    path = tmp_path / "tags.csv"
+    path.write_text("barrier,gate,wall\n")
+    with pytest.raises(ValueError, match=r"tags\.csv"):
+        MapData._csv_to_dict(path)

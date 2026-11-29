@@ -215,11 +215,16 @@ class MapData:
     @staticmethod
     def _csv_to_dict(path: str | Path) -> dict[str, list[str]]:
         with Path(path).open(newline="") as f:
-            rows = [r for r in csv.reader(f) if r and not r[0].lstrip().startswith("#")]
+            rows = [
+                r for r in csv.reader(f) if "".join(r).strip() and not r[0].lstrip().startswith("#")
+            ]
         result: dict[str, list[str]] = {}
-        # A row without exactly two fields raises ValueError.
-        for key, value in rows:
-            result.setdefault(key.strip(), []).append(value.strip())
+        try:
+            for key, value in rows:
+                result.setdefault(key.strip(), []).append(value.strip())
+        except ValueError as e:
+            msg = f"{path}: every row needs exactly two fields ({e})"
+            raise ValueError(msg) from e
         return result
 
     def _get_osm_cache_path(self) -> Path | None:
