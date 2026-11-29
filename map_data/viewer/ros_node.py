@@ -468,19 +468,22 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
 
         subscribe_if_enabled(
             "nav_through_poses_feedback_topic",
-            NavigateThroughPoses.Feedback,
+            NavigateThroughPoses.Impl.FeedbackMessage,
             self._feedback_callback,
             10,
             "actions",
         )
         subscribe_if_enabled(
             "follow_gps_waypoints_feedback_topic",
-            FollowGPSWaypoints.Feedback,
+            FollowGPSWaypoints.Impl.FeedbackMessage,
             self._feedback_callback,
             10,
         )
         subscribe_if_enabled(
-            "follow_waypoints_feedback_topic", FollowWaypoints.Feedback, self._feedback_callback, 10
+            "follow_waypoints_feedback_topic",
+            FollowWaypoints.Impl.FeedbackMessage,
+            self._feedback_callback,
+            10,
         )
 
         with self._lock:
@@ -904,13 +907,17 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
 
     def _feedback_callback(
         self,
-        msg: NavigateThroughPoses.Feedback | FollowWaypoints.Feedback | FollowGPSWaypoints.Feedback,
+        msg: NavigateThroughPoses.Impl.FeedbackMessage
+        | FollowWaypoints.Impl.FeedbackMessage
+        | FollowGPSWaypoints.Impl.FeedbackMessage,
     ) -> None:
+        """An ``<action>/_action/feedback`` message: the goal id plus the action's feedback."""
+        feedback = msg.feedback
         with self._lock:
-            if isinstance(msg, NavigateThroughPoses.Feedback):
-                self.current_waypoint = self.num_waypoints - msg.number_of_poses_remaining
+            if isinstance(feedback, NavigateThroughPoses.Feedback):
+                self.current_waypoint = self.num_waypoints - feedback.number_of_poses_remaining
             else:
-                self.current_waypoint = msg.current_waypoint
+                self.current_waypoint = feedback.current_waypoint
             self._dirty = True
 
     # ------------------------------------------------------------------ callbacks: hardware

@@ -92,9 +92,9 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("road_path_topic", "", _GEO, "Visual road-following path", "nav_msgs/msg/Path"),
     Setting("intersections_topic", "", _GEO, "OSM intersections (latched)", "geometry_msgs/msg/PoseArray"),
     Setting("active_intersection_topic", "", _GEO, "Intersection that triggered GPS mode (latched)", "geometry_msgs/msg/PoseStamped"),
-    Setting("nav_through_poses_feedback_topic", "/navigate_through_poses/_action/feedback", _GEO, "Nav2 NavigateThroughPoses feedback", "nav2_msgs/action/NavigateThroughPoses_Feedback"),
-    Setting("follow_gps_waypoints_feedback_topic", "/follow_gps_waypoints/_action/feedback", _GEO, "Nav2 FollowGPSWaypoints feedback", "nav2_msgs/action/FollowGPSWaypoints_Feedback"),
-    Setting("follow_waypoints_feedback_topic", "/follow_waypoints/_action/feedback", _GEO, "Nav2 FollowWaypoints feedback", "nav2_msgs/action/FollowWaypoints_Feedback"),
+    Setting("nav_through_poses_feedback_topic", "/navigate_through_poses/_action/feedback", _GEO, "Nav2 NavigateThroughPoses feedback", "nav2_msgs/action/NavigateThroughPoses_FeedbackMessage"),
+    Setting("follow_gps_waypoints_feedback_topic", "/follow_gps_waypoints/_action/feedback", _GEO, "Nav2 FollowGPSWaypoints feedback", "nav2_msgs/action/FollowGPSWaypoints_FeedbackMessage"),
+    Setting("follow_waypoints_feedback_topic", "/follow_waypoints/_action/feedback", _GEO, "Nav2 FollowWaypoints feedback", "nav2_msgs/action/FollowWaypoints_FeedbackMessage"),
 )  # fmt: skip
 
 SETTING_DEFAULTS: dict[str, str] = {s.name: s.default for s in SETTINGS}

@@ -153,9 +153,9 @@ grey = not published, hollow = disabled).
 | `trail_length` / `trail_min_step` | `500` / `0.5` | Robot trail size (points) and step distance (m) |
 | `stale_after` | `3.0` | Fix age threshold (s) after which position is marked stale |
 | `planner_node` | `/route_planner` | Node name whose ROS 2 parameters seed Planner toggles (`""` disables syncing) |
-| `nav_through_poses_feedback_topic` | `/navigate_through_poses/_action/feedback` | Nav2 NavigateThroughPoses feedback topic reporting current waypoint index (`nav2_msgs/action/NavigateThroughPoses_Feedback`) |
-| `follow_gps_waypoints_feedback_topic` | `/follow_gps_waypoints/_action/feedback` | Nav2 FollowGPSWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowGPSWaypoints_Feedback`) |
-| `follow_waypoints_feedback_topic` | `/follow_waypoints/_action/feedback` | Nav2 FollowWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowWaypoints_Feedback`) |
+| `nav_through_poses_feedback_topic` | `/navigate_through_poses/_action/feedback` | Nav2 NavigateThroughPoses feedback topic reporting current waypoint index (`nav2_msgs/action/NavigateThroughPoses_FeedbackMessage`: goal id plus feedback) |
+| `follow_gps_waypoints_feedback_topic` | `/follow_gps_waypoints/_action/feedback` | Nav2 FollowGPSWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowGPSWaypoints_FeedbackMessage`: goal id plus feedback) |
+| `follow_waypoints_feedback_topic` | `/follow_waypoints/_action/feedback` | Nav2 FollowWaypoints feedback topic reporting current waypoint index (`nav2_msgs/action/FollowWaypoints_FeedbackMessage`: goal id plus feedback) |
 
 Telemetry is broadcast to the browser over WebSocket at **2 Hz** by default, configurable
 via `map_data_viewer --telemetry-rate <Hz>`. A message goes out only when something changed;

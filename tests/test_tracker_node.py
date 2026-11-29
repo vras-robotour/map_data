@@ -288,6 +288,24 @@ def test_planner_parameters_come_from_the_route_planner_node(make_node):
     assert not spinner.is_alive()
 
 
+def test_action_feedback_messages_move_the_current_waypoint(make_node):
+    """``<action>/_action/feedback`` carries FeedbackMessage: the goal id plus the feedback."""
+    from nav2_msgs.action import FollowGPSWaypoints, FollowWaypoints, NavigateThroughPoses
+
+    node = make_node()
+    node.num_waypoints = 5
+    msg = NavigateThroughPoses.Impl.FeedbackMessage()
+    msg.feedback.number_of_poses_remaining = 2
+    node._feedback_callback(msg)
+    assert node.current_waypoint == 3
+
+    for action in (FollowWaypoints, FollowGPSWaypoints):
+        msg = action.Impl.FeedbackMessage()
+        msg.feedback.current_waypoint = 4
+        node._feedback_callback(msg)
+        assert node.current_waypoint == 4
+
+
 def test_collision_action_names_match_nav2():
     from nav2_msgs.msg import CollisionMonitorState as State
 
