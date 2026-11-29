@@ -504,6 +504,34 @@ class TestOSMCloudInit:
         idle.destroy_node.assert_called_once()
         rclpy.try_shutdown.assert_called()
 
+    @pytest.mark.parametrize(
+        "error",
+        [FileNotFoundError("typo.mapdata"), osm_cloud_module.MapDownloadError("Overpass down")],
+    )
+    def test_main_idles_when_the_map_cannot_be_loaded(self, error):
+        """A missing file or a failed download repeats on every respawn, ~1 s apart."""
+        rclpy = osm_cloud_module.rclpy
+        rclpy.spin.side_effect = KeyboardInterrupt
+        rclpy.spin.reset_mock()
+        idle = rclpy.create_node.return_value
+        idle.get_logger().error.reset_mock()
+        with patch("map_data.osm_cloud.OSMCloud", side_effect=error):
+            osm_cloud_module.main()
+
+        idle.get_logger().error.assert_called_once()
+        rclpy.spin.assert_called_once_with(idle)
+
+    def test_a_missing_map_file_destroys_the_node(self):
+        """main() idles in a fresh node of the same name, so this one must go."""
+        loader = MagicMock(side_effect=FileNotFoundError("nope.mapdata"))
+        with (
+            patch.object(_FakeNode, "destroy_node") as destroy,
+            pytest.raises(FileNotFoundError),
+        ):
+            _build_osm_cloud({"mapdata_file": "nope.mapdata", "transform_mode": "auto"}, loader)
+
+        destroy.assert_called_once()
+
     def test_main_configures_python_logging(self):
         """Library loggers (Overpass retries, traversability summary) need a handler."""
         osm_cloud_module.rclpy.spin.side_effect = KeyboardInterrupt
@@ -539,6 +567,15 @@ class TestOSMCloudMapLoading:
         loader.assert_called_once_with(
             "fake.mapdata", None, exclude_highway=["steps"], traversability=None
         )
+
+    def test_map_file_names_resolve_like_route_planner(self, tmp_path, monkeypatch):
+        """resolve_data_file: ``~`` (not expanded after ``:=``), then data/, then demo/."""
+        monkeypatch.setenv("HOME", str(tmp_path))
+        (tmp_path / "site.mapdata").write_text("")
+        loader = MagicMock(return_value=(_FakeMapData(), {}))
+        _build_osm_cloud({"mapdata_file": "~/site.mapdata", "transform_mode": "auto"}, loader)
+
+        assert loader.call_args.args[0] == str(tmp_path / "site.mapdata")
 
     def test_annotations_parameter_is_passed_through(self):
         loader = MagicMock(return_value=(_FakeMapData(), {}))

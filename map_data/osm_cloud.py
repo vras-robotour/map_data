@@ -29,7 +29,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 import map_data.map_data as md
 from map_data.annotations import edit_mapdata, load_mapdata_with_annotations, load_summary
 from map_data.traversability import resolve_traversability_path
-from map_data.utils.config import setup_logging
+from map_data.utils.config import resolve_data_file, setup_logging
 from map_data.utils.densify import densify_ways
 from map_data.utils.geodesy import apply_transform, ecef_to_latlon, utm_to_local_via_ecef
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
@@ -66,6 +66,10 @@ _REBUILD_ATTRS = (
 
 class NoMapInputError(ValueError):
     """Neither ``mapdata_file`` nor ``gpx_file`` is set."""
+
+
+class MapDownloadError(RuntimeError):
+    """Overpass returned no data for the ``gpx_file`` area."""
 
 
 class OSMCloud(Node):
@@ -165,14 +169,17 @@ class OSMCloud(Node):
         self.poses: PoseArray | None = None
         self.markers: MarkerArray | None = None
 
-        if self.mapdata_file:
-            self.map_data = self.load_map_data(self.mapdata_file)
-        elif self.gpx_file:
-            self.map_data = self.load_map_data(self.gpx_file, download=True)
-        else:
-            msg = "No mapdata_file or gpx_file parameter given"
+        try:
+            if self.mapdata_file:
+                self.map_data = self.load_map_data(self.mapdata_file)
+            elif self.gpx_file:
+                self.map_data = self.load_map_data(self.gpx_file, download=True)
+            else:
+                msg = "No mapdata_file or gpx_file parameter given"
+                raise NoMapInputError(msg)
+        except (NoMapInputError, FileNotFoundError, MapDownloadError):
             self.destroy_node()  # main() idles in a fresh node of this name
-            raise NoMapInputError(msg)
+            raise
         self.get_logger().info(str(self.map_data))
 
         if self.transform_mode not in TRANSFORM_MODES:
@@ -279,13 +286,17 @@ class OSMCloud(Node):
         refuse are dropped, so the rings and the cost grid published here describe
         the network ``route_planner`` routes on. With *download* ``path`` is a GPX
         file whose area is fetched from Overpass first, and the same steps follow.
+        A bare *path* is looked up as route_planner does (``data/``, then ``demo/``).
 
         Raises
         ------
-        RuntimeError
+        FileNotFoundError
+            If *path* does not exist.
+        MapDownloadError
             If *download* is set and Overpass returned nothing.
 
         """
+        path = str(resolve_data_file(path) or path)
         ann = None if self.annotations in ("", "auto") else self.annotations
         trav = self.traversability_file or None
         if download:
@@ -293,7 +304,7 @@ class OSMCloud(Node):
             raw.run_queries()
             if raw.osm_data is None:
                 msg = f"No OSM data for {path}: the Overpass query failed"
-                raise RuntimeError(msg)
+                raise MapDownloadError(msg)
             raw.run_parse()
             if self.save_mapdata:
                 raw.save()
@@ -842,11 +853,12 @@ def main() -> None:
     try:
         try:
             node = OSMCloud()
-        except NoMapInputError as e:
+        except (NoMapInputError, FileNotFoundError, MapDownloadError) as e:
             # Idle rather than exit: under launch's respawn an exit only restarts into the
-            # same missing parameter, a tight loop that can never fix itself.
+            # same missing parameter or file (or another round of Overpass queries), a
+            # tight loop that can never fix itself.
             node = rclpy.create_node("osm_cloud")
-            node.get_logger().error(f"{e}; idling, set one and restart")
+            node.get_logger().error(f"{e}; idling, fix mapdata_file/gpx_file and restart")
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass

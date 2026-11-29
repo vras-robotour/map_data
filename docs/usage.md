@@ -133,8 +133,8 @@ rejected (`SetParametersResult(successful=False)`).
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `mapdata_file` | `""` | Absolute path to a `.mapdata` file |
-| `gpx_file` | `""` | Absolute path to a `.gpx` file (used when `mapdata_file` is empty) |
+| `mapdata_file` | `""` | `.mapdata` path, or a name in the package `data/` (then `demo/`). A missing file (or a failed `gpx_file` download) makes the node log the error and idle instead of respawning |
+| `gpx_file` | `""` | `.gpx` path or name, resolved like `mapdata_file` (used when `mapdata_file` is empty) |
 | `grid_topic` | `grid` | Topic name for the published point cloud (`osm_grid` in `osm_cloud.launch.py`) |
 | `intersections_topic` | `intersections` | Topic name for intersection poses (`PoseArray`) |
 | `intersection_markers_topic` | `intersection_markers` | Topic name for intersection markers (`MarkerArray`) |
