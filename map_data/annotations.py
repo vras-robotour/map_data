@@ -358,17 +358,22 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
 
     # Drawn paths share no node ids with the map, so their crossroads are found
     # geometrically, against centre lines rather than the buffered geometry.
+    xy = None
     if ann_lines:
+        xy = {n: p.ravel()[:2] for n, p in md.get_points().items()}
         others = [
-            (o, md.centre_line(o) or o.line) for o in list(md.footways_list) + list(md.roads_list)
+            (o, md.centre_line(o, xy) or o.line)
+            for o in list(md.footways_list) + list(md.roads_list)
         ]
         md.crossroads_list = list(md.crossroads_list) + MapData.geometric_intersections(
             ann_lines, others
         )
-    join_ways(md, store)
+    join_ways(md, store, xy=xy)
 
 
-def join_ways(md: MapData, store: dict[str, Any]) -> None:
+def join_ways(
+    md: MapData, store: dict[str, Any], *, xy: dict[int, np.ndarray] | None = None
+) -> None:
     """
     Give ways that meet on the map, but share no node id, a node to meet at.
 
@@ -383,7 +388,8 @@ def join_ways(md: MapData, store: dict[str, Any]) -> None:
     The junction is an existing node of the other way (:data:`JOIN_NODE_M`) or a new
     one on its edge, added to the node lists only, so no geometry moves. Segments of
     one original way are never joined to each other. Changed ways are replaced by
-    copies; ``md.nodes_cache`` gains the new nodes in place.
+    copies; ``md.nodes_cache`` gains the new nodes in place. *xy* is the nodes'
+    ``[easting, northing]`` when the caller has projected them already.
     """
     ways = md.footways_list + md.roads_list
     n_foot = len(md.footways_list)
@@ -414,7 +420,8 @@ def join_ways(md: MapData, store: dict[str, Any]) -> None:
     if not ends and not any(drawn):
         return
 
-    xy = {n: p.ravel()[:2] for n, p in md.get_points().items()}
+    if xy is None:
+        xy = {n: p.ravel()[:2] for n, p in md.get_points().items()}
     owner = []  # every edge of every way as its (way index, edge index)
     for wi, w in enumerate(ways):
         for i in range(len(w.nodes) - 1):

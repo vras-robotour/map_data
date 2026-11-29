@@ -408,28 +408,38 @@ class MapData:
             )
         return removed
 
-    def centre_line(self, way: Way) -> geometry.LineString | None:
+    def centre_line(
+        self, way: Way, xy: dict[int, np.ndarray] | None = None
+    ) -> geometry.LineString | None:
         """
         Rebuild a way's unbuffered centre line in UTM from its node ids.
 
         Stored road/footway geometry is buffered, so it cannot locate where two
         ways cross. A way that still holds a ``LineString`` is returned as-is.
         Returns ``None`` when a node is missing from ``nodes_cache`` or fewer
-        than two distinct points remain.
+        than two distinct points remain. *xy* maps node ids to their projected
+        ``[easting, northing]`` (from :meth:`get_points`), for a caller that
+        rebuilds many ways: one vectorised projection beats one per node.
         """
         if way.line is not None and way.line.geom_type == "LineString":
             return way.line
         coords: list[tuple[float, float]] = []
         for node_id in way.nodes:
-            node_data = self.nodes_cache.get(node_id)
-            if node_data is None:
-                return None
-            e, n, _, _ = utm.from_latlon(
-                node_data["lat"],
-                node_data["lon"],
-                force_zone_number=self.zone_number,
-                force_zone_letter=self.zone_letter,
-            )
+            if xy is not None:
+                p = xy.get(node_id)
+                if p is None:
+                    return None
+                e, n = float(p[0]), float(p[1])
+            else:
+                node_data = self.nodes_cache.get(node_id)
+                if node_data is None:
+                    return None
+                e, n, _, _ = utm.from_latlon(
+                    node_data["lat"],
+                    node_data["lon"],
+                    force_zone_number=self.zone_number,
+                    force_zone_letter=self.zone_letter,
+                )
             if not coords or (e, n) != coords[-1]:
                 coords.append((e, n))
         return geometry.LineString(coords) if len(coords) >= 2 else None

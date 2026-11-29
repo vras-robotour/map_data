@@ -118,6 +118,16 @@ def test_loader_keeps_annotation_crossroads_after_traversability(footway_network
     assert any(w.tags.get("type") == "annotation_intersection" for w in md.crossroads_list)
 
 
+def test_centre_line_from_projected_points_matches_the_per_node_one(footway_network_mapdata):
+    path, _, _ = footway_network_mapdata
+    md = MapData.load(str(path))
+    xy = {n: p.ravel()[:2] for n, p in md.get_points().items()}
+    way = md.footways_list[0]  # buffered, so rebuilt from its nodes
+
+    assert md.centre_line(way, xy).equals_exact(md.centre_line(way), 1e-6)
+    assert md.centre_line(way, {}) is None
+
+
 def test_deleted_way_is_removed(footway_network_mapdata):
     path, lat0, lon0 = footway_network_mapdata
     annotation_path_for(path).write_text(
