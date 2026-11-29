@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from map_data.utils.config import config_path, load_config
+from map_data.utils.config import config_path
 
 if TYPE_CHECKING:
     from map_data.utils.way import Way
@@ -356,8 +356,9 @@ def load_traversability(
     Raises
     ------
     TraversabilityError
-        If a rule file is given and is missing or malformed. A missing
-        *package* default is not an error: it yields the no-op rules.
+        If a rule file, given or the package default, is malformed, or a given
+        one is missing. A missing *package* default is not an error: it yields
+        the no-op rules.
 
     """
     if isinstance(path, TraversabilityRules):
@@ -371,4 +372,4 @@ def load_traversability(
     if found is None:
         logger.debug("No %s in the package config; every way is traversable", DEFAULT_CONFIG_NAME)
         return TraversabilityRules()
-    return TraversabilityRules.from_dict(load_config(DEFAULT_CONFIG_NAME), source=str(found))
+    return TraversabilityRules.from_file(found)

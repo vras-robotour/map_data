@@ -214,6 +214,15 @@ def test_from_file_round_trip(tmp_path):
     assert not rules.is_traversable(_way(highway="steps"))
 
 
+def test_malformed_package_default_is_an_error(tmp_path, monkeypatch):
+    bad = tmp_path / DEFAULT_CONFIG_NAME
+    bad.write_text("rules:\n  - match: {highway: steps}\n   traversable: false\n")
+    monkeypatch.setattr("map_data.traversability.config_path", lambda name: tmp_path / name)
+
+    with pytest.raises(TraversabilityError, match="not valid YAML"):
+        load_traversability()
+
+
 def test_load_traversability_passes_a_rule_set_through():
     rules = TraversabilityRules()
 
