@@ -31,6 +31,8 @@ from map_data.viewer.app import (
     _redact_token,
     create_app,
 )
+from map_data.viewer import app as viewer_app
+from map_data.viewer import cache as viewer_cache
 from map_data.viewer.cache import _file_signature, load_mapdata_cached
 from map_data.viewer.routes import files as viewer_files
 from map_data.viewer.routes import planning as viewer_planning
@@ -1870,6 +1872,18 @@ def test_mapdata_etag_serves_304_until_an_edit(app_client_3node):
     assert edited.status_code == 200
     assert edited.headers["ETag"] != etag
     assert 2 not in [f["properties"].get("id") for f in edited.get_json()["features"]]
+
+
+def test_mapdata_etag_from_another_process_is_not_honoured(app_client_3node, monkeypatch):
+    client, _, filename = app_client_3node
+    etag = client.get(f"/api/mapdata?file={filename}").headers["ETag"]
+
+    # A restarted (possibly upgraded) viewer: fresh salt, empty cache.
+    monkeypatch.setattr(viewer_cache, "_ETAG_SALT", "new-process", raising=False)
+    monkeypatch.setattr(viewer_cache, "_geojson_cache", type(viewer_cache._geojson_cache)())
+    resp = client.get(f"/api/mapdata?file={filename}", headers={"If-None-Match": etag})
+    assert resp.status_code == 200
+    assert resp.headers["ETag"] != etag
 
 
 # ── unreadable annotation store ──────────────────────────────────────────────

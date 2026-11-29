@@ -10,6 +10,7 @@ that export and planning use.
 import hashlib
 import json
 import os
+import secrets
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
@@ -52,6 +53,8 @@ _geojson_cache: OrderedDict[tuple[Any, ...], tuple[str, str]] = OrderedDict()
 #: cache key -> fully edited ``MapData``, least recently used first.
 _merged_cache: OrderedDict[tuple[Any, ...], MapData] = OrderedDict()
 _lock = threading.Lock()
+# Salts the ETag: a restarted or upgraded viewer may build a different body for the same key.
+_ETAG_SALT = secrets.token_hex(8)
 
 
 def _store_digest(store: dict[str, Any]) -> str:
@@ -77,11 +80,8 @@ def mapdata_geojson_cached(
     """
     key = _edited_key(path, store)
     # ETag from the key, not the (megabytes of) body: equal keys mean the same document.
-    return _lru(
-        _geojson_cache,
-        key,
-        lambda: (build(), hashlib.blake2b(repr(key).encode(), digest_size=16).hexdigest()),
-    )
+    tag = hashlib.blake2b(f"{_ETAG_SALT}{key!r}".encode(), digest_size=16).hexdigest()
+    return _lru(_geojson_cache, key, lambda: (build(), tag))
 
 
 def merged_mapdata_cached(
