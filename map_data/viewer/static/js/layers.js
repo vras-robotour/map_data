@@ -317,7 +317,9 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
     redoStack = [];
 
     try {
-        const [geojson, annData] = await Promise.all([fetchMapData(filename), fetchAnnotations(filename)]);
+        const [geojson, annData] = await Promise.all([
+            fetchMapData(filename), fetchAnnotations(filename, { report: false }),
+        ]);
         if (token !== _mapDataToken) return;
 
         const oldGeoLayers = { ...geoLayers };
@@ -410,7 +412,8 @@ async function loadMapData(filename, { preserveView = false, silent = false } = 
         document.getElementById('export-btn').disabled = false;
         document.getElementById('export-geojson-btn').disabled = false;
         if (!STATIC_BASE) setPlannerAvailable(true);
-        setStatus(`Loaded: ${filename}`, 'text-success');
+        if (annData._error) setStatus(`Loaded: ${filename}. ${annData._error}`, 'text-danger');
+        else setStatus(`Loaded: ${filename}`, 'text-success');
         if (plannerMode) plannerMode.refreshBlocked();
     } catch (err) {
         setStatus(`Error: ${err.message}`, 'text-danger');
