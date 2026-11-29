@@ -1,8 +1,10 @@
 import json
 import logging
 
+import numpy as np
 import overpy
 import pytest
+import utm
 from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon
 
@@ -754,3 +756,20 @@ def test_mapdata_empty_gpx_raises(tmp_path):
 
     with pytest.raises(ValueError, match="No points"):
         MapData(str(gpx_path), coords_type="file")
+
+
+def _mapdata_at(lat: float, lon: float) -> MapData:
+    e, n, zn, zl = utm.from_latlon(lat, lon)
+    return MapData((np.array([[e, n]]), int(zn), zl), coords_type="array")
+
+
+def test_mapdata_bbox_crossing_the_antimeridian_raises():
+    with pytest.raises(ValueError, match="antimeridian"):
+        _mapdata_at(-16.5, 179.999)
+
+
+@pytest.mark.parametrize("lat", [0.0005, -0.0005])
+def test_mapdata_bbox_crossing_the_equator(lat):
+    md = _mapdata_at(lat, 14.0)
+    assert md.min_lat < 0 < md.max_lat
+    assert md.max_lat - md.min_lat == pytest.approx(2 * 150 / 111_000, rel=0.05)

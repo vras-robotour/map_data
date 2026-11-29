@@ -145,9 +145,17 @@ class MapData:
             np.array([self.min_y, self.min_y, self.max_y, self.max_y]),
             self.zone_number,
             self.zone_letter,
+            # A margin across the equator gives a northing outside the hemisphere's range.
+            strict=False,
         )
         self.min_lat, self.max_lat = float(np.min(corners[0])), float(np.max(corners[0]))
         self.min_long, self.max_long = float(np.min(corners[1])), float(np.max(corners[1]))
+        if self.max_long - self.min_long > 180:
+            msg = (
+                "The waypoint area crosses the antimeridian (180 deg longitude); "
+                "the Overpass bbox cannot express it. Split the waypoints at 180 deg."
+            )
+            raise ValueError(msg)
 
         self._check_utm_zone_boundary()
 
