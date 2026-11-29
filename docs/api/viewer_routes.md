@@ -3,18 +3,31 @@
 !!! note "Internal API"
     The viewer's JavaScript is the client of this API. It is documented for tooling that talks to a running viewer.
 
-All endpoints are served by `map_data_viewer`. Handlers live in `map_data.viewer.routes`, one module per section: `files`, `annotations`, `ways` (ways and nodes), `planning`, `sharing` (goal QR codes and wormhole); shared helpers in `common`. The tracker endpoints are in `map_data.viewer.tracker_routes`.
+All endpoints are served by `map_data_viewer`. Handlers live in `map_data.viewer.routes`, one module per section:
+
+- `files`
+- `annotations`
+- `ways` (ways and nodes)
+- `planning`
+- `sharing` (goal QR codes and wormhole)
+
+Shared helpers are in `common`. The tracker endpoints are in `map_data.viewer.tracker_routes`.
 
 ## Conventions
 
 - **Errors** are JSON `{"error": "<message>"}` with the HTTP status, for every endpoint.
-- **403**: a POST, PUT or DELETE without an `X-Requested-With` (any value) or `X-Access-Token` header, e.g. `curl -H 'X-Requested-With: curl'`. **401**: missing or wrong access token when one is configured (`X-Access-Token` header, `?access_token=` or the cookie). See [Deployment security](../viewer.md#deployment-security).
+- **403**: a POST, PUT or DELETE without an `X-Requested-With` (any value) or `X-Access-Token` header. Send one, for example `curl -H 'X-Requested-With: curl'`.
+- **401**: missing or wrong access token when one is configured (`X-Access-Token` header, `?access_token=` or the cookie). See [Deployment security](../viewer.md#deployment-security).
 - **413**: a JSON body over 10 MB, or any request over 100 MB (the multipart uploads).
-- Every response carries `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (origin only cross-site; OSM tiles require a Referer) and `Content-Security-Policy: frame-ancestors 'none'`.
-- **409**: the file's annotation store exists but is not a readable JSON object. It is moved aside to `<store>.corrupt-<timestamp>` and never overwritten; reload to continue with an empty store.
+- Every response carries these headers:
+    - `X-Frame-Options: DENY`
+    - `X-Content-Type-Options: nosniff`
+    - `Referrer-Policy: strict-origin-when-cross-origin`: cross-site requests get the origin only. OpenStreetMap (OSM) tiles require a Referer.
+    - `Content-Security-Policy: frame-ancestors 'none'`
+- **409**: the file's annotation store (`<stem>.annotations.json`) exists but is not a readable JSON object. It is moved aside to `<store>.corrupt-<timestamp>` and never overwritten. Reload to continue with an empty store.
 - **`file`** is a `.mapdata` name in the data directory. A name that resolves outside it is 400, a missing file 404.
 - **`way_id`** is an OSM way ID or a split segment `"<id>:<index>"`.
-- Edits are written to `<stem>.annotations.json` under a per-file lock; the `.mapdata` file is never modified. See [Data formats](../dev/data_formats.md#annotationsjson-sidecar-format).
+- Edits are written to `<stem>.annotations.json` under a per-file lock. The `.mapdata` file is never modified. See [Data formats](../dev/data_formats.md#annotationsjson-sidecar-format).
 
 ---
 
@@ -26,7 +39,9 @@ All endpoints are served by `map_data_viewer`. Handlers live in `map_data.viewer
 
 ### `GET /api/mapdata?file=<name>`
 
-The map with its way edits and tag overrides applied, as a GeoJSON `FeatureCollection`. Drawn annotations are not included (the client draws them from `/api/annotations`). The response has an `ETag`, salted per server process so a restarted or upgraded viewer never answers 304 with a body built by older code; a matching `If-None-Match` gets 304.
+The map with its way edits and tag overrides applied, as a GeoJSON `FeatureCollection`. Drawn annotations are not included; the client draws them from `/api/annotations`.
+
+The response has an `ETag`, and a matching `If-None-Match` gets 304. The `ETag` is salted per server process, so a restarted or upgraded viewer never answers 304 for a body built by older code.
 
 Way feature properties:
 
@@ -38,11 +53,11 @@ Way feature properties:
 | `in_out` | str | `"outer"` / `"inner"` for multipolygon members, else `""` |
 | `is_node` | bool | `true` for a barrier made from a single obstacle node |
 
-Geometry is `Polygon`, `MultiPolygon` or `LineString`; roads and footways are buffered polygons. Waypoints are `Point` features with `category: "waypoint"` and `index`.
+Geometry is `Polygon`, `MultiPolygon` or `LineString`. Roads and footways are buffered polygons. Waypoints are `Point` features with `category: "waypoint"` and `index`.
 
 ### `POST /api/fetch_area`
 
-Starts a background download and parse of an OSM area; returns `{"task_id": "<uuid4>"}` at once.
+Starts a background download and parse of an OSM area. Returns `{"task_id": "<uuid4>"}` at once.
 
 ```json
 {
@@ -55,9 +70,9 @@ Starts a background download and parse of an OSM area; returns `{"task_id": "<uu
 
 - The box plus its `grid_margin` must be at most 25 km² (`MAX_FETCH_AREA_KM2`).
 - `name` is sanitized to `[A-Za-z0-9_-]`. An existing map, or a leftover `<name>.annotations.json`, is never overwritten: the map is saved as `<name>_1.mapdata`, `<name>_2.mapdata`, ...
-- `grid_margin`, `obstacle_radius`, `buffer_widths` are optional; defaults from `config/planner_defaults.yaml`.
+- `grid_margin`, `obstacle_radius`, `buffer_widths` are optional. Their defaults come from `config/planner_defaults.yaml`.
 
-**400**: missing or invalid field, box too large, empty name. **429**: two Overpass fetches (`fetch_area` or `upload_gpx`) already running.
+**400**: missing or invalid field, box too large, empty name. **429**: two `fetch_area` or `upload_gpx` requests are already fetching from the Overpass API (a read-only OSM query service).
 
 ### `GET /api/fetch_area/<task_id>`
 
@@ -82,9 +97,12 @@ Builds a map around an uploaded GPX track, synchronously. `multipart/form-data`:
 | `name` | no | Output stem (default: the upload's stem), sanitized as for `fetch_area` |
 | `options` | no | JSON object with `grid_margin`, `obstacle_radius`, `buffer_widths` |
 
-Saved under the next free name, as for `fetch_area`; the Overpass cache is written next to it. Returns `{"filename", "roads", "footways", "barriers", "crossroads"}`.
+Saved under the next free name, as for `fetch_area`. The Overpass cache is written next to it. Returns `{"filename", "roads", "footways", "barriers", "crossroads"}`.
 
-**400**: bad file (not a GPX, or no points), name or options, or the area (with margin) exceeds 25 km². **429**: two Overpass fetches already running. **503**: Overpass unreachable. **500**: parsing failed.
+- **400**: bad file (not a GPX, or no points), name or options, or the area with its margin exceeds 25 km².
+- **429**: two Overpass fetches already running.
+- **503**: Overpass unreachable.
+- **500**: parsing failed.
 
 ### `POST /api/upload_mapdata`
 
@@ -122,7 +140,7 @@ Adds a drawn annotation.
 
 ### `PUT /api/annotations/<ann_id>`
 
-Replaces the geometry, and `type`/`properties` when given; the body is validated as for `POST`. Returns the annotation. **400**: invalid body. **404**: unknown ID.
+Replaces the geometry, and `type`/`properties` when given. The body is validated as for `POST`. Returns the annotation. **400**: invalid body. **404**: unknown ID.
 
 ### `DELETE /api/annotations/<ann_id>`
 
@@ -140,7 +158,7 @@ The edited way or segment as a GeoJSON Feature (properties as in `/api/mapdata`)
 
 ### `DELETE /api/ways/<way_id>`
 
-Marks a way, or one segment, as deleted (idempotent). JSON body required (`{}` is enough); its optional `category`, `label` go to the change list. **204**. **400**: no JSON body.
+Marks a way, or one segment, as deleted (idempotent). A JSON body is required, and `{}` is enough. Its optional `category` and `label` go to the change list. **204**. **400**: no JSON body.
 
 ### `PUT /api/ways/<way_id>/restore`
 
@@ -148,7 +166,7 @@ Undoes the deletion of the same way or segment ID. **204**.
 
 ### `PUT /api/ways/<way_id>/tags`
 
-Replaces the way's tag override; applies to every segment.
+Replaces the way's tag override. It applies to every segment.
 
 ```json
 {"tags": {"highway": "footway", "surface": "gravel"}, "category": "footway", "label": "..."}
@@ -162,7 +180,7 @@ Removes the tag override. **204**.
 
 ### `PUT /api/ways/<way_id>/hide`, `PUT /api/ways/<way_id>/show`
 
-Hides or shows a whole way in the viewer. Export and planning still use hidden ways. JSON body required for `hide` (`{}` is enough; optional `category`, `label`); `show` takes none. **204**.
+Hides or shows a whole way in the viewer. Export and planning still use hidden ways. `hide` requires a JSON body (`{}` is enough), with optional `category` and `label`. `show` takes none. **204**.
 
 ### `GET /api/ways/<way_id>/segments`
 
@@ -170,17 +188,23 @@ Hides or shows a whole way in the viewer. Export and planning still use hidden w
 
 ### `POST /api/ways/split`
 
-Body `{"way_id": 123456, "node_id": 789012}` (an interior node). The segment after the split starts at a new synthetic copy of the node, so the ends move independently and the planner does not route across the split. Returns `{"success": true, "segments": [...]}`. **400**: `node_id` is not an interior node of the edited way. **404**: unknown way.
+Body `{"way_id": 123456, "node_id": 789012}` (an interior node). Returns `{"success": true, "segments": [...]}`.
+
+The segment after the split starts at a new synthetic copy of the node, so the ends move independently and the planner does not route across the split.
+
+**400**: `node_id` is not an interior node of the edited way. **404**: unknown way.
 
 ### `DELETE /api/ways/split?way_id=<id>&node_id=<id>`
 
-Removes one split point (`way_id` must be the plain OSM way ID, not a segment ID); the detached copy and the moves of both ends are dropped. Returns `{"segments": [...]}`. **400**: a parameter missing or not an integer.
+Removes one split point. `way_id` must be the plain OSM way ID, not a segment ID. The detached copy and the moves of both ends are dropped. Returns `{"segments": [...]}`. **400**: a parameter missing or not an integer.
 
 ---
 
 ## Nodes
 
-All take `?file=<name>&way_id=<id>`. The nodes of a `MultiPolygon` way (a relation part split by its holes) cannot be edited: splitting it, adding, moving or deleting a node answers **400**, and a stored node edit on such a way is ignored.
+All take `?file=<name>&way_id=<id>`.
+
+The nodes of a `MultiPolygon` way (a relation part split by its holes) cannot be edited. Splitting such a way, or adding, moving or deleting one of its nodes, answers **400**. A stored node edit on such a way is ignored.
 
 ### `GET /api/way_nodes`
 
@@ -210,7 +234,7 @@ Records node positions for the way; every segment shares them.
 {"nodes": [{"id": 111, "lat": 50.0715, "lon": 14.4015}], "category": "footway", "label": "..."}
 ```
 
-All nodes are validated before anything is written; each must be on the edited way (a split end counts, a way without nodes takes its own ID). **204**. **400**: invalid position or a node not on the way. **404**: unknown way.
+All nodes are validated before anything is written. Each must be on the edited way: a split end counts, and a way without nodes takes its own ID. **204**. **400**: invalid position or a node not on the way. **404**: unknown way.
 
 ### `DELETE /api/way_nodes/move`
 
@@ -229,7 +253,7 @@ Discards every node move of the way. **204**.
 | `source` | `"route_planner"` when the viewer runs with ROS 2 and the tracker's `planner_node` answers, else `"yaml"` |
 | `node` | The node name, only with `source: "route_planner"` |
 
-With `route_planner`, that node's `cell_size`, `inflate_obstacles`, `simplify_path` and `smooth_path` replace the file's values.
+When `source` is `"route_planner"`, that node's `cell_size`, `inflate_obstacles`, `simplify_path` and `smooth_path` replace the file's values.
 
 ### `POST /api/create_replan`
 
@@ -249,7 +273,7 @@ Plans a route on the edited map with `plan_route`.
 |-------|---------|-------------|
 | `file`, `points` | required | Map and `[[lat, lon], ...]`, at least two |
 | `algorithm` | `"rrt"` | `"graph"` follows the ways; `"astar"` / `"rrt"` use the grid planner |
-| `sub_algorithm` | `"astar"` | The grid search actually run (`"astar"` or `"rrt"`); RRT* falls back to A* |
+| `sub_algorithm` | `"astar"` | The grid search actually run (`"astar"` or `"rrt"`); rapidly-exploring random tree (RRT\*) search falls back to A\* |
 | `allowed_ways` | `["footway"]` | `"footway"` and/or `"road"` |
 | `cell_size` | `planner_defaults.yaml` | 0.05–10 m |
 | `inflate_obstacles` | `planner_defaults.yaml` | 0–10 m |
@@ -268,7 +292,12 @@ Plans a route on the edited map with `plan_route`.
 | `{"retrieveNum": 1, "newPath": null, "status": "cancelled", "reason": "cancelled"}` | Cancelled with `/api/cancel_replan` |
 | `{"retrieveNum": 1, "newPath": null, "status": "failed", "reason": "<reason>"}` | No route |
 
-Failure `reason`s: `snap_too_far`, `unreachable`, `start_outside_map`, `goal_outside_map` (graph); `no_path`, `start_blocked`, `goal_blocked`, `start_outside_map`, `goal_outside_map` (grid). See [Action failure reasons](../planning.md#action-failure-reasons).
+Failure `reason`s:
+
+- graph planner: `snap_too_far`, `unreachable`, `start_outside_map`, `goal_outside_map`
+- grid planner: `no_path`, `start_blocked`, `goal_blocked`, `start_outside_map`, `goal_outside_map`
+
+See [Action failure reasons](../planning.md#action-failure-reasons).
 
 **400**: missing or invalid parameter, unknown algorithm, fewer than two points, or a grid needing more than 4 million cells (`grid_too_large`). **404**: unknown file.
 
@@ -278,9 +307,24 @@ Body `{"transfer_id": "..."}`. Returns `{"success": true}`, also for an unknown 
 
 ### `GET /api/cost_grid`
 
-Query: `file`, `min_lat`, `min_lon`, `max_lat`, `max_lon`, optional JSON-encoded `highway_costs` / `surface_costs`, optional `allowed_ways` (comma-separated `footway`/`road`, default `footway`), optional `traversability` YAML text (default: the rule file).
+Query parameters:
 
-Renders the edited map's 1 m cost grid over the box: `{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}` for `L.imageOverlay`, both `null` for an empty grid. Black = obstacle, translucent grey = off-path (≥ `default_off_path_cost`), green → red = way cost / `path_cost_cap`. Ways the rules (plus stairs) refuse are left out, as in grid planning. **400**: the box needs more than 4 million cells, `allowed_ways` names another category, or the rules are malformed.
+- `file`, `min_lat`, `min_lon`, `max_lat`, `max_lon`: required
+- `highway_costs`, `surface_costs`: optional, JSON-encoded
+- `allowed_ways`: optional, comma-separated `footway`/`road`, default `footway`
+- `traversability`: optional YAML text, default the traversability rule file
+
+Renders the edited map's 1 m cost grid over the box: `{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}` for `L.imageOverlay`. Both are `null` for an empty grid.
+
+Image colors:
+
+- Black = obstacle
+- Translucent grey = off-path (≥ `default_off_path_cost`)
+- Green → red = way cost / `path_cost_cap`
+
+Ways the rules (plus stairs) refuse are left out, as in grid planning.
+
+**400**: the box needs more than 4 million cells, `allowed_ways` names another category, or the rules are malformed.
 
 ### `GET /api/traversability`
 
@@ -288,7 +332,7 @@ Renders the edited map's 1 m cost grid over the box: `{"image": "data:image/png;
 
 ### `PUT /api/traversability`
 
-Body `{"traversability": "<yaml text>"}`. Validates the rules and writes the text verbatim (comments kept). Returns `{"path": "<path>"}`. `route_planner` uses the new rules on its next goal; `osm_cloud` needs a restart. **400**: invalid rules.
+Body `{"traversability": "<yaml text>"}`. Validates the rules and writes the text verbatim (comments kept). Returns `{"path": "<path>"}`. `route_planner` uses the new rules on its next goal. `osm_cloud` needs a restart. **400**: invalid rules.
 
 ### `POST /api/traversability/blocked`
 
@@ -302,13 +346,21 @@ Body `{"file", "traversability"?, "allowed_ways"?}`. Lists the ways the graph pl
 
 `?lat=50.11&lon=14.41[&scale=12][&download=1][&caption=...]`
 
-A QR code of the goal as PNG or SVG; the payload is `geo:<lat>,<lon>`, also sent in the `X-Geo-URI` header. `scale` is pixels per module. `caption` is the text under the code: absent = the payload, empty = none. `download=1` adds a `Content-Disposition` file name. **400**: missing or invalid coordinates.
+A QR code of the goal as PNG or SVG. The payload is `geo:<lat>,<lon>`, also sent in the `X-Geo-URI` header.
+
+- `scale`: pixels per module.
+- `caption`: the text under the code. Absent means the payload, empty means none.
+- `download=1`: adds a `Content-Disposition` file name.
+
+**400**: missing or invalid coordinates.
 
 ### `POST /api/create_wormhole`
 
-Body `{"gpx": "<GPX text>"}`. Starts `wormhole send` (the [magic-wormhole](https://magic-wormhole.readthedocs.io/) CLI must be on `PATH`) and waits up to 15 s for the code. Returns `{"success": true, "code": "7-guitar-academy", "transfer_id": "<uuid4>"}`; the receiver runs `wormhole receive <code>`.
+Body `{"gpx": "<GPX text>"}`. Starts `wormhole send` and waits up to 15 s for the code. The [magic-wormhole](https://magic-wormhole.readthedocs.io/) CLI must be on `PATH`. Returns `{"success": true, "code": "7-guitar-academy", "transfer_id": "<uuid4>"}`. The receiver runs `wormhole receive <code>`.
 
-**400**: no `gpx`, or not a string. **429**: 4 transfers already running. **500**: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.
+- **400**: no `gpx`, or not a string.
+- **429**: 4 transfers already running.
+- **500**: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.
 
 ### `POST /api/cancel_wormhole`
 
@@ -362,4 +414,4 @@ Clears the robot trail kept on the tracker node. Returns `{"dropped": <number of
 
 ### Socket.IO `telemetry` event
 
-On connect the server emits `telemetry` with the full tracker state (`TrackerNode.snapshot()`), then only what changed at `--telemetry-rate`. Needs the access token like HTTP requests.
+On connect the server emits `telemetry` with the full tracker state (`TrackerNode.snapshot()`), then only what changed at `--telemetry-rate`. It needs the access token, as HTTP requests do.

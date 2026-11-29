@@ -1,6 +1,6 @@
 # Traversability
 
-Which ways the robot may drive on, from `config/traversability.yaml`. See [Traversability rules](../planning.md#traversability-rules) for the file format.
+Which ways the robot may traverse, from `config/traversability.yaml`. See [Traversability rules](../planning.md#traversability-rules) for the file format.
 
 ::: map_data.traversability
     options:

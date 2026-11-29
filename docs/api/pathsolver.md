@@ -2,7 +2,7 @@
 
 ## Route planning
 
-`plan_route` is the entry point the viewer, `map_data_plan` and `route_planner` share: graph or grid planning, request validation, waypoint spacing.
+`plan_route` is the entry point shared by the viewer, `map_data_plan` and `route_planner`. It validates the request, runs graph or grid planning and spaces the output waypoints.
 
 ```python
 from map_data.annotations import load_mapdata_with_annotations
@@ -63,7 +63,7 @@ else:
 
 ## ReplanPath
 
-Grid planning (Grid A* or RRT*) over a box around the waypoints. `plan_route` builds one per request; use it directly to plan on a grid of your own.
+Grid planning with Grid A\* or rapidly-exploring random tree (RRT\*) search over a box around the waypoints. `plan_route` builds one per request. Use it directly to plan on a grid of your own.
 
 ```python
 import numpy as np
@@ -84,7 +84,9 @@ if path is None:
     print(replanner.failure_reason)
 ```
 
-Constructor keywords left `None` (`cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`, `grid_cost_weight`, `highway_costs`, `surface_costs`) take the values of `config/planner_defaults.yaml`; see [Planner configuration](../dev/planner_config.md). The resolved tables are the instance attributes `highway_costs`, `surface_costs`, `path_cost_cap` and `default_off_path_cost`.
+These constructor keywords take their values from `config/planner_defaults.yaml` when left `None`: `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`, `grid_cost_weight`, `highway_costs` and `surface_costs`. See [Planner configuration](../dev/planner_config.md).
+
+The resolved tables are the instance attributes `highway_costs`, `surface_costs`, `path_cost_cap` and `default_off_path_cost`.
 
 `replan()` returns the path, or `None` with `failure_reason` set to `no_path`, `start_blocked`, `goal_blocked` or `cancelled`. To cancel a run from another thread, construct it with a unique `transfer_id` and call `cancel_replan_backend(transfer_id)`.
 

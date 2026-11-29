@@ -1,6 +1,6 @@
 # Annotations and edits
 
-Load a map the way `map_data_plan`, `route_planner` and `osm_cloud` see it: with its annotation store merged and the traversability rules applied.
+Load a map the way `map_data_plan`, `route_planner` and `osm_cloud` see it: with its annotation store (`<stem>.annotations.json`) merged and the traversability rules applied.
 
 ```python
 from map_data.annotations import load_mapdata_with_annotations
