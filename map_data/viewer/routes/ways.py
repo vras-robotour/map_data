@@ -150,7 +150,7 @@ def _way_node_ids(md: MapData, store: dict[str, Any], way_id: int) -> list[int]:
     """
     Return the node IDs of way *way_id* with its node deletions and added nodes applied.
 
-    Used to validate a node edit (split, add, move) before it is stored.
+    Used to validate a node edit (split, add, move, delete) before it is stored.
 
     Raises
     ------
@@ -794,7 +794,7 @@ def delete_way_node() -> Response:
     move. Any other node, including a detached split end, is recorded in
     ``store["deleted_nodes"]`` under the given ``way_id``, so a segment ID
     deletes it from that segment only. Returns 204; 400 if a parameter is
-    missing or invalid.
+    missing or invalid or the way is a ``MultiPolygon``; 404 if the way is unknown.
     """
     filename, way_id, node_id_arg = _require_args("file", "way_id", "node_id")
 
@@ -803,6 +803,7 @@ def delete_way_node() -> Response:
     way_id_int, _ = _split_way_id(way_id)
     node_id = _int_param(node_id_arg, "node_id")
 
+    md = load_mapdata_cached(str(_mapdata_path(filename)))
     ann_path = str(_annotation_path(filename))
     with annotation_store(ann_path) as store:
         # Added nodes live in added_nodes, not in the map's node list. Any other node,
@@ -823,6 +824,7 @@ def delete_way_node() -> Response:
             _log_remove(store, "add_node", way_id=way_id_int, node_id=node_id)
             return Response("", 204)
 
+        _way_node_ids(md, store, way_id_int)
         dn = store.setdefault("deleted_nodes", [])
         if node_id not in get_deleted_node_ids(store, target_id):
             dn.append({"way_id": target_id, "node_id": node_id})

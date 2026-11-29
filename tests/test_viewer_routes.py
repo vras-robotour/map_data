@@ -2297,7 +2297,14 @@ def test_deleting_a_negative_map_node_of_an_exported_map(tmp_path):
     assert [n["id"] for n in nodes] == [101, 102]
 
 
-def test_node_edits_on_a_multipolygon_way_are_refused(tmp_path):
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        ("put", "/api/way_nodes/move", {"nodes": [{"id": 1, "lat": 50.0001, "lon": 14.0001}]}),
+        ("delete", "/api/way_node", None),
+    ],
+)
+def test_node_edits_on_a_multipolygon_way_are_refused(tmp_path, method, url, body):
     e, n, zn, zl = utm.from_latlon(50.0, 14.0)
     md = MapData([np.array([[e, n], [e + 100, n + 100]]), int(zn), zl], coords_type="array")
     pts = {1: (e, n), 2: (e + 50, n), 3: (e + 50, n + 50), 4: (e, n + 50)}
@@ -2315,10 +2322,7 @@ def test_node_edits_on_a_multipolygon_way_are_refused(tmp_path):
     app.config["TESTING"] = True
     client = app.test_client()
 
-    resp = client.put(
-        "/api/way_nodes/move?file=mp.mapdata&way_id=-1",
-        json={"nodes": [{"id": 1, "lat": 50.0001, "lon": 14.0001}]},
-    )
+    resp = getattr(client, method)(f"{url}?file=mp.mapdata&way_id=-1&node_id=2", json=body)
 
     assert resp.status_code == 400
     assert "cannot be edited" in resp.get_json()["error"]

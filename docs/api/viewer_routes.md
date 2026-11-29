@@ -178,7 +178,7 @@ Removes one split point; the detached copy and the moves of both ends are droppe
 
 ## Nodes
 
-All take `?file=<name>&way_id=<id>`. The nodes of a `MultiPolygon` way (a relation part split by its holes) cannot be edited: splitting it, adding a node or moving one answers **400**, and a stored node edit on such a way is ignored.
+All take `?file=<name>&way_id=<id>`. The nodes of a `MultiPolygon` way (a relation part split by its holes) cannot be edited: splitting it, adding, moving or deleting a node answers **400**, and a stored node edit on such a way is ignored.
 
 ### `GET /api/way_nodes`
 
@@ -194,7 +194,7 @@ Inserts a synthetic node after an existing one. Body `{"after_node_id": 111, "la
 
 ### `DELETE /api/way_node?node_id=<id>`
 
-Deletes a node from the way, or from one segment when `way_id` is a segment ID. A node added with `POST /api/way_node` is removed outright. **204**.
+Deletes a node from the way, or from one segment when `way_id` is a segment ID. A node added with `POST /api/way_node` is removed outright. **204**. **404**: unknown way.
 
 ### `PUT /api/way_node/restore?node_id=<id>`
 
