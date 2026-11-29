@@ -13,6 +13,7 @@ from flask import (
 
 from map_data.annotations import _CAT_FOR_LIST
 from map_data.edits import (
+    _EDITABLE_GEOMS,
     annotation_store,
     apply_added_nodes,
     apply_node_position_overrides,
@@ -165,7 +166,7 @@ def _way_node_ids(md: MapData, store: dict[str, Any], way_id: int) -> list[int]:
     if resolved.way is None:
         return []
     line = resolved.way.line
-    if resolved.way.nodes and line is not None and line.geom_type not in ("LineString", "Polygon"):
+    if resolved.way.nodes and line is not None and line.geom_type not in _EDITABLE_GEOMS:
         abort(400, f"Nodes of way {way_id} ({line.geom_type}) cannot be edited")
     return list(resolved.way.nodes)
 
