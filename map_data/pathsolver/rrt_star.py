@@ -6,7 +6,7 @@ import random
 
 import numpy as np
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString
 from shapely.strtree import STRtree
 
 from map_data.pathsolver.grid_astar import GRID_COST_WEIGHT, _bresenham_cells
@@ -176,20 +176,16 @@ class RRTStar:
 
     def _point_blocked(self, point: np.ndarray) -> bool:
         """
-        Return ``True`` if *point* itself sits on an obstacle or a blocked cell.
+        Return ``True`` if *point* itself sits on a blocked cell.
 
         Used only to reject a freshly steered point before its segment from
-        the nearest node is costed (`_segment_cost` already re-checks
-        every cell the segment crosses, including this endpoint).
+        the nearest node is costed. The obstacle polygons are left to
+        `_segment_cost`, whose segment query covers this endpoint too.
         """
-        if self.obstacles_tree and len(
-            self.obstacles_tree.query(Point(point), predicate="intersects"),
-        ):
-            return True
         ix = int((point[0] - self.low[0]) / self.grid_scale)
         iy = int((point[1] - self.low[1]) / self.grid_scale)
-        ix = np.clip(ix, 0, self.grid_shape[1] - 1)
-        iy = np.clip(iy, 0, self.grid_shape[0] - 1)
+        ix = min(max(ix, 0), self.grid_shape[1] - 1)
+        iy = min(max(iy, 0), self.grid_shape[0] - 1)
         return float(self.grid[iy, ix]) >= self.traversability_threshold
 
     def _set_parent(self, idx: int, parent_idx: int, new_cost: float) -> None:

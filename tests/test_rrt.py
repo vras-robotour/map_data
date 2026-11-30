@@ -2,6 +2,8 @@ import random
 
 import numpy as np
 import pytest
+from shapely import STRtree
+from shapely.geometry import LineString, box
 
 from map_data.pathsolver.rrt_star import RRTStar
 
@@ -70,6 +72,26 @@ def test_rrt_star_with_obstacle():
             j = int(pt[0] / 0.1)
             if 41 <= i <= 58 and 41 <= j <= 58:
                 assert grid[i, j] < 0.95, f"Segment crosses obstacle interior at {pt}"
+
+
+def test_rrt_star_avoids_an_obstacle_missing_from_the_grid():
+    """The obstacle tree alone keeps the path out: the segment check covers every endpoint."""
+    wall = box(4.0, -1.0, 6.0, 8.0)
+    rrt = RRTStar(
+        np.array([0.0, 0.0]),
+        np.array([10.0, 0.0]),
+        STRtree([wall]),
+        np.zeros((100, 120), dtype=float),
+        (-1.0, -1.0),
+        max_iter=3000,
+        step_size=1.0,
+        neighbor_radius=2.0,
+        grid_scale=0.1,
+        rng=random.Random(3),
+    )
+    path = rrt.find_path()
+    assert path is not None
+    assert not LineString(path).intersects(wall)
 
 
 def test_rrt_star_near_equal_start_goal():
