@@ -868,7 +868,7 @@ class PlannerMode {
         if (fmt === 'track') {
             const trkpts = this.points.map(p => `      <trkpt lat="${p.lat}" lon="${p.lon}"></trkpt>`).join('\n');
             return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MapDataPlanner">
+<gpx version="1.1" creator="MapData Planner">
     <trk>
         <trkseg>
 ${trkpts}
@@ -878,7 +878,7 @@ ${trkpts}
         }
         const pts = this.points.map(p => `  <wpt lat="${p.lat}" lon="${p.lon}"></wpt>`).join('\n');
         return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MapDataPlanner">
+<gpx version="1.1" creator="MapData Planner">
 ${pts}
 </gpx>`;
     }

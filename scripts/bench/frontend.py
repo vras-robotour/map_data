@@ -895,6 +895,7 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
         and body.get("grid_cost_weight") == 0
         and "cell_size" not in body,
     )
+    check("GPX creator", 'creator="MapData Planner"' in r.ev("plannerMode.generateGPX()"))
 
     check("no JS errors", not r.errors)
     for e in r.errors:
