@@ -28,7 +28,7 @@
 - Viewer: an entered 0 is sent instead of the default, and an empty number field takes the server default
 - Viewer: the cost grid covers all four corners of the box (part of it stayed transparent)
 - Viewer Tracker: a latched route, waypoint window or intersection message that arrives before its TF is drawn once the transform is there; a plan or goal republished unchanged is not resent
-- `route_planner`, `osm_cloud`: an empty `exclude_highway` or `highway_types` in a params file is accepted (`highway_types` falls back to `["footway"]` with a warning)
+- `route_planner`, `osm_cloud`: an empty `exclude_highway` or `highway_types` in a params file is accepted (`highway_types` falls back to `["footway"]` with a warning, and `ros2 param get` shows the fallback)
 - `MapData`: a buffer width left out of `buffer_widths` takes the configured default instead of a hardcoded one
 - Docs: the planning page's demo-route comment and the `route_planner.yaml` annotations note no longer cite wrong sources or counts
 

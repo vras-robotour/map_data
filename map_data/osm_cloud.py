@@ -135,9 +135,11 @@ class OSMCloud(Node):
         self.traversability_file: str = self.declare_parameter("traversability_file", "").value
         # Way types the grid is drawn from: footway and/or road, as route_planner's
         # highway_types. Match the planner's, or the grid shows ways it does not route on.
-        self.highway_types: list[str] = self._valid_highway_types(
-            self.declare_parameter("highway_types", list(DEFAULT_HIGHWAY_TYPES)).value
-        )
+        declared = self.declare_parameter("highway_types", list(DEFAULT_HIGHWAY_TYPES)).value
+        self.highway_types: list[str] = self._valid_highway_types(declared)
+        if self.highway_types != declared:
+            # `ros2 param get` shows the types the grid is drawn from, as in route_planner.
+            self.set_parameters([rclpy.Parameter("highway_types", value=self.highway_types)])
         self.save_mapdata: bool = self.declare_parameter("save_mapdata", False).value
         self.max_path_dist: float = self.declare_parameter("max_path_dist", 1.0).value
         self.neighbor_cost: str = self.declare_parameter("neighbor_cost", "linear").value

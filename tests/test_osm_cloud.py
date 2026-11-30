@@ -61,6 +61,9 @@ class _FakeNode:
     def add_on_set_parameters_callback(self, callback):
         self.param_callback = callback
 
+    def set_parameters(self, params):
+        self.set_params = params
+
     def create_publisher(self, msg_type, topic, qos):
         pub = MagicMock(name=f"publisher:{topic}")
         self.created_publishers.append((topic, pub))
@@ -486,6 +489,25 @@ class TestOSMCloudInit:
 
         assert node.highway_types == ["footway"]
         node.get_logger().warning.assert_called()
+
+    @pytest.mark.parametrize("highway_types", [None, ["track"], ["road", "track"]])
+    def test_highway_types_parameter_reads_as_the_types_in_use(self, highway_types):
+        with patch("map_data.osm_cloud.rclpy.Parameter") as parameter:
+            node = _build_osm_cloud(
+                {
+                    "mapdata_file": "fake.mapdata",
+                    "transform_mode": "auto",
+                    "highway_types": highway_types,
+                }
+            )
+
+        parameter.assert_called_once_with("highway_types", value=node.highway_types)
+        assert node.set_params == [parameter.return_value]
+
+    def test_valid_highway_types_are_not_written_back(self):
+        node = _build_osm_cloud({"mapdata_file": "fake.mapdata", "transform_mode": "auto"})
+
+        assert not hasattr(node, "set_params")
 
     def test_an_empty_exclude_highway_excludes_nothing(self):
         """``exclude_highway: []`` (documented) arrives unset from a params file."""

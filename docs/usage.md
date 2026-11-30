@@ -160,7 +160,7 @@ rejected (`SetParametersResult(successful=False)`).
 | `annotations` | `auto` | Annotation store merged into `mapdata_file`: `auto` = `<map>.annotations.json` next to it, `none` = unedited map, or a file path |
 | `exclude_highway` | `["steps"]` | `highway=` tag values dropped from the map (non-routable, so they receive no intersection rings); `[]` drops none |
 | `traversability_file` | `""` | Traversability rule file deciding which ways are traversable (`""` = package default `config/traversability.yaml`). [Traversability rules warning](planning.md#traversability-rules). Must match `route_planner`'s file |
-| `highway_types` | `["footway"]` | Way types the grid is drawn from: `footway`, `road`, or both. Must match `route_planner`'s `highway_types`. Unknown entries are dropped with a warning; a list with no known one (or `[]`) falls back to `["footway"]` |
+| `highway_types` | `["footway"]` | Way types the grid is drawn from: `footway`, `road`, or both. Must match `route_planner`'s `highway_types`. Unknown entries are dropped with a warning; a list with no known one (or `[]`) falls back to `["footway"]`. The parameter then reads as the types in use |
 | `save_mapdata` | `false` | Save the generated `.mapdata` file when loading from a `.gpx` |
 | `max_path_dist` | `1.0` | Maximum distance (m) from way centerlines at which grid cells receive a cost |
 | `neighbor_cost` | `linear` | Cost falloff for cells near ways: `linear`, `quadratic`, or `zero` |
