@@ -196,17 +196,19 @@ def _int_param(value: Any, name: str) -> int:
 
 def _json_object() -> dict[str, Any]:
     """
-    Return the request's JSON body as a dict (``{}`` for a JSON ``null``).
+    Return the request's JSON body as a dict (``{}`` for no body or a JSON ``null``).
 
     Raises
     ------
     werkzeug.exceptions.HTTPException
-        400 if the body is not valid JSON or not a JSON object, 413 if it is
-        larger than `MAX_JSON_LENGTH`.
+        400 if a non-empty body is not valid JSON or not a JSON object, 413 if
+        it is larger than `MAX_JSON_LENGTH`.
 
     """
     if (request.content_length or 0) > MAX_JSON_LENGTH:
         abort(413, f"JSON body is larger than {MAX_JSON_LENGTH // 2**20} MB")
+    if not request.get_data():
+        return {}
     body = request.get_json(force=True)
     if body is None:
         return {}

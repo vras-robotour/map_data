@@ -1913,6 +1913,21 @@ def test_json_endpoints_reject_empty_json_body(app_client, endpoint):
     assert "error" in resp.get_json()
 
 
+@pytest.mark.parametrize(
+    ("method", "url"), [("delete", "/api/ways/1"), ("put", "/api/ways/1/hide")]
+)
+def test_optional_json_body_may_be_empty(app_client_with_file, method, url):
+    client, tmp_path, filename = app_client_with_file
+    assert getattr(client, method)(f"{url}?file={filename}").status_code == 204
+    resp = getattr(client, method)(
+        f"{url}?file={filename}", data="{", content_type="application/json"
+    )
+    assert resp.status_code == 400
+    store = json.loads((tmp_path / "test.annotations.json").read_text())
+    [entry] = store.get("deleted_ways", []) + store.get("hidden_ways", [])
+    assert entry == {"id": 1, "category": "unknown", "label": ""}
+
+
 def test_cancel_replan_with_transfer_id_succeeds(app_client):
     client, _ = app_client
     with patch.object(viewer_planning, "cancel_replan_backend") as mock_cancel:
