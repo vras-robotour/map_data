@@ -938,6 +938,11 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
     p.click("#planner-costs-modal .btn-close")
     p.wait_for_selector("#planner-costs-modal", state="hidden")
 
+    check(
+        "rules editor keeps YAML lines whole",
+        r.ev("document.getElementById('planner-rules-text').wrap") == "off",
+    )
+
     # every topbar control and the status stay visible at laptop and phone widths
     for w, h in ((1280, 800), (390, 844)):
         p.set_viewport_size({"width": w, "height": h})
