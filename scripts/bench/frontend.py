@@ -928,6 +928,16 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
         labels[0][0] == "S" and labels[-1][0] == "G" and labels[1] == ["", 3],
     )
 
+    # Highway Costs: every label is whole and names its input
+    p.click("#planner-costs-btn")
+    p.wait_for_selector("#planner-costs-modal.show")
+    bad = r.ev("""[...document.querySelectorAll('#highway-costs-container > div, #surface-costs-container > div')]
+      .filter(row => { const l = row.querySelector('label'), i = row.querySelector('input');
+        return !l || !i || l.htmlFor !== i.id || l.scrollWidth > l.clientWidth; }).length""")
+    check("costs modal: labels whole and linked", bad == 0)
+    p.click("#planner-costs-modal .btn-close")
+    p.wait_for_selector("#planner-costs-modal", state="hidden")
+
     # every topbar control and the status stay visible at laptop and phone widths
     for w, h in ((1280, 800), (390, 844)):
         p.set_viewport_size({"width": w, "height": h})

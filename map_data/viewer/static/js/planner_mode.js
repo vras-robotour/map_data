@@ -344,9 +344,11 @@ class PlannerMode {
     _createCostInputRow(label, value, className) {
         const div = document.createElement('div');
         div.className = 'd-flex align-items-center gap-2';
+        const id = escHtml(`${className}-${label}`);
         div.innerHTML = `
-            <span class="text-secondary" style="font-size:0.75rem; width:80px; overflow:hidden; text-overflow:ellipsis;">${escHtml(label)}</span>
-            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary ${escHtml(className)}" 
+            <label for="${id}" class="text-secondary text-truncate flex-shrink-0" title="${escHtml(label)}"
+                   style="font-size:0.75rem; width:120px;">${escHtml(label)}</label>
+            <input type="number" id="${id}" class="form-control form-control-sm bg-dark text-light border-secondary ${escHtml(className)}"
                           data-type="${escHtml(label)}" value="${escHtml(String(value))}" step="0.05" min="0" max="1" style="font-size:0.7rem; height:24px;">
         `;
         return div;
