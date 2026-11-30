@@ -1567,11 +1567,21 @@ browser, using the same algorithms as the <code>map_data_plan</code> <a href="..
 <ol>
 <li>Load a <code>.mapdata</code> file, then switch to <strong>PLANNER</strong> using the tab in the top-right corner (the
    tab stays grayed out until a map is loaded).</li>
-<li>Click on the map to place waypoints. Drag any waypoint to adjust it. With <strong>Start at
+<li>Click on the map to place waypoints: the start is a blue <strong>S</strong>, the goal an orange <strong>G</strong>, the
+   ones between are small white dots. Drag any waypoint to adjust it. With <strong>Start at
    robot</strong> ticked the first waypoint is the robot itself, so you only click the goals.</li>
 <li>Select a planning mode and configure parameters in the sidebar.</li>
-<li>Click <strong>Replan Path</strong> to compute the path between the placed waypoints.</li>
-<li>Download the result as a GPX file or send it directly to the robot via <strong>Wormhole</strong>.</li>
+<li>Click <strong>Replan Path</strong> to compute the path between the placed waypoints. Click it again
+   while it is planning to cancel.<ul>
+<li>If planning fails, the reason shows under the button in plain words (for example "Goal
+  is outside the loaded map"; see <a href="../planning/#action-failure-reasons">failure reasons</a>).</li>
+<li>A planned route replaces the waypoints. Use <strong>Keep Endpoints</strong> to go back to start and
+  goal.</li>
+<li>Right-click a waypoint to delete it or show its
+  <a href="../planning/#goal-qr-codes-planner-screen">QR code</a>.</li>
+</ul>
+</li>
+<li>Download the result as a GPX file or hand it to another device via <strong>Wormhole</strong>.</li>
 </ol>
 <h2 id="sidebar-controls">Sidebar controls</h2>
 <h3 id="import-and-export">Import and export</h3>
@@ -1593,7 +1603,11 @@ browser, using the same algorithms as the <code>map_data_plan</code> <a href="..
 </tr>
 <tr>
 <td><strong>Wormhole</strong></td>
-<td>Send the planned path directly to the robot over the network</td>
+<td>Send the waypoints (the planned path after Replan) as GPX over <a href="https://magic-wormhole.readthedocs.io/">magic-wormhole</a>; see below</td>
+</tr>
+<tr>
+<td><strong>GPX: Track / Waypoints</strong></td>
+<td>Format for Download and Wormhole: one <code>&lt;trk&gt;</code> track or separate <code>&lt;wpt&gt;</code> points</td>
 </tr>
 <tr>
 <td><strong>Delete All</strong></td>
@@ -1607,13 +1621,20 @@ browser, using the same algorithms as the <code>map_data_plan</code> <a href="..
 <td><strong>Start at robot</strong></td>
 <td>Pin the first waypoint to the robot's live position and plan from there</td>
 </tr>
+<tr>
+<td><strong>QR goal</strong></td>
+<td>Full-screen QR code of the last waypoint; see <a href="../planning/#goal-qr-codes-planner-screen">Goal QR codes</a></td>
+</tr>
 </tbody>
 </table>
+<p>For a <strong>Wormhole</strong> transfer, the viewer shows a code, and the receiving device runs
+<code>wormhole receive &lt;code&gt;</code>. The viewer host needs the <code>wormhole</code> CLI on its <code>PATH</code>
+(<code>pip install magic-wormhole</code>). Closing the dialog cancels the transfer.</p>
 <div class="admonition info">
 <p class="admonition-title">Start at robot</p>
-<p>The toggle requires a robot position, staying disabled until the tracker reports one
-(telemetry arrives in all modes, so the Robot layer does not need to be active). While
-enabled, waypoint 0 follows the robot and <strong>Replan Path</strong> refreshes it before planning.</p>
+<p>The toggle stays disabled until the tracker reports a robot position. Telemetry arrives
+in all modes, so the Robot layer does not need to be active. While the toggle is enabled,
+waypoint 0 follows the robot and <strong>Replan Path</strong> refreshes it before planning.</p>
 </div>
 <h3 id="planning-mode">Planning mode</h3>
 <table>
@@ -1626,11 +1647,11 @@ enabled, waypoint 0 follows the robot and <strong>Replan Path</strong> refreshes
 <tbody>
 <tr>
 <td><strong>All terrain — A*</strong></td>
-<td>Grid-based A* that finds the optimal path while avoiding OSM barriers and manual annotations. Recommended for most off-road scenarios.</td>
+<td>Grid-based A* that finds the optimal path while avoiding OpenStreetMap (OSM) barriers and manual annotations. Recommended for most off-road scenarios.</td>
 </tr>
 <tr>
 <td><strong>All terrain — RRT*</strong></td>
-<td>Sampling-based planner. Suited for large open areas; falls back to Grid A* if no path is found within the iteration budget.</td>
+<td>Sampling-based rapidly-exploring random tree (RRT*) planner. Suited for large open areas; falls back to Grid A* if no path is found within the iteration budget.</td>
 </tr>
 <tr>
 <td><strong>Paths only</strong></td>
@@ -1650,11 +1671,12 @@ barrier polygon is treated as traversable, allowing you to route through obstacl
 <li><strong>Plan on Roads</strong> — include vehicle roads as traversable ways.</li>
 </ul>
 <h3 id="planner-parameters">Planner parameters</h3>
-<p>When the viewer runs under ROS 2 and the tracker's <code>planner_node</code> parameter is active
-(default: <code>/route_planner</code>), initial toggles and parameter values are synchronized from the
-running <code>/route_planner</code> node's current parameters. In this case, the UI displays "defaults from /route_planner".
-When running standalone without ROS 2 or when <code>planner_node</code> is set to <code>""</code>, defaults are loaded
-from <code>config/planner_defaults.yaml</code>.</p>
+<p>Parameter defaults come from <code>config/planner_defaults.yaml</code>, with one exception. When the
+viewer runs under ROS 2 and the tracker's <code>planner_node</code> parameter is active (default:
+<code>/route_planner</code>), Cell Size, Obstacle Inflation, Simplify Path and Smooth Path are taken from
+the node's current parameters. The UI then displays "defaults from /route_planner".</p>
+<p>These four fall back to <code>config/planner_defaults.yaml</code> when there is no ROS 2, when
+<code>planner_node</code> is <code>""</code>, or when the node does not answer within 0.5 s.</p>
 <table>
 <thead>
 <tr>
@@ -1672,7 +1694,7 @@ from <code>config/planner_defaults.yaml</code>.</p>
 <tr>
 <td>Obstacle Inflation (m)</td>
 <td><code>0.25</code></td>
-<td>Safety buffer added around barrier polygons</td>
+<td>Margin added around barrier polygons</td>
 </tr>
 <tr>
 <td>Simplify Path</td>
@@ -1692,21 +1714,29 @@ from <code>config/planner_defaults.yaml</code>.</p>
 <tr>
 <td>Show Cost Grid</td>
 <td>off</td>
-<td>Overlay the traversal cost grid of the current view on the map for debugging</td>
+<td>Overlay the traversal cost grid of the current view on the map for debugging: path cells from purple (low cost) to green (high), see the legend; black = obstacle, grey = off path</td>
 </tr>
 </tbody>
 </table>
 <h3 id="highway-costs">Highway costs</h3>
 <p>The <strong>Highway Costs</strong> button opens a configuration dialog where you can assign base traversal
 costs (0.0 = preferred, 1.0 = costly) to each OSM highway type and additional penalties per
-surface material. These costs are taken into account during both <strong>Paths only</strong> graph planning
-(where edge costs are weighted by way costs) and <strong>all-terrain</strong> grid planning.</p>
+surface material. Both <strong>Paths only</strong> (graph planner) and <strong>All terrain</strong> (grid planner) use
+these costs. The graph planner weights its edge costs by the way costs.</p>
+<p><strong>Save</strong> keeps the costs for this browser tab only and writes nothing to
+<code>config/planner_defaults.yaml</code>. <strong>Reset</strong> restores the defaults.</p>
 <h3 id="traversability-rules">Traversability rules</h3>
-<p>The <strong>Traversability Rules</strong> button opens <code>config/traversability.yaml</code> in an editor.
+<p>The <strong>Traversability Rules</strong> button opens the traversability rule file
+(<code>config/traversability.yaml</code>) in an editor.
 See <a href="../planning/#traversability-rules">Traversability rules</a> for rule syntax and synchronization requirements with other nodes.</p>
 <ul>
-<li><strong>Apply</strong> checks the rules and applies them for <strong>Paths only</strong> planning in the current browser session.</li>
-<li><strong>Save to file</strong> writes the edited rules to disk. <code>route_planner</code> picks up the saved file on its next goal; <code>osm_cloud</code> reads the file only at startup and requires a restart.</li>
+<li><strong>Apply</strong> checks the rules and uses them for planning and the cost-grid overlay in the current
+  browser tab. A way the rules refuse is handled per planning mode:<ul>
+<li><strong>Paths only</strong> never routes over it.</li>
+<li><strong>All terrain</strong> treats it as open ground (off-path cost).</li>
+</ul>
+</li>
+<li><strong>Save to file</strong> writes the edited rules to disk. <code>route_planner</code> picks up the saved file on its next goal. <code>osm_cloud</code> reads the file only at startup, so it needs a restart.</li>
 <li><strong>Reload from file</strong> discards unsaved edits and reloads the file from disk.</li>
 <li><strong>Show only plannable ways</strong> hides ways that <strong>Paths only</strong> will not route over (refused by rules, stairs, or unselected way types).</li>
 </ul>

@@ -1533,6 +1533,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#socketio-telemetry-event" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Socket.IO telemetry event
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2484,6 +2495,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#socketio-telemetry-event" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Socket.IO telemetry event
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2514,23 +2536,40 @@
 <p class="admonition-title">Internal API</p>
 <p>The viewer's JavaScript is the client of this API. It is documented for tooling that talks to a running viewer.</p>
 </div>
-<p>All endpoints are served by <code>map_data_viewer</code>. Handlers live in <code>map_data.viewer.routes</code>, one module per section: <code>files</code>, <code>annotations</code>, <code>ways</code> (ways and nodes), <code>planning</code>, <code>sharing</code> (goal QR codes and wormhole); shared helpers in <code>common</code>. The tracker endpoints are in <code>map_data.viewer.tracker_routes</code>.</p>
+<p>All endpoints are served by <code>map_data_viewer</code>. Handlers live in <code>map_data.viewer.routes</code>, one module per section:</p>
+<ul>
+<li><code>files</code></li>
+<li><code>annotations</code></li>
+<li><code>ways</code> (ways and nodes)</li>
+<li><code>planning</code></li>
+<li><code>sharing</code> (goal QR codes and wormhole)</li>
+</ul>
+<p>Shared helpers are in <code>common</code>. The tracker endpoints are in <code>map_data.viewer.tracker_routes</code>.</p>
 <h2 id="conventions">Conventions</h2>
 <ul>
 <li><strong>Errors</strong> are JSON <code>{"error": "&lt;message&gt;"}</code> with the HTTP status, for every endpoint.</li>
+<li><strong>403</strong>: a POST, PUT or DELETE without an <code>X-Requested-With</code> (any value) or <code>X-Access-Token</code> header. Send one, for example <code>curl -H 'X-Requested-With: curl'</code>.</li>
+<li><strong>401</strong>: missing or wrong access token when one is configured (<code>X-Access-Token</code> header, <code>?access_token=</code> or the cookie). See <a href="../../viewer/#deployment-security">Deployment security</a>.</li>
 <li><strong>413</strong>: a JSON body over 10 MB, or any request over 100 MB (the multipart uploads).</li>
-<li>Every response carries <code>X-Frame-Options: DENY</code>, <code>X-Content-Type-Options: nosniff</code>, <code>Referrer-Policy: strict-origin-when-cross-origin</code> (origin only cross-site; OSM tiles require a Referer) and <code>Content-Security-Policy: frame-ancestors 'none'</code>.</li>
-<li><strong>409</strong>: the file's annotation store exists but is not a readable JSON object. It is moved aside to <code>&lt;store&gt;.corrupt-&lt;timestamp&gt;</code> and never overwritten; reload to continue with an empty store.</li>
+<li>Every response carries these headers:<ul>
+<li><code>X-Frame-Options: DENY</code></li>
+<li><code>X-Content-Type-Options: nosniff</code></li>
+<li><code>Referrer-Policy: strict-origin-when-cross-origin</code>: cross-site requests get the origin only. OpenStreetMap (OSM) tiles require a Referer.</li>
+<li><code>Content-Security-Policy: frame-ancestors 'none'</code></li>
+</ul>
+</li>
+<li><strong>409</strong>: the file's annotation store (<code>&lt;stem&gt;.annotations.json</code>) exists but is not a readable JSON object. It is moved aside to <code>&lt;store&gt;.corrupt-&lt;timestamp&gt;</code> and never overwritten. Reload to continue with an empty store.</li>
 <li><strong><code>file</code></strong> is a <code>.mapdata</code> name in the data directory. A name that resolves outside it is 400, a missing file 404.</li>
 <li><strong><code>way_id</code></strong> is an OSM way ID or a split segment <code>"&lt;id&gt;:&lt;index&gt;"</code>.</li>
-<li>Edits are written to <code>&lt;stem&gt;.annotations.json</code> under a per-file lock; the <code>.mapdata</code> file is never modified. See <a href="../../dev/data_formats/#annotationsjson-sidecar-format">Data formats</a>.</li>
+<li>Edits are written to <code>&lt;stem&gt;.annotations.json</code> under a per-file lock. The <code>.mapdata</code> file is never modified. See <a href="../../dev/data_formats/#annotationsjson-sidecar-format">Data formats</a>.</li>
 </ul>
 <hr />
 <h2 id="files">Files</h2>
 <h3 id="get-apifiles"><code>GET /api/files</code></h3>
 <p><code>{"mapdata": [name, ...], "gpx": [name, ...]}</code>, sorted. Empty lists when the data directory does not exist.</p>
 <h3 id="get-apimapdatafilename"><code>GET /api/mapdata?file=&lt;name&gt;</code></h3>
-<p>The map with its way edits and tag overrides applied, as a GeoJSON <code>FeatureCollection</code>. Drawn annotations are not included (the client draws them from <code>/api/annotations</code>). The response has an <code>ETag</code>, salted per server process so a restarted or upgraded viewer never answers 304 with a body built by older code; a matching <code>If-None-Match</code> gets 304.</p>
+<p>The map with its way edits and tag overrides applied, as a GeoJSON <code>FeatureCollection</code>. Drawn annotations are not included; the client draws them from <code>/api/annotations</code>.</p>
+<p>The response has an <code>ETag</code>, and a matching <code>If-None-Match</code> gets 304. The <code>ETag</code> is salted per server process, so a restarted or upgraded viewer never answers 304 for a body built by older code.</p>
 <p>Way feature properties:</p>
 <table>
 <thead>
@@ -2568,9 +2607,9 @@
 </tr>
 </tbody>
 </table>
-<p>Geometry is <code>Polygon</code>, <code>MultiPolygon</code> or <code>LineString</code>; roads and footways are buffered polygons. Waypoints are <code>Point</code> features with <code>category: "waypoint"</code> and <code>index</code>.</p>
+<p>Geometry is <code>Polygon</code>, <code>MultiPolygon</code> or <code>LineString</code>. Roads and footways are buffered polygons. Waypoints are <code>Point</code> features with <code>category: "waypoint"</code> and <code>index</code>.</p>
 <h3 id="post-apifetch_area"><code>POST /api/fetch_area</code></h3>
-<p>Starts a background download and parse of an OSM area; returns <code>{"task_id": "&lt;uuid4&gt;"}</code> at once.</p>
+<p>Starts a background download and parse of an OSM area. Returns <code>{"task_id": "&lt;uuid4&gt;"}</code> at once.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="p">{</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">&quot;min_lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.07</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;min_lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.40</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;max_lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.09</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;max_lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.43</span><span class="p">,</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;my_area&quot;</span><span class="p">,</span>
@@ -2581,9 +2620,9 @@
 <ul>
 <li>The box plus its <code>grid_margin</code> must be at most 25 km² (<code>MAX_FETCH_AREA_KM2</code>).</li>
 <li><code>name</code> is sanitized to <code>[A-Za-z0-9_-]</code>. An existing map, or a leftover <code>&lt;name&gt;.annotations.json</code>, is never overwritten: the map is saved as <code>&lt;name&gt;_1.mapdata</code>, <code>&lt;name&gt;_2.mapdata</code>, ...</li>
-<li><code>grid_margin</code>, <code>obstacle_radius</code>, <code>buffer_widths</code> are optional; defaults from <code>config/planner_defaults.yaml</code>.</li>
+<li><code>grid_margin</code>, <code>obstacle_radius</code>, <code>buffer_widths</code> are optional (missing or <code>null</code>: the default from <code>config/planner_defaults.yaml</code>); each is a number of metres: <code>grid_margin</code> 0 to 10000, the others above 0 and up to 100, <code>buffer_widths</code> an object with any of <code>road</code>, <code>footway</code>, <code>barrier</code>.</li>
 </ul>
-<p><strong>400</strong>: missing or invalid field, box too large, empty name. <strong>429</strong>: two Overpass fetches (<code>fetch_area</code> or <code>upload_gpx</code>) already running.</p>
+<p><strong>400</strong>: missing or invalid field, box too large, empty name. <strong>429</strong>: two <code>fetch_area</code> or <code>upload_gpx</code> requests are already fetching from the Overpass API (a read-only OSM query service).</p>
 <h3 id="get-apifetch_areatask_id"><code>GET /api/fetch_area/&lt;task_id&gt;</code></h3>
 <p>The task record, polled by the client:</p>
 <table>
@@ -2595,7 +2634,11 @@
 </thead>
 <tbody>
 <tr>
-<td><code>pending</code>, <code>querying</code>, <code>parsing</code></td>
+<td><code>pending</code></td>
+<td>none</td>
+</tr>
+<tr>
+<td><code>querying</code>, <code>parsing</code></td>
 <td><code>detail</code> (progress text)</td>
 </tr>
 <tr>
@@ -2637,13 +2680,18 @@
 </tr>
 </tbody>
 </table>
-<p>Saved under the next free name, as for <code>fetch_area</code>; the Overpass cache is written next to it. Returns <code>{"filename", "roads", "footways", "barriers", "crossroads"}</code>.</p>
-<p><strong>400</strong>: bad file (not a GPX, or no points), name or options, or the area (with margin) exceeds 25 km². <strong>429</strong>: two Overpass fetches already running. <strong>503</strong>: Overpass unreachable. <strong>500</strong>: parsing failed.</p>
+<p>Saved under the next free name, as for <code>fetch_area</code>. The Overpass cache is written next to it. Returns <code>{"filename", "roads", "footways", "barriers", "crossroads"}</code>.</p>
+<ul>
+<li><strong>400</strong>: bad file (not a GPX, or no points), name or options, or the area with its margin exceeds 25 km².</li>
+<li><strong>429</strong>: two Overpass fetches already running.</li>
+<li><strong>503</strong>: Overpass unreachable.</li>
+<li><strong>500</strong>: parsing failed.</li>
+</ul>
 <h3 id="post-apiupload_mapdata"><code>POST /api/upload_mapdata</code></h3>
 <p>Saves an uploaded <code>.mapdata</code> file (<code>multipart/form-data</code>, field <code>file</code>) under the next free name. It is checked with <code>MapData.load</code> under a temporary name first, so an unreadable file never appears. Returns <code>{"filename": "&lt;saved name&gt;"}</code>.</p>
 <p><strong>400</strong>: missing file, wrong extension or unreadable map.</p>
 <h3 id="get-apiexportfilename"><code>GET /api/export?file=&lt;name&gt;</code></h3>
-<p>Downloads <code>&lt;stem&gt;.exported.mapdata</code>: the map with every annotation applied, as <code>.mapdata</code> JSON. Nothing is written to the data directory.</p>
+<p>Downloads <code>&lt;stem&gt;.exported.mapdata</code>: the map with every annotation applied, as <code>.mapdata</code> JSON. Each split segment becomes a way of its own with the next free negative ID and a <code>split_of</code> tag holding the original way ID, so the export can be uploaded and edited again, and the graph planner still does not route across the split. Nothing is written to the data directory.</p>
 <h3 id="get-apiexportgeojsonfilename"><code>GET /api/export/geojson?file=&lt;name&gt;</code></h3>
 <p>Downloads the same merged map as <code>&lt;stem&gt;.geojson</code> (<code>application/geo+json</code>).</p>
 <hr />
@@ -2657,7 +2705,7 @@
 </span></code></pre></div>
 <p><code>geometry</code> is required: a <code>LineString</code>, <code>Polygon</code> or <code>MultiPolygon</code>. <code>type</code> is <code>"path"</code> (a drawn way) or anything else, default <code>"obstacle"</code>. Returns <strong>201</strong> with the annotation and its uuid4 <code>id</code>. <strong>400</strong>: invalid or unsupported geometry, or invalid type.</p>
 <h3 id="put-apiannotationsann_id"><code>PUT /api/annotations/&lt;ann_id&gt;</code></h3>
-<p>Replaces the geometry, and <code>type</code>/<code>properties</code> when given; the body is validated as for <code>POST</code>. Returns the annotation. <strong>400</strong>: invalid body. <strong>404</strong>: unknown ID.</p>
+<p>Replaces the geometry, and <code>type</code>/<code>properties</code> when given. The body is validated as for <code>POST</code>. Returns the annotation. <strong>400</strong>: invalid body. <strong>404</strong>: unknown ID.</p>
 <h3 id="delete-apiannotationsann_id"><code>DELETE /api/annotations/&lt;ann_id&gt;</code></h3>
 <p><strong>204</strong>. <strong>404</strong>: unknown ID.</p>
 <hr />
@@ -2666,27 +2714,30 @@
 <h3 id="get-apiwaysway_id"><code>GET /api/ways/&lt;way_id&gt;</code></h3>
 <p>The edited way or segment as a GeoJSON Feature (properties as in <code>/api/mapdata</code>). <strong>404</strong>: unknown way, way reduced to nothing by node deletions, or segment index out of range.</p>
 <h3 id="delete-apiwaysway_id"><code>DELETE /api/ways/&lt;way_id&gt;</code></h3>
-<p>Marks a way, or one segment, as deleted (idempotent). Optional body <code>{"category", "label"}</code> for the change list. <strong>204</strong>.</p>
+<p>Marks a way, or one segment, as deleted (idempotent). A JSON body is required, and <code>{}</code> is enough. Its optional <code>category</code> and <code>label</code> go to the change list. <strong>204</strong>. <strong>400</strong>: no JSON body.</p>
 <h3 id="put-apiwaysway_idrestore"><code>PUT /api/ways/&lt;way_id&gt;/restore</code></h3>
 <p>Undoes the deletion of the same way or segment ID. <strong>204</strong>.</p>
 <h3 id="put-apiwaysway_idtags"><code>PUT /api/ways/&lt;way_id&gt;/tags</code></h3>
-<p>Replaces the way's tag override; applies to every segment.</p>
+<p>Replaces the way's tag override. It applies to every segment.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p">{</span><span class="nt">&quot;tags&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;highway&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;footway&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;surface&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;gravel&quot;</span><span class="p">},</span><span class="w"> </span><span class="nt">&quot;category&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;footway&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">}</span>
 </span></code></pre></div>
 <p><strong>204</strong>. <strong>400</strong>: <code>tags</code> is not an object of strings.</p>
 <h3 id="delete-apiwaysway_idtags"><code>DELETE /api/ways/&lt;way_id&gt;/tags</code></h3>
 <p>Removes the tag override. <strong>204</strong>.</p>
 <h3 id="put-apiwaysway_idhide-put-apiwaysway_idshow"><code>PUT /api/ways/&lt;way_id&gt;/hide</code>, <code>PUT /api/ways/&lt;way_id&gt;/show</code></h3>
-<p>Hides or shows a whole way in the viewer. Export and planning still use hidden ways. Optional body <code>{"category", "label"}</code>. <strong>204</strong>.</p>
+<p>Hides or shows a whole way in the viewer. Export and planning still use hidden ways. <code>hide</code> requires a JSON body (<code>{}</code> is enough), with optional <code>category</code> and <code>label</code>. <code>show</code> takes none. <strong>204</strong>.</p>
 <h3 id="get-apiwaysway_idsegments"><code>GET /api/ways/&lt;way_id&gt;/segments</code></h3>
 <p><code>{"segments": [Feature, ...]}</code>, empty for a missing or fully deleted way.</p>
 <h3 id="post-apiwayssplit"><code>POST /api/ways/split</code></h3>
-<p>Body <code>{"way_id": 123456, "node_id": 789012}</code> (an interior node). The segment after the split starts at a new synthetic copy of the node, so the ends move independently and the planner does not route across the split. Returns <code>{"success": true, "segments": [...]}</code>. <strong>400</strong>: <code>node_id</code> is not an interior node of the edited way. <strong>404</strong>: unknown way.</p>
+<p>Body <code>{"way_id": 123456, "node_id": 789012}</code> (an interior node). Returns <code>{"success": true, "segments": [...]}</code>.</p>
+<p>The segment after the split starts at a new synthetic copy of the node, so the ends move independently and the planner does not route across the split.</p>
+<p><strong>400</strong>: <code>node_id</code> is not an interior node of the edited way. <strong>404</strong>: unknown way.</p>
 <h3 id="delete-apiwayssplitway_ididnode_idid"><code>DELETE /api/ways/split?way_id=&lt;id&gt;&amp;node_id=&lt;id&gt;</code></h3>
-<p>Removes one split point; the detached copy and the moves of both ends are dropped. Returns <code>{"segments": [...]}</code>.</p>
+<p>Removes one split point. <code>way_id</code> must be the plain OSM way ID, not a segment ID. The detached copy and the moves of both ends are dropped. Returns <code>{"segments": [...]}</code>. <strong>400</strong>: a parameter missing or not an integer.</p>
 <hr />
 <h2 id="nodes">Nodes</h2>
-<p>All take <code>?file=&lt;name&gt;&amp;way_id=&lt;id&gt;</code>. The nodes of a <code>MultiPolygon</code> way (a relation part split by its holes) cannot be edited: splitting it, adding, moving or deleting a node answers <strong>400</strong>, and a stored node edit on such a way is ignored.</p>
+<p>All take <code>?file=&lt;name&gt;&amp;way_id=&lt;id&gt;</code>.</p>
+<p>The nodes of a <code>MultiPolygon</code> way (a relation part split by its holes) cannot be edited. Splitting such a way, or adding, moving or deleting one of its nodes, answers <strong>400</strong>. A stored node edit on such a way is ignored.</p>
 <h3 id="get-apiway_nodes"><code>GET /api/way_nodes</code></h3>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span><span class="nt">&quot;way_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;123456&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;nodes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">111</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.071</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.401</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;tags&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}}]}</span>
 </span></code></pre></div>
@@ -2694,14 +2745,14 @@
 <h3 id="post-apiway_node"><code>POST /api/way_node</code></h3>
 <p>Inserts a synthetic node after an existing one. Body <code>{"after_node_id": 111, "lat": 50.0712, "lon": 14.4013}</code>. Returns <code>{"id": &lt;negative id&gt;, "lat", "lon"}</code>. <strong>400</strong>: <code>after_node_id</code> is not on the edited way. <strong>404</strong>: unknown way.</p>
 <h3 id="delete-apiway_nodenode_idid"><code>DELETE /api/way_node?node_id=&lt;id&gt;</code></h3>
-<p>Deletes a node from the way, or from one segment when <code>way_id</code> is a segment ID. A node added with <code>POST /api/way_node</code> is removed outright. <strong>204</strong>. <strong>404</strong>: unknown way.</p>
+<p>Deletes a node from the way, or from one segment when <code>way_id</code> is a segment ID. A node added with <code>POST /api/way_node</code> is removed outright; a split at it is undone as by <code>DELETE /api/ways/split</code>. <strong>204</strong>. <strong>404</strong>: unknown way.</p>
 <h3 id="put-apiway_noderestorenode_idid"><code>PUT /api/way_node/restore?node_id=&lt;id&gt;</code></h3>
 <p>Undoes a node deletion (same <code>way_id</code>). Removed added nodes cannot be restored. <strong>204</strong>.</p>
 <h3 id="put-apiway_nodesmove"><code>PUT /api/way_nodes/move</code></h3>
 <p>Records node positions for the way; every segment shares them.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span><span class="nt">&quot;nodes&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">111</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.0715</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.4015</span><span class="p">}],</span><span class="w"> </span><span class="nt">&quot;category&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;footway&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">}</span>
 </span></code></pre></div>
-<p>All nodes are validated before anything is written; each must be on the edited way (a split end counts, a way without nodes takes its own ID). <strong>204</strong>. <strong>400</strong>: invalid position or a node not on the way. <strong>404</strong>: unknown way.</p>
+<p>All nodes are validated before anything is written. Each must be on the edited way: a split end counts, and a way without nodes takes its own ID. <strong>204</strong>. <strong>400</strong>: invalid position or a node not on the way. <strong>404</strong>: unknown way.</p>
 <h3 id="delete-apiway_nodesmove"><code>DELETE /api/way_nodes/move</code></h3>
 <p>Discards every node move of the way. <strong>204</strong>.</p>
 <hr />
@@ -2726,7 +2777,7 @@
 </tr>
 </tbody>
 </table>
-<p>With <code>route_planner</code>, that node's <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code> replace the file's values.</p>
+<p>When <code>source</code> is <code>"route_planner"</code>, that node's <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code> replace the file's values.</p>
 <h3 id="post-apicreate_replan"><code>POST /api/create_replan</code></h3>
 <p>Plans a route on the edited map with <code>plan_route</code>.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
@@ -2758,8 +2809,8 @@
 </tr>
 <tr>
 <td><code>sub_algorithm</code></td>
-<td><code>"astar"</code></td>
-<td>The grid search actually run (<code>"astar"</code> or <code>"rrt"</code>); RRT<em> falls back to A</em></td>
+<td><code>algorithm</code></td>
+<td>The grid search actually run (<code>"astar"</code> or <code>"rrt"</code>); rapidly-exploring random tree (RRT*) search falls back to A*</td>
 </tr>
 <tr>
 <td><code>allowed_ways</code></td>
@@ -2830,27 +2881,56 @@
 </tr>
 </tbody>
 </table>
-<p>Failure <code>reason</code>s: <code>snap_too_far</code>, <code>unreachable</code>, <code>start_outside_map</code>, <code>goal_outside_map</code> (graph); <code>no_path</code>, <code>start_blocked</code>, <code>goal_blocked</code>, <code>start_outside_map</code>, <code>goal_outside_map</code> (grid). See <a href="../../planning/#action-failure-reasons">Action failure reasons</a>.</p>
+<p>Failure <code>reason</code>s:</p>
+<ul>
+<li>graph planner: <code>snap_too_far</code>, <code>unreachable</code>, <code>start_outside_map</code>, <code>goal_outside_map</code></li>
+<li>grid planner: <code>no_path</code>, <code>start_blocked</code>, <code>goal_blocked</code>, <code>start_outside_map</code>, <code>goal_outside_map</code></li>
+</ul>
+<p>See <a href="../../planning/#action-failure-reasons">Action failure reasons</a>.</p>
 <p><strong>400</strong>: missing or invalid parameter, unknown algorithm, fewer than two points, or a grid needing more than 4 million cells (<code>grid_too_large</code>). <strong>404</strong>: unknown file.</p>
 <h3 id="post-apicancel_replan"><code>POST /api/cancel_replan</code></h3>
 <p>Body <code>{"transfer_id": "..."}</code>. Returns <code>{"success": true}</code>, also for an unknown or finished ID. A cancel that arrives before its plan starts still aborts it. <strong>400</strong>: no <code>transfer_id</code>, or not a string.</p>
 <h3 id="get-apicost_grid"><code>GET /api/cost_grid</code></h3>
-<p>Query: <code>file</code>, <code>min_lat</code>, <code>min_lon</code>, <code>max_lat</code>, <code>max_lon</code>, optional JSON-encoded <code>highway_costs</code> / <code>surface_costs</code>, optional <code>allowed_ways</code> (comma-separated <code>footway</code>/<code>road</code>, default <code>footway</code>), optional <code>traversability</code> YAML text (default: the rule file).</p>
-<p>Renders the edited map's 1 m cost grid over the box: <code>{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}</code> for <code>L.imageOverlay</code>, both <code>null</code> for an empty grid. Black = obstacle, translucent grey = off-path (≥ <code>default_off_path_cost</code>), green → red = way cost / <code>path_cost_cap</code>. Ways the rules (plus stairs) refuse are left out, as in grid planning. <strong>400</strong>: the box needs more than 4 million cells, <code>allowed_ways</code> names another category, or the rules are malformed.</p>
+<p>Query parameters:</p>
+<ul>
+<li><code>file</code>, <code>min_lat</code>, <code>min_lon</code>, <code>max_lat</code>, <code>max_lon</code>: required</li>
+<li><code>highway_costs</code>, <code>surface_costs</code>: optional, JSON-encoded</li>
+<li><code>allowed_ways</code>: optional, comma-separated <code>footway</code>/<code>road</code>, default <code>footway</code></li>
+<li><code>traversability</code>: optional YAML text, default the traversability rule file</li>
+</ul>
+<p>Renders the edited map's 1 m cost grid over the box: <code>{"image": "data:image/png;base64,...", "bounds": [[south, west], [north, east]]}</code> for <code>L.imageOverlay</code>. Both are <code>null</code> for an empty grid.</p>
+<p>Image colors:</p>
+<ul>
+<li>Black = obstacle</li>
+<li>Translucent grey = off-path (≥ <code>default_off_path_cost</code>)</li>
+<li>Purple → green (viridis 0-0.8, colour-blind safe) = way cost / <code>path_cost_cap</code></li>
+</ul>
+<p>Ways the rules (plus stairs) refuse are left out, as in grid planning.</p>
+<p><strong>400</strong>: the box needs more than 4 million cells, <code>allowed_ways</code> names another category, or the rules are malformed.</p>
 <h3 id="get-apitraversability"><code>GET /api/traversability</code></h3>
 <p><code>{"yaml": "&lt;rule file text&gt;", "path": "&lt;path&gt;"}</code>; empty text if the file is missing.</p>
 <h3 id="put-apitraversability"><code>PUT /api/traversability</code></h3>
-<p>Body <code>{"traversability": "&lt;yaml text&gt;"}</code>. Validates the rules and writes the text verbatim (comments kept). Returns <code>{"path": "&lt;path&gt;"}</code>. <code>route_planner</code> uses the new rules on its next goal; <code>osm_cloud</code> needs a restart. <strong>400</strong>: invalid rules.</p>
+<p>Body <code>{"traversability": "&lt;yaml text&gt;"}</code>. Validates the rules and writes the text verbatim (comments kept). Returns <code>{"path": "&lt;path&gt;"}</code>. <code>route_planner</code> uses the new rules on its next goal. <code>osm_cloud</code> needs a restart. <strong>400</strong>: invalid rules.</p>
 <h3 id="post-apitraversabilityblocked"><code>POST /api/traversability/blocked</code></h3>
 <p>Body <code>{"file", "traversability"?, "allowed_ways"?}</code>. Lists the ways the graph planner will not route over: <code>{"blocked": [[way_id, reason], ...]}</code>.</p>
 <hr />
 <h2 id="sharing">Sharing</h2>
 <h3 id="get-apiqr-get-apiqrsvg"><code>GET /api/qr</code>, <code>GET /api/qr.svg</code></h3>
 <p><code>?lat=50.11&amp;lon=14.41[&amp;scale=12][&amp;download=1][&amp;caption=...]</code></p>
-<p>A QR code of the goal as PNG or SVG; the payload is <code>geo:&lt;lat&gt;,&lt;lon&gt;</code>, also sent in the <code>X-Geo-URI</code> header. <code>scale</code> is pixels per module. <code>caption</code> is the text under the code: absent = the payload, empty = none. <code>download=1</code> adds a <code>Content-Disposition</code> file name. <strong>400</strong>: missing or invalid coordinates.</p>
+<p>A QR code of the goal as PNG or SVG. The payload is <code>geo:&lt;lat&gt;,&lt;lon&gt;</code>, also sent in the <code>X-Geo-URI</code> header.</p>
+<ul>
+<li><code>scale</code>: pixels per module.</li>
+<li><code>caption</code>: the text under the code. Absent means the payload, empty means none.</li>
+<li><code>download=1</code>: adds a <code>Content-Disposition</code> file name.</li>
+</ul>
+<p><strong>400</strong>: missing or invalid coordinates.</p>
 <h3 id="post-apicreate_wormhole"><code>POST /api/create_wormhole</code></h3>
-<p>Body <code>{"gpx": "&lt;GPX text&gt;"}</code>. Starts <code>wormhole send</code> (the <a href="https://magic-wormhole.readthedocs.io/">magic-wormhole</a> CLI must be on <code>PATH</code>) and waits up to 15 s for the code. Returns <code>{"success": true, "code": "7-guitar-academy", "transfer_id": "&lt;uuid4&gt;"}</code>; the receiver runs <code>wormhole receive &lt;code&gt;</code>.</p>
-<p><strong>400</strong>: no <code>gpx</code>, or not a string. <strong>429</strong>: 4 transfers already running. <strong>500</strong>: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.</p>
+<p>Body <code>{"gpx": "&lt;GPX text&gt;"}</code>. Starts <code>wormhole send</code> and waits up to 15 s for the code. The <a href="https://magic-wormhole.readthedocs.io/">magic-wormhole</a> CLI must be on <code>PATH</code>. Returns <code>{"success": true, "code": "7-guitar-academy", "transfer_id": "&lt;uuid4&gt;"}</code>. The receiver runs <code>wormhole receive &lt;code&gt;</code>.</p>
+<ul>
+<li><strong>400</strong>: no <code>gpx</code>, or not a string.</li>
+<li><strong>429</strong>: 4 transfers already running.</li>
+<li><strong>500</strong>: the CLI failed to start, exited before printing a code (the error is its last output line), or no code came within 15 s.</li>
+</ul>
 <h3 id="post-apicancel_wormhole"><code>POST /api/cancel_wormhole</code></h3>
 <p>Body <code>{"transfer_id": "..."}</code>. Returns <code>{"success": true, "message": "Transfer cancelled"}</code>. <strong>400</strong>: no <code>transfer_id</code>, or not a string. <strong>404</strong>: unknown transfer.</p>
 <hr />
@@ -2885,6 +2965,8 @@
 <p><strong>400</strong>: unknown setting or invalid value; nothing is applied. <strong>500</strong>: applied but not saved.</p>
 <h3 id="delete-apitrackertrail"><code>DELETE /api/tracker/trail</code></h3>
 <p>Clears the robot trail kept on the tracker node. Returns <code>{"dropped": &lt;number of fixes&gt;}</code>.</p>
+<h3 id="socketio-telemetry-event">Socket.IO <code>telemetry</code> event</h3>
+<p>On connect the server emits <code>telemetry</code> with the full tracker state (<code>TrackerNode.snapshot()</code>), then only what changed at <code>--telemetry-rate</code>. It needs the access token, as HTTP requests do.</p>
 
 
 

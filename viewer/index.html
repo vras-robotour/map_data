@@ -1540,8 +1540,8 @@
 
 <h1 id="interactive-viewer">Interactive viewer</h1>
 <p><code>map_data_viewer</code> launches a local Flask web server with a Leaflet-based map UI.
-It lets you inspect and edit parsed features, view their OSM tags, draw manual annotations,
-and plan paths — without needing ROS 2.</p>
+It lets you inspect and edit parsed features, view their OpenStreetMap (OSM) tags, draw manual
+annotations, and plan paths — without needing ROS 2.</p>
 <div class="admonition tip">
 <p class="admonition-title">Live demo</p>
 <p>A read-only demo of the viewer (Buchlovice dataset) runs at
@@ -1557,14 +1557,14 @@ telemetry are disabled in static demo mode. Running <code>map_data_viewer</code>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>map_data_viewer<span class="w"> </span>--data-dir<span class="w"> </span>/path/to/data<span class="w"> </span>--port<span class="w"> </span><span class="m">8080</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># Standalone Python environment:</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>python<span class="w"> </span>-m<span class="w"> </span>map_data.viewer.app<span class="w"> </span>--data-dir<span class="w"> </span>./data
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>map_data.viewer.app<span class="w"> </span>--data-dir<span class="w"> </span>./data
 </span></code></pre></div>
 <p>Then open <code>http://127.0.0.1:5000</code> in a browser.</p>
 <div class="admonition warning">
 <p class="admonition-title">Trusted networks only</p>
-<p>By default the viewer has no authentication and its API can read and write files in
-the data directory. Keep the default <code>--host 127.0.0.1</code>; only bind to other interfaces
-(such as <code>--host 0.0.0.0</code>) on networks where you trust every machine, and see
+<p>Keep the default <code>--host 127.0.0.1</code>. By default the viewer has no authentication, and its
+API can read and write files in the data directory. Only bind to other interfaces (such as
+<code>--host 0.0.0.0</code>) on networks where you trust every machine. See
 <a href="#deployment-security">Deployment security</a> below for options to lock it down further.</p>
 </div>
 <h3 id="command-line-flags">Command-line flags</h3>
@@ -1607,17 +1607,21 @@ the data directory. Keep the default <code>--host 127.0.0.1</code>; only bind to
 <h3 id="api-error-handling-and-file-safety">API error handling and file safety</h3>
 <ul>
 <li><strong>JSON error format:</strong> All API error responses return JSON <code>{"error": "&lt;message&gt;"}</code> with the corresponding HTTP status code.</li>
-<li><strong>No file overwriting:</strong> Map uploads (<code>/api/upload_mapdata</code>, <code>/api/upload_gpx</code>) and OSM area fetching (<code>/api/fetch_area</code>) never overwrite an existing <code>.mapdata</code> file. If a file with that name already exists in the data directory, a numerical suffix (<code>_1</code>, <code>_2</code>, etc.) is appended automatically. The finished map is hard-linked into place, so a file another process wrote under that name in the meantime is kept too.</li>
-<li><strong>Corrupt annotation store recovery:</strong> If an annotation sidecar file (<code>&lt;stem&gt;.annotations.json</code>) cannot be loaded (due to corruption or invalid JSON), it is moved aside to <code>&lt;path&gt;.corrupt-&lt;timestamp&gt;</code> and answered with HTTP <code>409 Conflict</code>, preserving the damaged file for recovery without losing edits.</li>
+<li><strong>No file overwriting:</strong> Map uploads (<code>/api/upload_mapdata</code>, <code>/api/upload_gpx</code>) and OSM area fetching (<code>/api/fetch_area</code>) never overwrite an existing <code>.mapdata</code> file. If a file with that name already exists in the data directory, a numerical suffix (<code>_1</code>, <code>_2</code>, etc.) is appended automatically. This also holds if another process writes a file under that name while the map is being built, because the finished map is hard-linked into place.</li>
+<li><strong>Corrupt annotation store recovery:</strong> If an annotation store (<code>&lt;stem&gt;.annotations.json</code>) cannot be loaded because it is corrupt or invalid JSON, the viewer moves it aside to <code>&lt;path&gt;.corrupt-&lt;timestamp&gt;</code> and answers with HTTP <code>409 Conflict</code>. The damaged file is preserved for recovery, so its edits are not lost.</li>
 </ul>
 <h3 id="deployment-security">Deployment security</h3>
-<p>The viewer binds to <code>127.0.0.1</code> (loopback only) by default, rejects file paths that attempt
-directory traversal outside the data directory, and avoids deserializing untrusted data.
-When bound to any other address (e.g. <code>--host 0.0.0.0</code>) without <code>MAP_DATA_ACCESS_TOKEN</code>,
-the viewer uses a token kept in <code>~/.config/map_data/access_token</code> (<code>$XDG_CONFIG_HOME</code>
-respected; created with mode 0600 on first start) and logs the
-<code>http://&lt;host&gt;:&lt;port&gt;/?access_token=&lt;token&gt;</code> URL to open. The token stays the same across
-restarts; delete the file to issue a new one.</p>
+<p>The viewer:</p>
+<ul>
+<li>binds only to loopback (<code>127.0.0.1</code>) by default;</li>
+<li>rejects file paths that attempt directory traversal outside the data directory;</li>
+<li>avoids deserializing untrusted data.</li>
+</ul>
+<p>When bound to any other address (e.g. <code>--host 0.0.0.0</code>) without <code>MAP_DATA_ACCESS_TOKEN</code>,
+the viewer uses a token kept in <code>~/.config/map_data/access_token</code> and logs the
+<code>http://&lt;host&gt;:&lt;port&gt;/?access_token=&lt;token&gt;</code> URL to open. The file is created with mode 0600
+on first start, and <code>$XDG_CONFIG_HOME</code> is respected. The token stays the same across
+restarts. Delete the file to issue a new one.</p>
 <p>Two environment variables provide access control:</p>
 <table>
 <thead>
@@ -1631,7 +1635,7 @@ restarts; delete the file to issue a new one.</p>
 <tr>
 <td><code>MAP_DATA_ACCESS_TOKEN</code></td>
 <td>unset: no auth on loopback, the token file otherwise</td>
-<td>When set, every HTTP request and Socket.IO connection must supply this token, or it is rejected with <code>401</code>.</td>
+<td>When set, every HTTP request must supply this token or is rejected with <code>401</code>. A Socket.IO connection without it is refused (<code>connect_error</code>).</td>
 </tr>
 <tr>
 <td><code>MAP_DATA_CORS_ORIGINS</code></td>
@@ -1646,11 +1650,12 @@ restarts; delete the file to issue a new one.</p>
 <li>Query parameter: <code>http://host:5000/?access_token=&lt;token&gt;</code>. The viewer sets the cookie and redirects to the same URL without the token.</li>
 <li>Cookie: <code>map_data_access_token</code>, set automatically when authenticating via the query parameter above.</li>
 </ul>
-<p><strong>CSRF protection:</strong> state-changing requests (<code>POST</code>/<code>PUT</code>/<code>DELETE</code>) must carry an
-<code>X-Requested-With</code> header (any value) or the <code>X-Access-Token</code> header, with or without a
-token configured; otherwise they are rejected with <code>403</code>. The viewer's frontend attaches
-the header automatically; scripts add it, e.g. <code>curl -H 'X-Requested-With: curl'</code>.
-Uploads are capped at 100 MB, JSON bodies at 10 MB.</p>
+<p><strong>Cross-Site Request Forgery (CSRF) protection:</strong> state-changing requests
+(<code>POST</code>/<code>PUT</code>/<code>DELETE</code>) must carry an <code>X-Requested-With</code> header (any value) or the
+<code>X-Access-Token</code> header, whether or not a token is configured. Otherwise they are rejected
+with <code>403</code>. The viewer's frontend attaches the header automatically. Scripts must add it,
+e.g. <code>curl -H 'X-Requested-With: curl'</code>.</p>
+<p><strong>Size limits:</strong> uploads are capped at 100 MB, JSON bodies at 10 MB.</p>
 <p><strong><code>MAP_DATA_CORS_ORIGINS</code></strong> sets Socket.IO's allowed origins. Left unset, only the request's
 own origin is accepted. Set to a comma-separated list of origins or <code>*</code> to widen access.</p>
 <p>Example hardened deployment:</p>
@@ -1659,15 +1664,16 @@ own origin is accepted. Set to a comma-separated list of origins or <code>*</cod
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>map_data_viewer<span class="w"> </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0<span class="w"> </span>--data-dir<span class="w"> </span>/path/to/data
 </span></code></pre></div>
 <h3 id="base-layers">Base layers</h3>
-<p>The layer control (bottom left) switches between OpenStreetMap and Esri satellite imagery; neither needs an API key. The choice is remembered in the browser.</p>
+<p>The layer control (bottom left) switches between OpenStreetMap and Esri satellite imagery. Neither needs an API key. The choice is remembered in the browser.</p>
 <h2 id="loading-map-data">Loading map data</h2>
-<p>The file selector lists the <code>.mapdata</code> files in the data directory; opening one needs no network access except for the base layer tiles.</p>
+<p>The file selector lists the <code>.mapdata</code> files in the data directory. Opening one needs no network access except for the base layer tiles.</p>
 <p>New maps come from:</p>
 <ul>
 <li><strong>GPX import</strong> (<code>G</code>, or the GPX button): uploads a track, downloads the OSM data around it and saves a new <code>.mapdata</code> (<code>/api/upload_gpx</code>).</li>
-<li><strong>Fetch area</strong>: downloads a drawn box of up to 25 km² in the background (<code>/api/fetch_area</code>).</li>
-<li><strong>Drag and drop</strong>: a <code>.mapdata</code> file is uploaded as is; a <code>.gpx</code> file builds a new map, or in Planner mode loads its points as waypoints.</li>
+<li><strong>Fetch area</strong>: downloads the OSM data for a box you draw, in the background (<code>/api/fetch_area</code>). The box plus its <code>grid_margin</code> (150 m by default on each side) may cover at most 25 km².</li>
+<li><strong>Drag and drop</strong>: a <code>.mapdata</code> file is uploaded as is. A <code>.gpx</code> file builds a new map; in Planner mode it instead loads its points as waypoints.</li>
 </ul>
+<p>Both the GPX and the Fetch area dialogs ask for the map name and have <strong>Advanced options</strong>: grid margin, obstacle radius and road/footway/barrier buffer widths (defaults from <code>config/planner_defaults.yaml</code>).</p>
 <p><code>.gpx</code> files in the data directory are not opened by the viewer.</p>
 <h2 id="modes">Modes</h2>
 <p>The viewer provides three modes via the tabs in the top-right corner:</p>
@@ -1693,6 +1699,9 @@ own origin is accepted. Set to a comma-separated list of origins or <code>*</cod
 </tr>
 </tbody>
 </table>
+<p>The top bar wraps onto more rows when the window is narrow; the status line keeps its own space
+(hover it for a message that does not fit). At 768 px and below (phones) the sidebar moves under
+the map and scrolls.</p>
 
 
 

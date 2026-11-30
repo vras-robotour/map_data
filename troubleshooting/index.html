@@ -1141,6 +1141,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tracker-tab-is-missing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tracker tab is missing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#viewer-shows-a-blank-map" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1743,6 +1754,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#tracker-tab-is-missing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tracker tab is missing
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#viewer-shows-a-blank-map" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1881,14 +1903,14 @@
 <h1 id="troubleshooting">Troubleshooting</h1>
 <h2 id="overpass-api-errors">Overpass API errors</h2>
 <h3 id="rate-limiting-http-429-404">Rate limiting (HTTP 429 / 404)</h3>
-<p>The Overpass API enforces per-IP rate limits. If a request is rejected, <code>map_data</code> automatically backs off and retries on an alternate endpoint. If you see repeated failures in the log:</p>
+<p>The Overpass API, a read-only OpenStreetMap (OSM) query service, enforces per-IP rate limits. If a request is rejected, <code>map_data</code> automatically backs off and retries on an alternate endpoint. If you see repeated failures in the log:</p>
 <ul>
 <li>Wait a few minutes before retrying.</li>
 <li>Avoid running multiple <code>create_mapdata</code> calls in parallel.</li>
 <li>Consider hosting a local <a href="https://wiki.openstreetmap.org/wiki/Overpass_API/Installation">Overpass API instance</a> for high-volume use.</li>
 </ul>
 <h3 id="query-timeout-http-504">Query timeout (HTTP 504)</h3>
-<p>Overpass imposes a default query timeout. Very large bounding boxes (many kilometers across) may exceed it. Reduce the query area by using a shorter GPX route or decreasing <code>grid_margin</code> in <code>config/planner_defaults.yaml</code>.</p>
+<p>Reduce the query area by using a shorter GPX route or decreasing <code>grid_margin</code> in <code>config/planner_defaults.yaml</code>. Overpass imposes a default query timeout, and very large bounding boxes (many kilometers across) may exceed it.</p>
 <h3 id="no-features-returned">No features returned</h3>
 <p>If <code>md.footways_list</code> or <code>md.roads_list</code> is empty after <code>run_all()</code>, the bounding box may be in an area with sparse OSM coverage. Verify the coverage on <a href="https://www.openstreetmap.org">openstreetmap.org</a> before debugging the code.</p>
 <hr />
@@ -1908,7 +1930,7 @@
 <h3 id="replanpathreplan-returns-none"><code>ReplanPath.replan()</code> returns <code>None</code></h3>
 <p><code>ReplanPath.replan()</code> returns <code>None</code> and sets <code>failure_reason</code>:</p>
 <ul>
-<li><strong><code>start_blocked</code> / <code>goal_blocked</code>:</strong> the start or goal lies inside an obstacle with no free cell within 2 m. Move the point or reduce <code>inflate_obstacles</code>.</li>
+<li><strong><code>start_blocked</code> / <code>goal_blocked</code>:</strong> the start or goal lies inside an obstacle with no free cell within 2 m. Move the waypoint or reduce <code>inflate_obstacles</code>.</li>
 <li><strong><code>no_path</code>:</strong> No collision-free path exists between waypoints given the current obstacle inflation. Try reducing <code>inflate_obstacles</code> (for example from <code>0.25</code> to <code>0.1</code>), adjusting <code>cell_size</code>, or verifying in the viewer that barrier polygons do not completely block the route.</li>
 <li><strong><code>cancelled</code>:</strong> The planning request was cancelled via <code>cancel_replan_backend()</code> or an action goal cancellation.</li>
 </ul>
@@ -1917,38 +1939,52 @@
 <h3 id="flask-server-fails-to-start">Flask server fails to start</h3>
 <ul>
 <li>Check that port <code>5000</code> is not already in use: <code>lsof -i :5000</code>.</li>
-<li>If you see <code>ImportError: cannot import name 'rclpy'</code>, you are running the viewer from within a Python environment where ROS 2 packages are not sourced. The viewer itself does not require ROS 2 for Viewer and Planner modes. Run the viewer directly:</li>
 </ul>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>map_data_viewer<span class="w"> </span>--data-dir<span class="w"> </span>/path/to/data
-</span></code></pre></div>
+<h3 id="tracker-tab-is-missing">Tracker tab is missing</h3>
+<p>The tab appears only if <code>rclpy</code>, <code>nav2_msgs</code>, <code>diagnostic_msgs</code>, <code>tf2_ros</code> and <code>ros2_numpy</code> all import. Otherwise it is hidden silently. To fix it:</p>
+<ol>
+<li>Build <code>ros2_numpy</code> from source.</li>
+<li>Source the workspace (<code>source install/setup.bash</code>).</li>
+<li>Check the imports with <code>python3 -c "import rclpy, nav2_msgs.msg, diagnostic_msgs.msg, ros2_numpy, tf2_ros"</code>.</li>
+</ol>
 <h3 id="viewer-shows-a-blank-map">Viewer shows a blank map</h3>
 <p>The Leaflet tile layer requires internet access to load the OpenStreetMap basemap. The vector overlays (roads, footways, barriers) are served locally and will still appear. If the background is blank but features are visible, the tile server is unreachable from your network.</p>
 <h3 id="annotations-not-saving">Annotations not saving</h3>
-<p>Annotation files are written to <code>&lt;mapdata_filename&gt;.annotations.json</code> next to the <code>.mapdata</code> file. If that directory is read-only (such as inside a ROS 2 install prefix), saving fails. Run the viewer with <code>--data-dir</code> set to a writable directory, or copy the <code>.mapdata</code> file to a writable location first.</p>
+<p>The viewer saves edits to the annotation store (<code>&lt;stem&gt;.annotations.json</code>) next to the <code>.mapdata</code> file, for example <code>coords.annotations.json</code> for <code>coords.mapdata</code>. If that directory is read-only (such as inside a ROS 2 install prefix), saving fails. Run the viewer with <code>--data-dir</code> set to a writable directory, or copy the <code>.mapdata</code> file to a writable location first.</p>
 <hr />
 <h2 id="ros-2-node-errors">ROS 2 node errors</h2>
 <h3 id="create_mapdata-not-found"><code>create_mapdata</code> not found</h3>
 <p>The command is installed with the package. Standalone, <code>uv sync</code> or <code>pip install -e .</code> puts it on your <code>PATH</code>. In a ROS 2 workspace, create the workspace symlink for <code>map_data_interfaces</code> and build with <code>colcon</code>:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>bash<span class="w"> </span>scripts/setup_ws.sh
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>colcon<span class="w"> </span>build<span class="w"> </span>--packages-up-to<span class="w"> </span>map_data
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nb">source</span><span class="w"> </span>install/setup.bash
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bash<span class="w"> </span>scripts/setup_ws.sh
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>colcon<span class="w"> </span>build<span class="w"> </span>--packages-up-to<span class="w"> </span>map_data
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nb">source</span><span class="w"> </span>install/setup.bash
 </span></code></pre></div>
 <p>After sourcing, run <code>ros2 run map_data create_mapdata ...</code>.</p>
 <h3 id="osm_cloud-does-not-publish"><code>osm_cloud</code> does not publish</h3>
 <ol>
 <li>Check that a <code>.mapdata</code> file path is provided via the <code>mapdata_file</code> parameter or launch argument. If no input file is given, <code>osm_cloud</code> logs an error and idles.</li>
-<li>Verify the placement frames are available in <code>/tf_static</code>. The node transforms the point cloud into <code>local_frame</code>. Until that transform is available (<code>utm -&gt; local_frame</code> for <code>transform_mode: tf</code>, or <code>earth_frame -&gt; local_frame</code> for <code>geodetic</code>), the node logs <code>Failed to get ... transform</code> and publishes nothing. It picks up the transform as soon as it arrives on <code>/tf_static</code>.</li>
-<li>Confirm the grid topic (<code>osm_grid</code> or <code>grid</code>) is present using <code>ros2 topic list</code>.</li>
+<li>
+<p>Verify the placement frames are available in <code>/tf_static</code>. The node transforms the point cloud into <code>local_frame</code>, so it needs this transform:</p>
+<ul>
+<li><code>transform_mode: tf</code>: <code>utm -&gt; local_frame</code></li>
+<li><code>transform_mode: geodetic</code>: <code>earth_frame -&gt; local_frame</code></li>
+</ul>
+<p>Until the transform is available, the node logs <code>Failed to get ... transform</code> and publishes nothing. It picks up the transform as soon as it arrives on <code>/tf_static</code>.</p>
+</li>
+<li>
+<p>Confirm the grid topic (<code>osm_grid</code> or <code>grid</code>) is present using <code>ros2 topic list</code>.</p>
+</li>
 </ol>
 <h3 id="osm_cloud-publishes-an-empty-cloud"><code>osm_cloud</code> publishes an empty cloud</h3>
+<p>If you see transform warnings, ensure the Global Navigation Satellite System / Inertial Navigation System (GNSS/INS) unit has achieved a valid Real-Time Kinematic (RTK) or fusion fix.</p>
 <p>A Fixposition unit publishes <code>FP_ECEF -&gt; FP_ENU0</code> as all zeros until it has a fusion fix. In <code>transform_mode: geodetic</code>, an all-zero transform puts the origin at the center of the Earth (-6378 km altitude), collapsing the map into a meter-wide box.</p>
-<p>The node rejects all-zero transforms, waits for a valid transform on <code>/tf_static</code>, and logs an error without publishing if the grid is empty while the map contains ways. If you see transform warnings, ensure the GNSS/INS unit has achieved a valid RTK/fusion fix.</p>
+<p>The node rejects all-zero transforms and waits for a valid transform on <code>/tf_static</code>. If the grid is empty while the map contains ways, it logs an error and does not publish.</p>
 <hr />
 <h2 id="mapdata-file-issues">.mapdata file issues</h2>
 <h3 id="mapdataload-raises-valueerror-or-jsondecodeerror"><code>MapData.load()</code> raises <code>ValueError</code> or <code>JSONDecodeError</code></h3>
-<p>The file may be truncated or in an unsupported format such as pickle (not valid UTF-8 JSON, raising <code>ValueError</code>). Pickle files are not supported; regenerate the map with <code>create_mapdata -d -f &lt;file&gt;.gpx</code>.</p>
+<p>The file may be truncated, or in an unsupported format such as pickle. Regenerate the map with <code>create_mapdata -d -f &lt;file&gt;.gpx</code>. A pickle file is not valid UTF-8 JSON, so loading it raises <code>ValueError</code>.</p>
 <h3 id="utm-zone-boundary-warning">UTM zone boundary warning</h3>
-<p>If the log prints <code>Waypoints span multiple UTM zones (...)</code>, the map's bounding box crosses a UTM zone boundary. Path planning will still work, but geometry accuracy degrades near the boundary because all features are projected into a single UTM zone. For affected areas, consider splitting the route into segments that stay within one zone.</p>
+<p>If the log prints <code>Waypoints span multiple UTM zones (...)</code>, the map's bounding box crosses a Universal Transverse Mercator (UTM) zone boundary. Path planning still works, but geometry accuracy degrades near the boundary because all features are projected into a single UTM zone. For affected areas, consider splitting the route into segments that stay within one zone.</p>
 
 
 

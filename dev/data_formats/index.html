@@ -1811,7 +1811,8 @@
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">&quot;nodes_cache&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;&lt;node_id&gt;&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.1</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.5</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;tags&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}},</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">}</span>
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>format_version</code> is the schema version (<code>FORMAT_VERSION</code> in <code>map_data/utils/serialization.py</code>, <code>1</code>). A file without the key is read as version 0; a file with a newer version than the build knows raises <code>ValueError</code>. Every way key is optional on load; a missing key takes the <code>Way</code> default.</p>
+<p><code>format_version</code> is the schema version (<code>FORMAT_VERSION</code> in <code>map_data/utils/serialization.py</code>, <code>1</code>). A file without the key is read as version 0. A file with a newer version than the build knows raises <code>ValueError</code>.</p>
+<p>Every way key is optional on load. A missing key takes the <code>Way</code> default.</p>
 <p><code>MapData.load()</code> recomputes the node-based crossroads, so the saved <code>crossroads</code> list only matters for drawn-path intersections (<code>type=annotation_intersection</code>).</p>
 <h3 id="metadata-object"><code>metadata</code> object</h3>
 <table>
@@ -1826,7 +1827,7 @@
 <tr>
 <td><code>zone_number</code></td>
 <td>int</td>
-<td>UTM zone number</td>
+<td>Universal Transverse Mercator (UTM) zone number</td>
 </tr>
 <tr>
 <td><code>zone_letter</code></td>
@@ -1846,7 +1847,7 @@
 <tr>
 <td><code>min_lat</code> / <code>max_lat</code></td>
 <td>float</td>
-<td>WGS-84 latitude bounding box</td>
+<td>World Geodetic System 1984 (WGS-84) latitude bounding box</td>
 </tr>
 <tr>
 <td><code>min_long</code> / <code>max_long</code></td>
@@ -1873,7 +1874,7 @@
 <tr>
 <td><code>id</code></td>
 <td>int or str</td>
-<td>OSM way or node ID; negative for synthetic ways (drawn annotations, merged relation rings: <code>-(relation_id * 1000 + k)</code> for the k-th chain of a relation, stable across re-downloads), <code>"&lt;id&gt;:&lt;index&gt;"</code> for a split segment in an export</td>
+<td>OpenStreetMap (OSM) way or node ID; negative for synthetic ways (drawn annotations, merged relation rings, split segments in an export)</td>
 </tr>
 <tr>
 <td><code>is_area</code></td>
@@ -1893,21 +1894,24 @@
 <tr>
 <td><code>line</code></td>
 <td>str or null</td>
-<td>WKT geometry in UTM, 6 decimals. Roads, footways and open barrier lines are buffered <code>POLYGON</code>s</td>
+<td>Well-Known Text (WKT) geometry in UTM, 6 decimals. Roads, footways, open barrier lines and closed linear barriers (fence/wall rings) are buffered <code>POLYGON</code>s</td>
 </tr>
 <tr>
 <td><code>in_out</code></td>
 <td>str</td>
-<td><code>"outer"</code> or <code>"inner"</code> for multipolygon relation members, else <code>""</code></td>
+<td><code>"outer"</code> or <code>"inner"</code> for members of multipolygon and boundary relations, else <code>""</code></td>
 </tr>
 </tbody>
 </table>
+<p>A merged relation ring has the ID <code>-(relation_id * 1000 + k)</code> for the k-th chain of its relation. This ID is stable across re-downloads.</p>
 <h3 id="export">Export</h3>
-<p>The viewer's <strong>Export</strong> button downloads <code>&lt;stem&gt;.exported.mapdata</code>: the same schema with every annotation applied (<code>apply_store</code>). <strong>GeoJSON</strong> downloads the same merged map as <code>&lt;stem&gt;.geojson</code>, a <code>FeatureCollection</code> (<code>mapdata_to_geojson</code> in <code>map_data/viewer/helpers.py</code>) for QGIS or geojson.io. Nothing is written to the data directory.</p>
+<p>The viewer's <strong>Export</strong> button downloads <code>&lt;stem&gt;.exported.mapdata</code>: the same schema with every annotation applied (<code>apply_store</code>); a split segment becomes a way of its own with the next free negative ID and a <code>split_of</code> tag holding the original way ID, so the export can be uploaded and edited again. The graph planner joins loose ends of other negative-ID ways (drawn paths) to nearby edges, but not of <code>split_of</code> ways, so the split stays a split. <strong>GeoJSON</strong> downloads the same merged map as <code>&lt;stem&gt;.geojson</code>, a <code>FeatureCollection</code> (<code>mapdata_to_geojson</code> in <code>map_data/viewer/helpers.py</code>) for QGIS or geojson.io. Nothing is written to the data directory.</p>
 <hr />
 <h2 id="annotationsjson-sidecar-format"><code>.annotations.json</code> sidecar format</h2>
-<p><code>&lt;stem&gt;.annotations.json</code> next to the <code>.mapdata</code> file holds every viewer edit; the <code>.mapdata</code> file is never modified. <code>apply_store()</code> in <code>map_data/annotations.py</code> merges it; the viewer, <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code> load maps with it (<code>load_mapdata_with_annotations</code>).</p>
-<p>A store that exists but is not a readable JSON object raises <code>AnnotationStoreError</code> and is never overwritten; the viewer answers 409 and moves it aside to <code>&lt;path&gt;.corrupt-&lt;timestamp&gt;</code> (<code>quarantine_annotation_store</code>).</p>
+<p>The annotation store (<code>&lt;stem&gt;.annotations.json</code>) next to the <code>.mapdata</code> file holds every viewer edit. The <code>.mapdata</code> file is never modified.</p>
+<p><code>apply_store()</code> in <code>map_data/annotations.py</code> merges the store into the map. <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code> load maps with the store through <code>load_mapdata_with_annotations</code>. The viewer calls <code>apply_store</code> directly.</p>
+<p>If a store exists but is not a readable JSON object, <code>load_annotations</code> raises <code>AnnotationStoreError</code>, and the store is never overwritten. The viewer answers 409 and moves the store aside to <code>&lt;path&gt;.corrupt-&lt;timestamp&gt;</code> (<code>quarantine_annotation_store</code>).</p>
+<p>Outside the viewer, <code>load_mapdata_with_annotations</code> / <code>edit_mapdata</code> (used by <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code>) only log <code>Ignoring unreadable annotation store ...</code> and use the unedited map. Deletions, moves and drawn obstacles are not applied. Repair or remove the store before planning.</p>
 <h3 id="top-level-keys">Top-level keys</h3>
 <table>
 <thead>
@@ -1941,7 +1945,7 @@
 <tr>
 <td><code>tag_overrides</code></td>
 <td>object</td>
-<td>Replacement tags per way</td>
+<td>Tags merged over each way's OSM tags</td>
 </tr>
 <tr>
 <td><code>tag_override_meta</code></td>
@@ -1994,7 +1998,11 @@
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">&quot;properties&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span>
 </span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>id</code> is a uuid4. <code>type</code> is <code>"path"</code> (a drawn way: a road or footway, buffered by half its <code>width</code> property; <code>highway</code> defaults to <code>path</code>) or anything else, usually <code>"obstacle"</code> (a barrier).</p>
+<p><code>id</code> is a uuid4. <code>type</code> is one of:</p>
+<ul>
+<li><code>"path"</code>: a drawn way, a road or footway. It is buffered by half its <code>width</code> property (default 1.5 m). Its <code>highway</code> defaults to <code>path</code>.</li>
+<li>anything else, usually <code>"obstacle"</code>: a barrier, tagged <code>barrier=wall</code> unless its properties set <code>barrier</code>.</li>
+</ul>
 <h3 id="deleted_ways-list"><code>deleted_ways</code> list</h3>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">[</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">123456789</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;category&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;barrier&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;building&quot;</span><span class="p">}</span>
@@ -2003,7 +2011,7 @@
 <h3 id="hidden_ways-list"><code>hidden_ways</code> list</h3>
 <p>Same structure as <code>deleted_ways</code>, by original way ID. Hiding only affects rendering: export and planning still use hidden ways, and hiding adds no <code>change_log</code> entry.</p>
 <h3 id="tag_overrides-object"><code>tag_overrides</code> object</h3>
-<p>Keys are way IDs as strings; values are dicts of tag key-value pairs that replace the original OSM tags for that way:</p>
+<p>Keys are way IDs as strings. Values are dicts of tag key-value pairs, merged over the original OSM tags. A key in the override replaces that tag. A key missing from the override keeps its OSM value, so a tag cannot be removed:</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">&quot;987654321&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;highway&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;footway&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;surface&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;asphalt&quot;</span><span class="p">}</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">}</span>
@@ -2018,7 +2026,8 @@
 <p>A split made in the viewer detaches the segments. The segment after the split
 starts at its own copy of the split node, with a negative synthetic <code>id</code>. This
 means each end can be moved on its own, and the planner does not route across
-the split. Splits without an entry (older stores) keep sharing the node.
+the split.</p>
+<p>Splits without an entry (older stores) keep sharing the node.
 Undoing the split removes the entry and the position overrides of both ends.</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">[</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="p">{</span><span class="nt">&quot;way_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">123456789</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;node_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">9876543</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">-3</span><span class="p">}</span>
@@ -2027,7 +2036,7 @@ Undoing the split removes the entry and the position overrides of both ends.</p>
 <p>Positions of moved nodes, including detached ends, are also what the graph
 planner uses.</p>
 <h3 id="added_nodes-list"><code>added_nodes</code> list</h3>
-<p>Nodes inserted with the viewer's <em>add node</em> tool. <code>id</code> is negative, below every node ID of the map (an exported map carries negative ones too), and shared with the <code>detached_nodes</code> ID space (<code>next_synthetic_node_id</code>); the node goes after <code>after_node_id</code> in the way's node list.</p>
+<p>Nodes inserted with the viewer's <em>add node</em> tool. Each node goes after <code>after_node_id</code> in the way's node list. Its <code>id</code> is negative and below every node ID of the map, including the negative ones an exported map carries. The <code>id</code> shares the <code>detached_nodes</code> ID space (<code>next_synthetic_node_id</code>).</p>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">[</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="p">{</span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">-4</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;way_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">123456789</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;after_node_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">9876542</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lat&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">50.1236</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;lon&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">14.5681</span><span class="p">}</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="p">]</span>
@@ -2048,12 +2057,13 @@ planner uses.</p>
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A move applies to that way only. When the node is also used by another way, the merged map
-gives the moved way its own copy of the node under a fresh negative id (minted at merge time,
-not stored) and the other ways keep the original position, so the ways no longer join there.
-Ways that put the node within 0.5 m of each other keep sharing it; when all of them do, the
+gives the moved way its own copy of the node under a fresh negative id. That id is minted at
+merge time, not stored. The other ways keep the original position, so the ways no longer join
+there.</p>
+<p>Ways that put the node within 0.5 m of each other keep sharing it; when all of them do, the
 node simply moves. A move recorded on a way that no longer uses the node is ignored.</p>
-<p>A moved <strong>end</strong> node that lands within 5 m of another way is joined to it at merge time
-(<code>join_ways</code> in <code>map_data/annotations.py</code>): the junction, a node of that way or a new one on
+<p>A moved end node that lands within 5 m of another way is joined to it at merge time
+(<code>join_ways</code> in <code>map_data/annotations.py</code>). The junction, a node of that way or a new one on
 its edge, is put after the end in the way's node list. The stored position is not changed.</p>
 <h3 id="change_log-list"><code>change_log</code> list</h3>
 <p>The viewer's change list, in order. Each entry has a <code>type</code>, its key fields and <code>ts</code> (Unix time in seconds, float):</p>
@@ -2068,7 +2078,7 @@ its edge, is put after the end in the way's node list. The stored position is no
 </span></code></pre></div>
 <hr />
 <h2 id="gpx-waypoint-format">GPX waypoint format</h2>
-<p><code>MapData</code> reads GPX 1.1 files (<code>create_mapdata</code>, the viewer's GPX upload, <code>osm_cloud</code>'s <code>gpx_file</code> parameter). It reads <code>&lt;wpt&gt;</code> elements if the file has any; otherwise it falls back to track points (<code>&lt;trkpt&gt;</code>) from <code>&lt;trk&gt;</code> elements, and then to route points (<code>&lt;rtept&gt;</code>) from <code>&lt;rte&gt;</code> elements. Loading fails if none of the three are present.</p>
+<p><code>MapData</code> reads GPX 1.1 files (<code>create_mapdata</code>, the viewer's <strong>GPX</strong> upload, <code>osm_cloud</code>'s <code>gpx_file</code> parameter). It reads <code>&lt;wpt&gt;</code> elements if the file has any. Otherwise it falls back to track points (<code>&lt;trkpt&gt;</code>) from <code>&lt;trk&gt;</code> elements, and then to route points (<code>&lt;rtept&gt;</code>) from <code>&lt;rte&gt;</code> elements. Loading fails if none of the three are present.</p>
 <div class="language-xml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="cp">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nt">&lt;gpx</span><span class="w"> </span><span class="na">xmlns=</span><span class="s">&quot;http://www.topografix.com/GPX/1/1&quot;</span><span class="w"> </span><span class="na">version=</span><span class="s">&quot;1.1&quot;</span><span class="w"> </span><span class="na">creator=</span><span class="s">&quot;MapData Planner&quot;</span><span class="nt">&gt;</span>
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span><span class="nt">&lt;wpt</span><span class="w"> </span><span class="na">lat=</span><span class="s">&quot;50.1234&quot;</span><span class="w"> </span><span class="na">lon=</span><span class="s">&quot;14.5678&quot;</span><span class="nt">&gt;&lt;/wpt&gt;</span>

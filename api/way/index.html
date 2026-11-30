@@ -1458,7 +1458,7 @@
 
 
 <h1 id="way">Way</h1>
-<p><code>Way</code> objects are created by <code>MapData.run_parse()</code>. Geometry is in the UTM zone of the parent <code>MapData</code>; convert a point with <code>utm.to_latlon(x, y, md.zone_number, md.zone_letter)</code>.</p>
+<p><code>MapData.run_parse()</code> creates <code>Way</code> objects. Geometry is in the Universal Transverse Mercator (UTM) zone of the parent <code>MapData</code>. Convert a point with <code>utm.to_latlon(x, y, md.zone_number, md.zone_letter)</code>.</p>
 
 
 <div class="doc doc-object doc-class">
@@ -1605,7 +1605,7 @@ value not listed in <em>not_tags</em>.</p>
 
     <div class="doc doc-contents ">
 
-        <p><code>highway</code> in :data:<code>FOOTWAY_VALUES</code>.</p>
+        <p><code>highway</code> in <code>FOOTWAY_VALUES</code>.</p>
 
 
     </div>
@@ -1623,7 +1623,7 @@ value not listed in <em>not_tags</em>.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Any <code>highway</code> value not in :data:<code>FOOTWAY_VALUES</code>.</p>
+        <p>Any <code>highway</code> value not in <code>FOOTWAY_VALUES</code>.</p>
 
 
     </div>

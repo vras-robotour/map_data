@@ -679,6 +679,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#editing-ways-and-annotations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editing ways and annotations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#layers-panel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1470,6 +1481,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#editing-ways-and-annotations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Editing ways and annotations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#layers-panel" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1566,7 +1588,7 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 <tr>
 <td><strong>VIEW</strong></td>
 <td style="text-align: center;"><code>v</code></td>
-<td>Inspect map features. Click any object to view its OSM tags and properties in the sidebar</td>
+<td>Inspect map features. Click any object to view its OpenStreetMap (OSM) tags and properties in the sidebar</td>
 </tr>
 <tr>
 <td><strong>EDIT</strong></td>
@@ -1591,7 +1613,7 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 <tr>
 <td><strong>FETCH</strong></td>
 <td style="text-align: center;"><code>f</code></td>
-<td>Draw a bounding box to download and parse a new OSM area (up to 25 km²)</td>
+<td>Draw a bounding box to download and parse a new OSM area (up to 25 km² including the grid margin)</td>
 </tr>
 <tr>
 <td><strong>GPX</strong></td>
@@ -1606,7 +1628,8 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 </tbody>
 </table>
 <h3 id="keyboard-shortcuts">Keyboard shortcuts</h3>
-<p>Keyboard shortcuts operate when not typing into input fields or modals (and mutating actions are disabled in the read-only demo):</p>
+<p>Keyboard shortcuts work while you are not typing into an input field or modal. Mutating
+actions are disabled in the read-only demo.</p>
 <table>
 <thead>
 <tr>
@@ -1617,27 +1640,27 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 <tbody>
 <tr>
 <td><code>v</code></td>
-<td>Switch to View mode</td>
+<td>Switch to the <strong>VIEW</strong> tool</td>
 </tr>
 <tr>
 <td><code>e</code></td>
-<td>Switch to Edit mode</td>
+<td>Switch to the <strong>EDIT</strong> tool</td>
 </tr>
 <tr>
 <td><code>a</code></td>
-<td>Add obstacle annotation mode</td>
+<td>Switch to the <strong>+ OBS</strong> tool (add obstacle annotation)</td>
 </tr>
 <tr>
 <td><code>p</code></td>
-<td>Add path annotation mode</td>
+<td>Switch to the <strong>+ PATH</strong> tool (add path annotation)</td>
 </tr>
 <tr>
 <td><code>d</code></td>
-<td>Delete mode</td>
+<td>Switch to the <strong>DEL</strong> tool</td>
 </tr>
 <tr>
 <td><code>f</code></td>
-<td>Fetch OSM area mode</td>
+<td>Switch to the <strong>FETCH</strong> tool (fetch OSM area)</td>
 </tr>
 <tr>
 <td><code>g</code></td>
@@ -1645,19 +1668,19 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 </tr>
 <tr>
 <td><code>n</code></td>
-<td>Toggle display of way vertices (in View mode)</td>
+<td>Toggle display of way vertices (<strong>VIEW</strong> tool)</td>
 </tr>
 <tr>
 <td><code>h</code></td>
-<td>Hide or unhide currently selected way (in View mode)</td>
+<td>Hide or unhide currently selected way (<strong>VIEW</strong> tool)</td>
 </tr>
 <tr>
 <td><code>Escape</code></td>
-<td>Deselect current selection, or return to View mode</td>
+<td>Deselect current selection, or return to the <strong>VIEW</strong> tool</td>
 </tr>
 <tr>
 <td><code>Delete</code> / <code>Backspace</code></td>
-<td>Delete selected annotation (Edit mode), or selected node/way (View mode)</td>
+<td>Delete selected annotation (<strong>EDIT</strong> tool), or selected node/way (<strong>VIEW</strong> tool)</td>
 </tr>
 <tr>
 <td><code>Ctrl+Z</code> / <code>Cmd+Z</code></td>
@@ -1669,6 +1692,45 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 </tr>
 </tbody>
 </table>
+<h2 id="editing-ways-and-annotations">Editing ways and annotations</h2>
+<p>With <strong>EDIT</strong> active:</p>
+<ul>
+<li>Click a road, footway or barrier to load its nodes. Drag a node to move it, drag a midpoint
+  handle to insert a node, or drag the way's body to move the whole way.</li>
+<li>Press on an annotation to select it, then drag to move it. Its vertex and midpoint handles
+  move and insert vertices, as they do for ways.</li>
+</ul>
+<p>With <strong>VIEW</strong> active, right-click opens a context menu:</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Entries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Way</td>
+<td><strong>Show / Hide Nodes</strong>, <strong>Edit Properties</strong> (edit its tags), <strong>Hide Object</strong> (or <strong>Show Object</strong>), <strong>Delete Object</strong></td>
+</tr>
+<tr>
+<td>Node (shown with <strong>Show Nodes</strong> or <code>n</code>)</td>
+<td><strong>Split Way</strong> (interior nodes of roads, footways and open barriers), <strong>Delete Node</strong></td>
+</tr>
+<tr>
+<td>Annotation</td>
+<td><strong>Edit Properties</strong>, <strong>Delete Annotation</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Drawing a new obstacle or path opens the <strong>New Annotation</strong> dialog. It asks for:</p>
+<ul>
+<li>the type;</li>
+<li>a barrier type (obstacle), or a highway type and width (path);</li>
+<li>any extra properties.</li>
+</ul>
+<p>While drawing with <strong>+ PATH</strong>, the cursor snaps to existing roads, footways, barriers and
+annotations.</p>
 <h2 id="layers-panel">Layers panel</h2>
 <p>The sidebar <strong>Layers</strong> panel toggles visibility for each feature category:</p>
 <table>
@@ -1717,29 +1779,34 @@ and edit parsed map features, manage layer visibility, and draw manual annotatio
 </tr>
 </tbody>
 </table>
-<p>A base-layer switcher in the bottom-left corner of the map toggles between standard
+<p>A search box at the top filters the map to ways whose ID or tag values (such as the name) match,
+and annotations whose ID, type or properties match. Roads, Footways and Barriers expand into one
+checkbox per <code>highway</code> / <code>barrier</code> value, with feature counts.</p>
+<p>The layer control in the bottom-left corner of the map switches the base layer between standard
 <strong>OpenStreetMap</strong> tiles and <strong>Satellite</strong> imagery (Esri World Imagery). The choice is
-preserved across sessions.</p>
+remembered in the browser.</p>
 <h2 id="properties-panel">Properties panel</h2>
-<p>Clicking any feature in <strong>VIEW</strong> mode opens its properties in the sidebar, displaying
+<p>With <strong>VIEW</strong> active, clicking any feature opens its properties in the sidebar, displaying
 its OSM tags, category, and geometry. When inspecting individual nodes, copy buttons next
 to latitude and longitude copy coordinates to the clipboard.</p>
 <h2 id="annotation-panels">Annotation panels</h2>
 <p>Three collapsible panels track manual edits:</p>
 <ul>
 <li><strong>Annotations</strong> — list of drawn obstacles and paths. Revert buttons restore individual geometries.</li>
-<li><strong>Changes</strong> — features modified since load (tag edits, node moves, splits, additions, deletions). Each entry supports revert; <code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code> undo and redo edits sequentially.</li>
+<li><strong>Changes</strong> — features modified since load (tag edits, node moves, splits, additions, deletions). Each entry supports revert. <code>Ctrl+Z</code> / <code>Ctrl+Shift+Z</code> undo and redo edits sequentially.</li>
 <li><strong>Hidden</strong> — features hidden from the map via the context menu or <code>h</code> key.</li>
 </ul>
+<p>Incremental edits are automatically saved to the annotation store (<code>&lt;stem&gt;.annotations.json</code>)
+in the data directory.</p>
 <h3 id="exporting-edited-map-data">Exporting edited map data</h3>
 <ul>
-<li><strong>Export button:</strong> Downloads the fully merged map (with all annotations, node moves, splits, and deletions applied) as a downloadable <code>&lt;stem&gt;.exported.mapdata</code> file. It does not overwrite the source <code>.mapdata</code> file on disk.</li>
-<li><strong>GeoJSON button:</strong> Downloads the merged map as a <code>.geojson</code> file for inspection in GIS tools (such as QGIS).</li>
+<li><strong>Export button:</strong> Downloads the fully merged map as <code>&lt;stem&gt;.exported.mapdata</code>, with all annotations, node moves, splits, and deletions applied. It does not overwrite the source <code>.mapdata</code> file on disk.</li>
+<li><strong>GeoJSON button:</strong> Downloads the merged map as a <code>.geojson</code> file for inspection in geographic information system (GIS) tools such as QGIS.</li>
 </ul>
-<p>Incremental edits are automatically saved to <code>&lt;stem&gt;.annotations.json</code> in the data directory.</p>
 <hr />
 <h2 id="programmatic-annotations">Programmatic annotations</h2>
-<p><code>map_data.edits.annotation_store</code> opens a store for editing and writes it back atomically (see <a href="../dev/data_formats/#annotationsjson-sidecar-format">Data formats</a> for the schema). Its lock is per process, so do not edit a map the viewer is editing at the same time.</p>
+<p><code>map_data.edits.annotation_store</code> opens a store for editing and writes it back atomically. See <a href="../dev/data_formats/#annotationsjson-sidecar-format">Data formats</a> for the schema.</p>
+<p>Do not edit a map from a script while the viewer is editing it, because the store's lock is per process.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotation_path_for</span>

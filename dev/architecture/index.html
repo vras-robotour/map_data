@@ -1945,13 +1945,13 @@
 
 <hr />
 <h2 id="mapdata">MapData</h2>
-<p><code>MapData</code> (<code>map_data/map_data.py</code>) is the central data class. It takes a <code>.gpx</code> file (waypoints or a track) or a UTM coordinate array, downloads the OSM data around it and parses it into <code>Way</code> lists.</p>
+<p><code>MapData</code> (<code>map_data/map_data.py</code>) is the central data class. It takes a <code>.gpx</code> file (waypoints or a track) or a Universal Transverse Mercator (UTM) coordinate array. It downloads the OpenStreetMap (OSM) data around it and parses it into <code>Way</code> lists.</p>
 <p><strong>Bounding box.</strong> The waypoints' axis-aligned UTM bounding box, expanded by <code>grid_margin</code> (default 150 m, <code>config/planner_defaults.yaml</code>) on every side. <code>MapData(..., grid_margin=...)</code> overrides it.</p>
-<p><strong>Overpass query.</strong> <code>run_queries()</code> sends one union query for the box: every way, its nodes, the relations that reference it, and every node. Nothing is filtered server-side; <code>run_parse()</code> classifies client-side. <code>OverpassClient</code> (<code>map_data/utils/overpass.py</code>) rotates endpoints, retries, and rejects error bodies.</p>
+<p><strong>Overpass query.</strong> <code>run_queries()</code> sends one union query for the box to the Overpass API (a read-only OSM query service). It asks for every way in the box, the ways' nodes, the relations that reference those ways, and every node in the box. Nothing is filtered server-side; <code>run_parse()</code> classifies client-side. <code>OverpassClient</code> (<code>map_data/utils/overpass.py</code>) rotates endpoints, retries, and rejects error bodies.</p>
 <p><strong>Parsing.</strong> <code>run_parse()</code>:</p>
 <ol>
 <li><code>parse_osm_ways</code> builds a <code>Way</code> per OSM way (closed ways become polygons, except linear barriers such as fences and walls).</li>
-<li><code>parse_osm_rels</code> merges multipolygon relation members into rings, stamps the relation's tags onto untagged outers and subtracts inner rings.</li>
+<li><code>parse_osm_rels</code> merges multipolygon and boundary relation members into rings, stamps the relation's tags onto untagged outers and subtracts inner rings.</li>
 <li><code>parse_osm_nodes</code> turns standalone obstacle nodes into circles.</li>
 <li><code>separate_ways</code> sorts ways into roads, footways and barriers (see <a href="../tag_configuration/">Tag configuration</a>).</li>
 <li><code>parse_intersections</code> adds a crossroad wherever a footway/road node branches.</li>
@@ -2008,9 +2008,16 @@
 </tr>
 </tbody>
 </table>
-<p><strong>OSM cache.</strong> The raw Overpass response is saved as <code>&lt;stem&gt;.osm_cache.json</code> next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and it is younger than 30 days (<code>OSM_CACHE_MAX_AGE</code>). <code>run_queries()</code> uses it by default (the viewer's fetch and GPX upload); <code>run_all()</code> bypasses it, and <code>create_mapdata</code> uses it only with <code>--cache</code>.</p>
+<p><strong>OSM cache.</strong> The raw Overpass response is saved as <code>&lt;stem&gt;.osm_cache.json</code> next to the source GPX. It is reused when the hash of the query (which contains the bounding box) matches and the file is younger than 30 days (<code>OSM_CACHE_MAX_AGE</code>). Callers use it as follows:</p>
+<ul>
+<li><code>run_queries()</code> uses it by default. This covers <code>osm_cloud</code> with <code>download</code> and the viewer's <strong>GPX</strong> upload, which keeps the cache beside the new map.</li>
+<li>The viewer's <strong>FETCH</strong> tool has no source file and never caches.</li>
+<li><code>run_all()</code> bypasses it.</li>
+<li><code>create_mapdata</code> uses it only with <code>--cache</code>.</li>
+</ul>
 <p><strong>Serialization.</strong> <code>MapData.save()</code> writes JSON (<code>.mapdata</code>) atomically; <code>MapData.load()</code> reads it and recomputes the node-based crossroads. See <a href="../data_formats/">Data formats</a>.</p>
 <p><strong>Traversability.</strong> <code>MapData.apply_traversability(rules)</code> removes the roads and footways the <a href="../../planning/#traversability-rules">traversability rules</a> refuse and recomputes the crossroads. It runs at load time (<code>load_mapdata_with_annotations</code>), not at parse time, so the <code>.mapdata</code> file keeps the full OSM classification.</p>
+<p>The viewer does not call it, so refused ways stay visible on the map. It passes the rules to <code>plan_route</code> instead, and the graph and grid planners apply them on each plan.</p>
 <hr />
 <h2 id="way-objects">Way objects</h2>
 <p>Every OSM feature is a <code>Way</code> (<code>map_data/utils/way.py</code>):</p>
@@ -2024,18 +2031,30 @@
 </ul>
 <hr />
 <h2 id="annotations-and-edits">Annotations and edits</h2>
-<p>Viewer edits live in <code>&lt;stem&gt;.annotations.json</code> next to the <code>.mapdata</code> file, which is never modified.</p>
+<p>Viewer edits live in the annotation store (<code>&lt;stem&gt;.annotations.json</code>) next to the <code>.mapdata</code> file, which is never modified.</p>
 <ul>
-<li><code>map_data/edits.py</code>: the annotation store (load, quarantine of an unreadable store, the locked <code>annotation_store()</code> context manager) and the way-edit pipeline that rebuilds a way's <code>nodes</code> and <code>line</code> from deleted, moved, added and split nodes.</li>
-<li><code>map_data/annotations.py</code>: <code>apply_store(md, store)</code> merges a store into a <code>MapData</code> (way edits, tag overrides, drawn paths and obstacles, <code>join_ways</code>). <code>load_mapdata_with_annotations()</code> loads a map, merges its store and applies the traversability rules in one call; <code>edit_mapdata()</code> does the same for an already loaded map. The viewer, <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code> all use it, so they see the same map.</li>
+<li><code>map_data/edits.py</code>: the annotation store (load, quarantine of an unreadable store, the locked <code>annotation_store()</code> context manager). It also holds the way-edit pipeline, which rebuilds a way's <code>nodes</code> and <code>line</code> from deleted, moved, added and split nodes.</li>
+<li><code>map_data/annotations.py</code>:<ul>
+<li><code>apply_store(md, store)</code> merges a store into a <code>MapData</code> (way edits, tag overrides, drawn paths and obstacles, <code>join_ways</code>).</li>
+<li><code>load_mapdata_with_annotations()</code> loads a map, merges its store and applies the traversability rules in one call, recomputing the crossroads once at the end. <code>edit_mapdata()</code> does the same for an already loaded map. <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code> load maps through these two.</li>
+<li>The viewer merges with <code>apply_store</code> instead (cached, <code>routes/common.py:get_merged_mapdata</code>) and passes the rules to <code>plan_route</code>. It plans on the same network but still displays refused ways.</li>
 </ul>
-<p><code>join_ways</code> gives ways that meet without a shared node ID a junction node: a drawn path's loose end or a moved end node within <code>JOIN_DISTANCE_M</code> (5 m) of another way, and every crossing of a drawn path.</p>
+</li>
+</ul>
+<p><code>join_ways</code> gives a junction node to ways that meet without sharing a node ID:</p>
+<ul>
+<li>a drawn path's loose end within <code>JOIN_DISTANCE_M</code> (5 m) of another way;</li>
+<li>a moved end node within <code>JOIN_DISTANCE_M</code> of another way;</li>
+<li>every crossing of a drawn path.</li>
+</ul>
 <hr />
 <h2 id="pathsolvers">Pathsolvers</h2>
-<p><code>map_data/pathsolver/route.py</code> is the shared entry point: <code>plan_route(md, points_latlon, algorithm=...)</code> validates the request, runs the graph or grid planner and returns a <code>RouteResult</code>, or raises <code>RoutePlanningError</code> with a machine-readable <code>reason</code>. The viewer, <code>map_data_plan</code> and <code>route_planner</code> all call it.</p>
+<p><code>map_data/pathsolver/route.py</code> is the shared entry point. <code>plan_route(md, points_latlon, algorithm=...)</code> validates the request and runs the graph or grid planner. It returns a <code>RouteResult</code>, or raises <code>RoutePlanningError</code> with a machine-readable <code>reason</code>. The viewer, <code>map_data_plan</code> and <code>route_planner</code> all call it.</p>
 <h3 id="graphplanner">GraphPlanner</h3>
 <p><code>map_data/pathsolver/graph_planner.py</code></p>
-<p>A* over the OSM way network (<code>footway</code> and/or <code>road</code>). Ways connect by shared node ID. An edge weighs <code>length × (1 + way cost + rule cost)</code> (see <a href="../planner_config/">Planner configuration</a>); reported lengths stay geometric. Waypoints snap to the nearest edge through an STRtree, except that a waypoint whose nearest edge is on an isolated fragment takes an edge up to <code>MAX_SNAP_DETOUR</code> (5 m) farther on a connected component that every waypoint reaches (components are labelled once per graph build); a waypoint farther than <code>max_snap_distance</code> fails with <code>snap_too_far</code>. Open pedestrian areas (<code>WalkableArea</code>, <code>walkable_area.py</code>) are crossed through a visibility graph instead of walked around their rim.</p>
+<p>A* over the OSM way network (<code>footway</code> and/or <code>road</code>). Ways connect by shared node ID. An edge weighs <code>length × (1 + way cost + rule cost)</code> (see <a href="../planner_config/">Planner configuration</a>). Reported lengths stay geometric.</p>
+<p>Waypoints snap to the nearest edge through Shapely's Sort-Tile-Recursive tree (STRtree), a spatial index. If a waypoint's nearest edge is on an isolated fragment, it can instead take an edge up to <code>MAX_SNAP_DETOUR</code> (5 m) farther away, on a connected component that every waypoint reaches. Components are labelled once per graph build. A waypoint farther than <code>max_snap_distance</code> fails with <code>snap_too_far</code>.</p>
+<p>Open pedestrian areas (<code>WalkableArea</code>, <code>walkable_area.py</code>) are crossed through a visibility graph instead of walked around their rim.</p>
 <h3 id="replanpath">ReplanPath</h3>
 <p><code>map_data/pathsolver/replan.py</code></p>
 <p>Cost-grid planning over a box around the waypoints:</p>
@@ -2075,7 +2094,13 @@
 </tr>
 </tbody>
 </table>
-<p><code>replan()</code> plans each leg between consecutive waypoints. A straight leg that hits no obstacle is kept. Otherwise blocked ends are moved to the nearest free cell within <code>SNAP_RADIUS_M</code> (2 m), and the leg fails fast when start and goal lie in disconnected free regions. RRT<em> falls back to A</em> when it finds no path. The result is then smoothed (optional) and simplified. On failure it returns <code>None</code> and sets <code>failure_reason</code> (<code>no_path</code>, <code>start_blocked</code>, <code>goal_blocked</code>, <code>cancelled</code>).</p>
+<p><code>replan()</code> plans each leg between consecutive waypoints:</p>
+<ol>
+<li>A straight leg that hits no obstacle is kept.</li>
+<li>Otherwise, blocked ends are moved to the nearest free cell within <code>SNAP_RADIUS_M</code> (2 m). The leg fails fast when start and goal lie in disconnected free regions.</li>
+<li>A rapidly-exploring random tree (RRT*) search falls back to A* when it finds no path.</li>
+</ol>
+<p>The result is then smoothed (optional) and simplified. On failure, <code>replan()</code> returns <code>None</code> and sets <code>failure_reason</code> (<code>no_path</code>, <code>start_blocked</code>, <code>goal_blocked</code>, <code>cancelled</code>).</p>
 <p>Defaults come from <code>grid_defaults()</code>; see <a href="../planner_config/">Planner configuration</a>.</p>
 <hr />
 <h2 id="viewer">Viewer</h2>
@@ -2095,7 +2120,7 @@
 </tr>
 <tr>
 <td><code>routes/</code></td>
-<td>The <code>viewer</code> blueprint: <code>files</code> (page, file list, map, fetch, uploads, export), <code>annotations</code>, <code>ways</code> (way and node edits), <code>planning</code> (planner defaults, traversability, cost grid, replan), <code>sharing</code> (goal QR codes, wormhole), <code>common</code> (JSON errors, path helpers, way resolution, validators, <code>get_merged_mapdata</code>)</td>
+<td>The <code>viewer</code> blueprint, one module per concern (listed below the table)</td>
 </tr>
 <tr>
 <td><code>helpers.py</code></td>
@@ -2107,7 +2132,7 @@
 </tr>
 <tr>
 <td><code>ros_node.py</code></td>
-<td><code>TrackerNode</code>, the Tracker's ROS 2 subscriber</td>
+<td><code>TrackerNode</code>, the ROS 2 subscriber behind Tracker mode</td>
 </tr>
 <tr>
 <td><code>tracker_routes.py</code>, <code>tracker_config.py</code></td>
@@ -2115,6 +2140,15 @@
 </tr>
 </tbody>
 </table>
+<p>The <code>routes/</code> modules:</p>
+<ul>
+<li><code>files</code>: page, file list, map, fetch, uploads, export</li>
+<li><code>annotations</code></li>
+<li><code>ways</code>: way and node edits</li>
+<li><code>planning</code>: planner defaults, traversability, cost grid, replan</li>
+<li><code>sharing</code>: goal QR codes, wormhole</li>
+<li><code>common</code>: JSON errors, path helpers, way resolution, validators, <code>get_merged_mapdata</code></li>
+</ul>
 <p>Every error is JSON <code>{"error": message}</code>; see <a href="../../api/viewer_routes/">Viewer REST API</a>.</p>
 <p><strong>Front-end modes</strong> (<code>static/js/</code>):</p>
 <table>
@@ -2159,7 +2193,7 @@
 <td><code>create_mapdata</code></td>
 <td><code>map_data/create_mapdata.py</code></td>
 <td>CLI</td>
-<td>Build a <code>.mapdata</code> from a GPX file</td>
+<td>Build a <code>.mapdata</code> file from a GPX file</td>
 </tr>
 <tr>
 <td><code>map_data_info</code></td>
@@ -2183,13 +2217,13 @@
 <td><code>osm_cloud</code></td>
 <td><code>map_data/osm_cloud.py</code></td>
 <td>ROS 2 node</td>
-<td>Publishes the way network as a cost-grid <code>PointCloud2</code>, intersections as <code>PoseArray</code> and markers</td>
+<td>Publishes the way network as a <code>PointCloud2</code> point cloud, intersections as <code>PoseArray</code> and markers</td>
 </tr>
 <tr>
 <td><code>route_planner</code></td>
 <td><code>map_data/route_planner.py</code></td>
 <td>ROS 2 node</td>
-<td><code>PlanRoute</code> action server on <code>~/plan_route</code>; publishes the route latched</td>
+<td><code>PlanRoute</code> action server on <code>~/plan_route</code>; publishes the route latched (transient-local durability: late subscribers still get the last message)</td>
 </tr>
 </tbody>
 </table>
@@ -2197,10 +2231,10 @@
 <hr />
 <h2 id="data-flow">Data flow</h2>
 <ol>
-<li><strong>Create the map:</strong> <code>create_mapdata -f &lt;file&gt;.gpx -d</code>, or <em>Fetch area</em> / GPX upload in the viewer, writes <code>&lt;name&gt;.mapdata</code>.</li>
+<li><strong>Create the map:</strong> <code>create_mapdata -f &lt;file&gt;.gpx -d</code>, or the viewer's <strong>FETCH</strong> tool or <strong>GPX</strong> upload, writes <code>&lt;name&gt;.mapdata</code>.</li>
 <li><strong>Inspect and annotate:</strong> the viewer renders the map; edits go to <code>&lt;name&gt;.annotations.json</code>.</li>
-<li><strong>Plan:</strong> the viewer's Planner, <code>map_data_plan</code> or a <code>PlanRoute</code> goal to <code>route_planner</code> load the map with its annotations and traversability rules and call <code>plan_route</code>.</li>
-<li><strong>Drive:</strong> <code>osm_cloud</code> publishes the same map for the navigation stack; the viewer's Tracker shows the robot and its route.</li>
+<li><strong>Plan:</strong> the viewer's Planner mode, <code>map_data_plan</code> or a <code>PlanRoute</code> goal to <code>route_planner</code> load the map with its annotations and traversability rules and call <code>plan_route</code>.</li>
+<li><strong>Drive:</strong> <code>osm_cloud</code> publishes the same map for the navigation stack; the viewer's Tracker mode shows the robot and its route.</li>
 </ol>
 <hr />
 <h2 id="project-structure">Project structure</h2>
@@ -2254,15 +2288,16 @@
 </span><span id="__span-0-48"><a id="__codelineno-0-48" name="__codelineno-0-48" href="#__codelineno-0-48"></a>├── demo/                          # demo map, installed to share/map_data/data
 </span><span id="__span-0-49"><a id="__codelineno-0-49" name="__codelineno-0-49" href="#__codelineno-0-49"></a>├── data/                          # local maps (untracked)
 </span><span id="__span-0-50"><a id="__codelineno-0-50" name="__codelineno-0-50" href="#__codelineno-0-50"></a>├── scripts/
-</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>│   ├── setup_ws.sh                # symlink map_data_interfaces into the workspace
-</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>│   ├── ros_smoke.sh               # ROS 2 runtime smoke test
-</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>│   └── build_static_demo.sh       # static viewer demo for GitHub Pages
-</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>├── tests/                         # pytest suite
-</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>│   └── data/                      # Stromovka .mapdata fixture (ODbL)
-</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>├── docs/                          # MkDocs source
-</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>├── pyproject.toml, uv.lock        # Python metadata, locked dev environment
-</span><span id="__span-0-58"><a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>├── package.xml, setup.py, setup.cfg, resource/   # ament_python packaging
-</span><span id="__span-0-59"><a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>└── mkdocs.yml
+</span><span id="__span-0-51"><a id="__codelineno-0-51" name="__codelineno-0-51" href="#__codelineno-0-51"></a>│   ├── bench/                     # planner, mapload, viewer, frontend benchmarks (--quick)
+</span><span id="__span-0-52"><a id="__codelineno-0-52" name="__codelineno-0-52" href="#__codelineno-0-52"></a>│   ├── setup_ws.sh                # symlink map_data_interfaces into the workspace
+</span><span id="__span-0-53"><a id="__codelineno-0-53" name="__codelineno-0-53" href="#__codelineno-0-53"></a>│   ├── ros_smoke.sh               # ROS 2 runtime smoke test
+</span><span id="__span-0-54"><a id="__codelineno-0-54" name="__codelineno-0-54" href="#__codelineno-0-54"></a>│   └── build_static_demo.sh       # static viewer demo for GitHub Pages
+</span><span id="__span-0-55"><a id="__codelineno-0-55" name="__codelineno-0-55" href="#__codelineno-0-55"></a>├── tests/                         # pytest suite
+</span><span id="__span-0-56"><a id="__codelineno-0-56" name="__codelineno-0-56" href="#__codelineno-0-56"></a>│   └── data/                      # Stromovka .mapdata fixture (ODbL)
+</span><span id="__span-0-57"><a id="__codelineno-0-57" name="__codelineno-0-57" href="#__codelineno-0-57"></a>├── docs/                          # MkDocs source
+</span><span id="__span-0-58"><a id="__codelineno-0-58" name="__codelineno-0-58" href="#__codelineno-0-58"></a>├── pyproject.toml, uv.lock        # Python metadata, locked dev environment
+</span><span id="__span-0-59"><a id="__codelineno-0-59" name="__codelineno-0-59" href="#__codelineno-0-59"></a>├── package.xml, setup.py, setup.cfg, resource/   # ament_python packaging
+</span><span id="__span-0-60"><a id="__codelineno-0-60" name="__codelineno-0-60" href="#__codelineno-0-60"></a>└── mkdocs.yml
 </span></code></pre></div>
 
 

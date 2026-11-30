@@ -1646,7 +1646,7 @@
 
 
 <h1 id="traversability">Traversability</h1>
-<p>Which ways the robot may drive on, from <code>config/traversability.yaml</code>. See <a href="../../planning/#traversability-rules">Traversability rules</a> for the file format.</p>
+<p>Which ways the robot may traverse, from <code>config/traversability.yaml</code>. See <a href="../../planning/#traversability-rules">Traversability rules</a> for the file format.</p>
 
 
 <div class="doc doc-object doc-module">
@@ -1659,15 +1659,15 @@
         <p>Decide from OSM tags which ways the robot may drive on.</p>
 <p>Turns a way's tags into <em>drive here</em> / <em>never drive here</em> / <em>drive here
 reluctantly</em>, from the operator-edited rule file <code>config/traversability.yaml</code>.</p>
-<p>The rules are used through :class:<code>TraversabilityRules</code> by:</p>
+<p>The rules are used through <code>TraversabilityRules</code> by:</p>
 <ul>
-<li>:func:<code>~map_data.annotations.load_mapdata_with_annotations</code> drops the
+<li><code>load_mapdata_with_annotations</code> drops the
   non-traversable ways from the map at load time, so the route planner, the
   intersection rings and the <code>osm_cloud</code> cost cloud all describe the same
   network;</li>
-<li>:class:<code>~map_data.pathsolver.graph_planner.GraphPlanner</code> filters them again
+<li><code>GraphPlanner</code> filters them again
   (for callers that pass a raw map) and adds a rule's optional <code>cost</code> to the
-  <code>highway</code>/<code>surface</code> cost of :mod:<code>map_data.pathsolver.way_cost</code> when it
+  <code>highway</code>/<code>surface</code> cost of <code>map_data.pathsolver.way_cost</code> when it
   weighs the way's edges, so a "possible but unpleasant" way is taken only
   when the alternative is much longer;</li>
 <li>the <code>route_planner</code> and <code>osm_cloud</code> nodes and the <code>map_data_plan</code> CLI
@@ -1714,9 +1714,9 @@ reluctantly</em>, from the operator-edited rule file <code>config/traversability
 
 
 
-        <p>An ordered list of :class:<code>Rule</code> plus the verdict for unmatched ways.</p>
-<p>Build one with :meth:<code>from_file</code>, :meth:<code>from_dict</code> or
-:func:<code>load_traversability</code>; an instance with no rules is the "everything
+        <p>An ordered list of <code>Rule</code> plus the verdict for unmatched ways.</p>
+<p>Build one with <code>from_file</code>, <code>from_dict</code> or
+<code>load_traversability</code>; an instance with no rules is the "everything
 is traversable at cost 0" no-op, which is what <code>--no-traversability</code>
 passes.</p>
 
@@ -1853,7 +1853,7 @@ file overrides them. Empty <em>exclude_highway</em> returns <code>self</code>.</
         <p>The matching rule's <code>cost</code> for <em>way</em> (0 when none asks for one).</p>
 <p>This is an <em>extra</em> on top of the <code>highway</code>/<code>surface</code> cost the
 planners take from <code>config/planner_defaults.yaml</code>
-(:func:<code>~map_data.pathsolver.way_cost.way_cost</code>), for tags those tables
+(<code>way_cost</code>), for tags those tables
 know nothing about.</p>
 
 
@@ -1916,7 +1916,7 @@ the no-op rules.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>File the mapping came from, kept in :attr:<code>source</code> for logs.</p>
+                <p>File the mapping came from, kept in <code>source</code> for logs.</p>
               </div>
             </td>
             <td>
@@ -2066,7 +2066,7 @@ the graph planner weighs an edge <code>(1 + way cost + cost) * length</code>.</p
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The matching rule's <code>reason</code> (:data:<code>DEFAULT_REASON</code> when no rule
+                <p>The matching rule's <code>reason</code> (<code>DEFAULT_REASON</code> when no rule
 matched), for logs and route explanations.</p>
               </div>
             </td>
@@ -2174,7 +2174,7 @@ matched), for logs and route explanations.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A :class:<code>TraversabilityRules</code> is returned unchanged (so every caller
+                <p>A <code>TraversabilityRules</code> is returned unchanged (so every caller
 can accept "rules or a path"); <code>None</code> and <code>""</code> load
 <code>config/traversability.yaml</code> from the installed package; anything
 else is a path to a rule file.</p>
@@ -2256,7 +2256,8 @@ the no-op rules.</p>
 
     <div class="doc doc-contents ">
 
-        <p>The rule file a <code>path</code> of <code>None</code>/<code>""</code> (the package default) resolves to.</p>
+        <p>The rule file <em>path</em> names (<code>~</code> expanded), or the package default
+<code>config/traversability.yaml</code> for <code>None</code>/<code>""</code>.</p>
 <p>Returns <code>None</code> when the file does not exist, which is how the nodes tell
 "no file to watch for changes" from a real path.</p>
 

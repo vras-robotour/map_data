@@ -1230,6 +1230,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#code-style" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1438,6 +1449,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Performance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#code-style" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1493,7 +1515,7 @@
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>pre-commit<span class="w"> </span>install
 </span></code></pre></div>
 <p><code>uv sync</code> installs the locked versions in <code>uv.lock</code>. After changing dependencies in <code>pyproject.toml</code>, run <code>uv lock</code> and commit <code>uv.lock</code>.</p>
-<p>For a ROS 2 workspace, clone into <code>&lt;ws&gt;/src/map_data</code> and run <code>scripts/setup_ws.sh</code>; it symlinks the nested <code>map_data_interfaces</code> package into <code>&lt;ws&gt;/src</code> so <code>colcon</code> finds it. See <a href="../../#with-ros-2-colcon">Installation</a>.</p>
+<p>For a ROS 2 workspace, clone into <code>&lt;ws&gt;/src/map_data</code> and run <code>scripts/setup_ws.sh</code>. It symlinks the nested <code>map_data_interfaces</code> package into <code>&lt;ws&gt;/src</code> so <code>colcon</code> finds it. See <a href="../../#with-ros-2-colcon">Installation</a>.</p>
 <h2 id="checks">Checks</h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w">       </span><span class="c1"># tests, see Testing</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>--fix<span class="w"> </span>.
@@ -1501,20 +1523,24 @@
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>uv<span class="w"> </span>run<span class="w"> </span>mypy<span class="w"> </span>map_data/
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">  </span><span class="c1"># docs; mkdocs serve for a live preview</span>
 </span></code></pre></div>
-<p>The pre-commit hook runs ruff and mypy on every commit. CI runs the same checks, the test suite with a 72 % coverage gate and a ROS 2 build with the smoke test; see <a href="../testing/#ci">Testing</a>.</p>
-<p>Tool versions are pinned: ruff in <code>pyproject.toml</code> (dev group) and <code>RUFF_VERSION</code> in <code>.github/workflows/ci.yml</code>; mypy in <code>pyproject.toml</code>. Pre-commit delegates to the <code>uv</code>-managed environment.</p>
+<p>The pre-commit hook runs ruff and mypy on every commit. CI runs the same checks. It also runs the test suite with a 72 % coverage gate and a ROS 2 build with the smoke test. See <a href="../testing/#ci">Testing</a>.</p>
+<p>Tool versions are pinned. ruff is pinned in <code>pyproject.toml</code> (dev group) and as <code>RUFF_VERSION</code> in <code>.github/workflows/ci.yml</code>. mypy is pinned in <code>pyproject.toml</code>. Pre-commit delegates to the <code>uv</code>-managed environment.</p>
+<h2 id="performance">Performance</h2>
+<p>Performance changes need a before/after run of <code>scripts/bench/</code> and an entry in <code>PERF.md</code> with numbers, whether the change was kept or reverted.</p>
+<p>Run <code>uv run python scripts/bench/planner.py --quick</code>, and likewise <code>mapload.py</code> and <code>viewer.py</code>. The frontend bench needs Playwright: <code>uv run --with playwright python scripts/bench/frontend.py --quick</code>.</p>
+<p>Run-to-run noise is ~5-15 %, so smaller deltas do not count.</p>
 <h2 id="code-style">Code style</h2>
 <p>Configuration lives in <code>pyproject.toml</code>.</p>
 <ul>
 <li><strong>Line length</strong>: 100.</li>
-<li><strong>Types</strong>: PEP 585/604 annotations (<code>list[str]</code>, <code>X | None</code>); return annotations on new functions. Third-party modules without stubs are in mypy's <code>ignore_missing_imports</code>; a remaining <code># type: ignore[&lt;code&gt;]</code> carries a short reason.</li>
-<li><strong>Docstrings</strong>: NumPy style on public API (rendered by mkdocstrings); state what the code does, not its history.</li>
+<li><strong>Types</strong>: PEP 585/604 annotations (<code>list[str]</code>, <code>X | None</code>); return annotations on new functions. Third-party modules without stubs are in mypy's <code>ignore_missing_imports</code>. A remaining <code># type: ignore[&lt;code&gt;]</code> carries a short reason.</li>
+<li><strong>Docstrings</strong>: NumPy style on public API, rendered by mkdocstrings. State what the code does, not its history.</li>
 <li><strong>Comments</strong>: only for a non-obvious <em>why</em>.</li>
 </ul>
 <h2 id="submitting-changes">Submitting changes</h2>
 <ol>
 <li>Branch from <code>master</code>.</li>
-<li>Add or update tests and docs with the change; add a line to the <em>Unreleased</em> section of the <a href="../changelog/">changelog</a>.</li>
+<li>Add or update tests and docs with the change. Add a line to the <em>Unreleased</em> section of the <a href="../changelog/">changelog</a>.</li>
 <li>Make sure the checks above pass.</li>
 <li>Open a pull request against <code>master</code>.</li>
 </ol>

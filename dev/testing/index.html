@@ -1469,7 +1469,7 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w">          </span><span class="c1"># from src/map_data</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>bash<span class="w"> </span>scripts/ros_smoke.sh<span class="w">     </span><span class="c1"># route_planner, osm_cloud and the viewer on the demo map</span>
 </span></code></pre></div>
-<p><code>ros_smoke.sh</code> starts the three executables in a private ROS domain and checks the node list, the <code>/grid</code> cloud, one PlanRoute goal, the viewer's HTTP endpoints and a clean SIGINT exit.</p>
+<p><code>ros_smoke.sh</code> starts the three executables in a private ROS domain and checks the node list, the <code>/grid</code> point cloud, one PlanRoute goal, the viewer's HTTP endpoints and a clean SIGINT exit.</p>
 <h2 id="ci">CI</h2>
 <p><code>.github/workflows/ci.yml</code> runs on pushes and pull requests to <code>master</code>:</p>
 <table>
@@ -1498,18 +1498,28 @@
 </tr>
 </tbody>
 </table>
-<p><code>docs.yml</code> builds the documentation with <code>mkdocs build --strict</code>.</p>
+<p>Two more workflows run only when their paths change:</p>
+<ul>
+<li><code>docs.yml</code> builds the documentation with <code>mkdocs build --strict</code>. On pushes to <code>master</code>, it also deploys the documentation to GitHub Pages.</li>
+<li><code>demo.yml</code> builds the static demo (<code>scripts/build_static_demo.sh</code>). Outside pull requests, it also deploys the demo under <code>demo/</code>.</li>
+</ul>
 <p>The coverage gate lives in CI only, not in the pytest config, so single-file runs and <code>colcon test</code> work without <code>pytest-cov</code>.</p>
 <h2 id="principles">Principles</h2>
 <ul>
-<li><strong>No network.</strong> Tests that would reach Overpass patch <code>OverpassClient</code> (the <code>mock_overpass_client</code> fixture in <code>conftest.py</code>) or <code>OverpassClient._http</code>, with <code>time.sleep</code> patched so retries are instant.</li>
-<li><strong>No ROS required.</strong> Tests of ROS code skip when ROS 2 is missing (<code>importorskip</code> of <code>map_data.route_planner</code> and <code>launch</code>, <code>ROS_AVAILABLE</code> for the tracker node); the QR tests skip without OpenCV's <code>QRCodeEncoder</code>. The viewer under test is <code>create_app(data_dir=...)</code>.</li>
+<li><strong>No network.</strong> Tests that would reach the Overpass API (a read-only OpenStreetMap query service) patch <code>OverpassClient</code> or <code>OverpassClient._http</code>. The <code>mock_overpass_client</code> fixture in <code>conftest.py</code> patches <code>OverpassClient</code>. These tests also patch <code>time.sleep</code>, so retries are instant.</li>
+<li><strong>No ROS required.</strong><ul>
+<li>Tests of ROS code skip when ROS 2 is missing. The skips use the <code>needs_ros</code> marker in <code>test_route_planner_node.py</code>, <code>importorskip</code> of <code>launch</code>/<code>launch_ros</code>/<code>ament_index_python</code> and <code>ROS_AVAILABLE</code> for the tracker node.</li>
+<li><code>test_osm_cloud.py</code> and the rest of <code>test_route_planner_node.py</code> import the nodes against stubbed ROS modules, so they run everywhere.</li>
+<li>The QR tests skip without OpenCV's <code>QRCodeEncoder</code>.</li>
+<li>The viewer under test is <code>create_app(data_dir=...)</code>.</li>
+</ul>
+</li>
 <li><strong>Isolated filesystem.</strong> Every test that writes uses <code>tmp_path</code>; nothing touches <code>data/</code>.</li>
-<li><strong>ROS isolation in <code>conftest.py</code>.</strong> A session fixture stops the viewer's tracker node at exit (its executor thread would otherwise block shutdown). The logger class is reset, since ROS's <code>launch_testing</code> pytest plugin makes <code>map_data</code> loggers stop propagating to <code>caplog</code>.</li>
-<li><strong>Small shared fixtures.</strong> <code>conftest.py</code> holds the canned Overpass responses, <code>footway_network_mapdata</code> (a three-way footway network) and <code>STROMOVKA_FIXTURE</code>.</li>
+<li><strong>ROS isolation in <code>conftest.py</code>.</strong> A session fixture stops the viewer's tracker node at exit, because its executor thread would otherwise block shutdown. The logger class is reset, since ROS's <code>launch_testing</code> pytest plugin makes <code>map_data</code> loggers stop propagating to <code>caplog</code>.</li>
+<li><strong>Small shared fixtures.</strong> <code>conftest.py</code> holds the canned Overpass responses, <code>footway_network_mapdata</code> (a three-way footway network) and <code>STROMOVKA_FIXTURE</code>. An autouse fixture makes every Flask test client send <code>X-Requested-With</code>, as the browser UI does, so viewer POSTs pass the Cross-Site Request Forgery (CSRF) check.</li>
 </ul>
 <h2 id="real-map-fixture">Real-map fixture</h2>
-<p><code>tests/data/stromovka.mapdata</code> is a small crop (&lt; 300 KB) of the Stromovka park map in Prague, with a hand-written <code>stromovka.annotations.json</code>. It covers footways, roads, stairs, boardwalks and a doubly mapped corridor; <code>tests/data/README.md</code> describes how it was cut.</p>
+<p><code>tests/data/stromovka.mapdata</code> is a small crop (&lt; 300 KB) of the Stromovka park map in Prague, with a hand-written <code>stromovka.annotations.json</code>. It covers footways, roads, stairs, boardwalks and a doubly mapped corridor. <code>tests/data/README.md</code> describes how it was cut.</p>
 <p>Map data © OpenStreetMap contributors, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>. Keep the attribution in <code>tests/data/README.md</code> when changing the fixture.</p>
 
 

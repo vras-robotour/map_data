@@ -936,6 +936,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#map_data.annotations.NO_ANNOTATIONS" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NO_ANNOTATIONS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#map_data.annotations.load_mapdata_with_annotations" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1572,6 +1583,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#map_data.annotations.NO_ANNOTATIONS" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        NO_ANNOTATIONS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#map_data.annotations.load_mapdata_with_annotations" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1768,7 +1790,7 @@
 
 
 <h1 id="annotations-and-edits">Annotations and edits</h1>
-<p>Load a map the way the viewer shows it: with its annotation store merged and the traversability rules applied.</p>
+<p>Load a map the way <code>map_data_plan</code>, <code>route_planner</code> and <code>osm_cloud</code> see it: with its annotation store (<code>&lt;stem&gt;.annotations.json</code>) merged and the traversability rules applied.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_mapdata_with_annotations</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">md</span><span class="p">,</span> <span class="n">store</span> <span class="o">=</span> <span class="n">load_mapdata_with_annotations</span><span class="p">(</span><span class="s2">&quot;my_area.mapdata&quot;</span><span class="p">)</span>
@@ -1783,13 +1805,13 @@
 <a id="map_data.annotations"></a>
     <div class="doc doc-contents first">
 
-        <p>Apply a viewer annotation store to a :class:<code>~map_data.map_data.MapData</code>.</p>
+        <p>Apply a viewer annotation store to a <code>MapData</code>.</p>
 <p>The viewer keeps every user edit of a map (deleted ways/nodes, splits, moved
 nodes, tag overrides, drawn paths and obstacles) in <code>&lt;stem&gt;.annotations.json</code>
 next to the <code>.mapdata</code> file. Merging it here, outside the web app, lets
 scripts, <code>map_data_plan</code> and the ROS nodes use the map the viewer shows.
-:func:<code>load_mapdata_with_annotations</code> is the one-call entry point and
-:func:<code>apply_store</code> the merge itself.</p>
+<code>load_mapdata_with_annotations</code> is the one-call entry point and
+<code>apply_store</code> the merge itself.</p>
 
 
 
@@ -1808,6 +1830,26 @@ scripts, <code>map_data_plan</code> and the ROS nodes use the map the viewer sho
 
 
 
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="map_data.annotations.NO_ANNOTATIONS" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">NO_ANNOTATIONS</span> <span class="o">=</span> <span class="s1">&#39;none&#39;</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-module-attribute"><code>module-attribute</code></small>
+  </span>
+
+</h3>
+
+
+    <div class="doc doc-contents ">
+
+    </div>
+
+</div>
+
 
 
 
@@ -1823,10 +1865,11 @@ scripts, <code>map_data_plan</code> and the ROS nodes use the map the viewer sho
     <div class="doc doc-contents ">
 
         <p>Load a <code>.mapdata</code> file and merge its annotation store.</p>
-<p><code>annotations_path</code> defaults to :func:<code>annotation_path_for</code>; a missing
-store yields the unedited map, :data:<code>NO_ANNOTATIONS</code> skips it.</p>
+<p><code>annotations_path</code> defaults to <code>annotation_path_for</code>; a missing
+store yields the unedited map, <code>NO_ANNOTATIONS</code> skips it. An unreadable store is
+logged and ignored: the map is returned unedited (no <code>AnnotationStoreError</code>).</p>
 <p><code>traversability</code> is a
-:class:<code>~map_data.traversability.TraversabilityRules</code>, a rule file, or
+<code>TraversabilityRules</code>, a rule file, or
 <code>None</code> for the package's <code>config/traversability.yaml</code>. It is applied
 after the store, so tag overrides affect it. <code>exclude_highway</code> values
 become one leading deny rule. Pass an empty iterable <em>and</em>
@@ -1850,8 +1893,9 @@ become one leading deny rule. Pass an empty iterable <em>and</em>
     <div class="doc doc-contents ">
 
         <p>Apply the traversability rules and the annotation store to a freshly built <em>md</em>.</p>
-<p>:func:<code>load_mapdata_with_annotations</code> for a map not read from a <code>.mapdata</code>
-file (see there for the arguments). <em>source_path</em> names the default store.</p>
+<p><code>load_mapdata_with_annotations</code> for a map not read from a <code>.mapdata</code>
+file (see there for the arguments). <em>source_path</em> names the default store.
+The crossroads are recomputed once, after the store and the rules.</p>
 
 
     </div>
@@ -1862,7 +1906,7 @@ file (see there for the arguments). <em>source_path</em> names the default store
 
 
 <h3 id="map_data.annotations.apply_store" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">apply_store</span><span class="p">(</span><span class="n">md</span><span class="p">,</span> <span class="n">store</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">apply_store</span><span class="p">(</span><span class="n">md</span><span class="p">,</span> <span class="n">store</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">recompute</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code>
 
 </h3>
 
@@ -1870,8 +1914,11 @@ file (see there for the arguments). <em>source_path</em> names the default store
     <div class="doc doc-contents ">
 
         <p>Apply every kind of edit in <em>store</em> to a copy of <em>md</em> and return it.</p>
+<p>The crossroads are recomputed once, after all passes, when one changed the
+ways; <code>recompute=False</code> leaves that to the caller, which then must
+<code>MapData.recompute_crossroads</code>.</p>
 <p>No pass mutates a <code>Way</code>, a node entry or the waypoints; they rebind the
-map's attributes, except :func:<code>merge_annotations</code>, which appends to the way
+map's attributes, except <code>merge_annotations</code>, which appends to the way
 lists and adds nodes to <code>nodes_cache</code>. A shallow copy with its own
 containers therefore leaves <em>md</em> untouched, far cheaper than a deepcopy.</p>
 
@@ -1935,7 +1982,7 @@ default sidecar), <em>trav_path</em> the resolved traversability rule file.</p>
     <div class="doc doc-contents first">
 
         <p>The JSON annotation store and the way-edit pipeline.</p>
-<p>The pipeline rebuilds a :class:<code>~map_data.utils.way.Way</code>'s <code>nodes</code> and
+<p>The pipeline rebuilds a <code>Way</code>'s <code>nodes</code> and
 <code>line</code> from stored edits (deleted/moved/added/split nodes), for both
 <code>LineString</code> ways and buffered-<code>Polygon</code> ways.</p>
 
@@ -2065,7 +2112,7 @@ every edit it holds.</p>
 <p>The per-path lock is held across load -&gt; mutate -&gt; save, so concurrent
 edits cannot overwrite each other. The store is written (atomically)
 only when the body exits normally; if it raises (including <code>abort()</code>)
-nothing is saved. An unreadable store raises :class:<code>AnnotationStoreError</code>
+nothing is saved. An unreadable store raises <code>AnnotationStoreError</code>
 before the body runs, so it is never overwritten.</p>
 
 
@@ -2130,7 +2177,7 @@ another request already replaced with a good one is left alone.</p>
         <p>Split a way into segments at the given interior node IDs.</p>
 <p>A <code>LineString</code> way is cut along its own coordinates; a buffered
 <code>Polygon</code> way's centerline is rebuilt from <em>nodes_cache</em> and each
-segment re-buffered by :func:<code>_buffer_radius</code>. Returns <code>[way]</code>
+segment re-buffered by <code>_buffer_radius</code>. Returns <code>[way]</code>
 unchanged when there is nothing to split: no <em>split_nids</em>, no geometry
 or nodes, a closed way, or fewer than two resulting segments. Split IDs
 at the first or last node are ignored.</p>
@@ -2238,7 +2285,7 @@ and detached split ends.</p>
             <td>
               <div class="doc-md-description">
                 <p>Split node ID -&gt; synthetic node ID that starts the following segment
-instead (see :func:<code>get_detached_node_ids</code>).</p>
+instead (see <code>get_detached_node_ids</code>).</p>
               </div>
             </td>
             <td>
@@ -2292,7 +2339,7 @@ virtual IDs <code>f"{way.id}:{index}"</code>, or <code>[way]</code>.</p>
 <p>Each node's position comes from <em>overrides</em>, else <em>nodes_cache</em>, else
 <code>way.line</code> (least reliable: a <code>Polygon</code>'s ring is the buffer
 outline, not the centerline). A <code>LineString</code> is rebuilt from the new
-coordinates, a <code>Polygon</code> by :func:<code>_rebuild_polygon</code>. A way without
+coordinates, a <code>Polygon</code> by <code>_rebuild_polygon</code>. A way without
 nodes (a point barrier) is translated so its centroid lands on the
 first override.</p>
 
@@ -2480,7 +2527,7 @@ caller that grouped them already; by default they are looked up in <em>store</em
         <p>Return a copy of <em>way</em> with the nodes <em>del_nids</em> removed and <code>line</code> rebuilt.</p>
 <p>A <code>LineString</code> keeps the coordinates of the remaining nodes (re-closed
 if the way was closed). A <code>Polygon</code> is rebuilt from the remaining
-nodes' <em>nodes_cache</em> positions by :func:<code>_rebuild_polygon</code>, falling back
+nodes' <em>nodes_cache</em> positions by <code>_rebuild_polygon</code>, falling back
 to the bare centerline if re-buffering fails.</p>
 
 

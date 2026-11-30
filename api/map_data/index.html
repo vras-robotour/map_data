@@ -1649,7 +1649,7 @@
 <p>Parses the waypoints from a GPX file (or a UTM array), downloads the OSM
 features of their bounding box via Overpass and sorts them into
 <code>roads_list</code>, <code>footways_list</code> and <code>barriers_list</code> of
-:class:<code>~map_data.utils.way.Way</code>. Needs no ROS.</p>
+<code>Way</code>. Needs no ROS.</p>
 
 
 <p><span class="doc-section-title">Attributes:</span></p>
@@ -1854,7 +1854,7 @@ waypoints (<code>coords_type="array"</code>).</p>
     <div class="doc doc-contents ">
 
         <p>Download the bounding box's ways, their nodes and relations, and all nodes.</p>
-<p>One Overpass query; the result is kept for :meth:<code>run_parse</code>.</p>
+<p>One Overpass query; the result is kept for <code>run_parse</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -1938,7 +1938,7 @@ waypoints (<code>coords_type="array"</code>).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p><code>0</code> on success, <code>1</code> if :meth:<code>run_queries</code> has not succeeded.</p>
+                <p><code>0</code> on success, <code>1</code> if <code>run_queries</code> has not succeeded.</p>
               </div>
             </td>
           </tr>
@@ -2039,7 +2039,7 @@ the file; saved <code>annotation_intersection</code> crossroads are kept.</p>
 <p>Done at use time, not parse time, because the <code>.mapdata</code> keeps OSM's
 classification for the viewer. Crossroads are recomputed from the
 remaining ways; per-reason counts are logged and kept in
-:attr:<code>traversability_removed</code>.</p>
+<code>traversability_removed</code>.</p>
 
 
     <p><span class="doc-section-title">Returns:</span></p>
@@ -2083,7 +2083,7 @@ remaining ways; per-reason counts are logged and kept in
         <p>Recompute the node-based crossroads and keep the drawn-path ones.</p>
 <p>The <code>annotation_intersection</code> crossroads cannot be recomputed from node
 ids, so they are kept as they are. A drawn path joined to the network by a
-real node (:func:<code>map_data.annotations.join_ways</code>) forks at that node too;
+real node (<code>map_data.annotations.join_ways</code>) forks at that node too;
 that recomputed crossroad is dropped, the junction is already listed.</p>
 
 
@@ -2107,7 +2107,7 @@ that recomputed crossroad is dropped, the junction is already listed.</p>
 ways cross. A way that still holds a <code>LineString</code> is returned as-is.
 Returns <code>None</code> when a node is missing from <code>nodes_cache</code> or fewer
 than two distinct points remain. <em>xy</em> maps node ids to their projected
-<code>[easting, northing]</code> (from :meth:<code>get_points</code>), for a caller that
+<code>[easting, northing]</code> (from <code>get_points</code>), for a caller that
 rebuilds many ways: one vectorised projection beats one per node.</p>
 
 

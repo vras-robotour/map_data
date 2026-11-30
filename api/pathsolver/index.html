@@ -2337,7 +2337,7 @@
 
 <h1 id="pathsolvers">Pathsolvers</h1>
 <h2 id="route-planning">Route planning</h2>
-<p><code>plan_route</code> is the entry point the viewer, <code>map_data_plan</code> and <code>route_planner</code> share: graph or grid planning, request validation, waypoint spacing.</p>
+<p><code>plan_route</code> is the entry point shared by the viewer, <code>map_data_plan</code> and <code>route_planner</code>. It validates the request, runs graph or grid planning and spaces the output waypoints.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.annotations</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_mapdata_with_annotations</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.pathsolver.route</span><span class="w"> </span><span class="kn">import</span> <span class="n">RoutePlanningError</span><span class="p">,</span> <span class="n">plan_route</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -2360,13 +2360,13 @@
 <a id="map_data.pathsolver.route"></a>
     <div class="doc doc-contents first">
 
-        <p>Plan a route through lat/lon waypoints on a :class:<code>~map_data.map_data.MapData</code>.</p>
+        <p>Plan a route through lat/lon waypoints on a <code>MapData</code>.</p>
 <p>This is the headless core of the viewer's <em>Planner</em> screen
 (<code>POST /api/create_replan</code>): the same graph ("Paths only") and grid
 ("All terrain") planners, the same parameters, but callable from a script,
 the <code>map_data_plan</code> CLI or the <code>route_planner</code> ROS action server. The
-viewer route delegates to :func:<code>plan_route</code> so both stay in sync.</p>
-<p>Failures are reported through :class:<code>RoutePlanningError</code> with a machine
+viewer route delegates to <code>plan_route</code> so both stay in sync.</p>
+<p>Failures are reported through <code>RoutePlanningError</code> with a machine
 readable <code>reason</code> instead of a bare <code>None</code>:</p>
 <p><code>too_few_points</code>
     fewer than two waypoints (after adding the robot position);
@@ -2379,18 +2379,20 @@ readable <code>reason</code> instead of a bare <code>None</code>:</p>
     the grid planner found no path;
 <code>start_blocked</code> / <code>goal_blocked</code>
     a grid leg starts or ends inside an obstacle, with no free cell within
-    :data:<code>~map_data.pathsolver.replan.SNAP_RADIUS_M</code>;
+    <code>SNAP_RADIUS_M</code>;
 <code>cancelled</code>
     the grid planner was cancelled through its <code>transfer_id</code>;
 <code>start_outside_map</code> / <code>goal_outside_map</code>
     the start or goal lies too far outside the map's area (wrong map file?);
 <code>grid_too_large</code>
-    the requested grid would exceed <code>max_grid_cells</code> cells;
+    the requested grid would exceed <code>max_grid_cells</code> cells (default 4 000 000);
 <code>route_too_long</code>
-    the route would have more than :data:<code>MAX_ROUTE_POINTS</code> vertices;
+    the route would have more than <code>MAX_ROUTE_POINTS</code> vertices;
 <code>bad_parameter</code>
     an unknown <code>algorithm</code> / <code>sub_algorithm</code>, <code>cell_size</code> not finite and above zero,
-    <code>inflate_obstacles</code> negative or not finite, or <code>spacing</code> not finite.</p>
+    <code>inflate_obstacles</code> negative or not finite, a positive <code>spacing</code> below
+    <code>MIN_SPACING_M</code> (0.1 m) or not finite, or a waypoint coordinate that is not finite
+    or that UTM cannot express.</p>
 
 
 
@@ -2528,10 +2530,10 @@ grid built from the map (<em>All terrain</em>). <code>sub_algorithm</code> picks
 search (<code>"astar"</code>/<code>"rrt"</code>); <code>None</code> derives it from <code>algorithm</code>. Any other
 value fails with <code>bad_parameter</code>.</p>
 <p><code>spacing</code> &gt; 0 resamples the result so waypoints are at most that far
-apart (a waypoint follower wants a few metres; below :data:<code>MIN_SPACING_M</code>
+apart (a waypoint follower wants a few metres; below <code>MIN_SPACING_M</code>
 fails with <code>bad_parameter</code>). <code>changed</code> and
 <code>snap_distances</code> are computed before resampling.</p>
-<p><code>planner</code> lets a caller reuse a prebuilt :class:<code>GraphPlanner</code> for <code>md</code>
+<p><code>planner</code> lets a caller reuse a prebuilt <code>GraphPlanner</code> for <code>md</code>
 (building the graph costs ~0.3 s, planning on it ~1 ms); it must have been
 built for the same <code>highway_types</code> and <code>max_snap_distance</code>.</p>
 <p><code>keep_start</code> makes the graph route begin at the first waypoint verbatim
@@ -2555,10 +2557,10 @@ for <em>both</em> planners: the grid planner's cells and the graph planner's edg
 weights (<code>length * (1 + cost)</code>). <code>None</code> takes
 <code>config/planner_defaults.yaml</code>, as does <code>None</code> for <code>cell_size</code>,
 <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code> and <code>grid_cost_weight</code>
-(see :func:<code>~map_data.pathsolver.replan.grid_defaults</code>).</p>
+(see <code>grid_defaults</code>).</p>
 <p>A first or last point more than <code>outside_map_tolerance</code> metres outside the map's
-area fails with <code>start_outside_map</code> / <code>goal_outside_map</code> (see :func:<code>check_in_map</code>).</p>
-<p>Raises :class:<code>RoutePlanningError</code> on failure.</p>
+area fails with <code>start_outside_map</code> / <code>goal_outside_map</code> (see <code>check_in_map</code>).</p>
+<p>Raises <code>RoutePlanningError</code> on failure.</p>
 
 
     </div>
@@ -2576,7 +2578,7 @@ area fails with <code>start_outside_map</code> / <code>goal_outside_map</code> (
 
     <div class="doc doc-contents ">
 
-        <p>:func:<code>plan_route</code> keyword arguments for a <code>PlanRoute</code> action goal.</p>
+        <p><code>plan_route</code> keyword arguments for a <code>PlanRoute</code> action goal.</p>
 <p>An empty or zero <code>algorithm</code>, <code>highway_types</code>, <code>spacing</code>, <code>max_snap_distance</code>,
 <code>cell_size</code> or <code>inflate_obstacles</code> takes the value of that name in <em>defaults</em> (the
 <code>route_planner</code> node's parameters); a negative <code>spacing</code> keeps the planner's own
@@ -2631,7 +2633,7 @@ loaded; a goal, the wrong file or a code meant for another map.</p>
 <p>Annotation ways (negative ids) are spliced in by projecting their loose ends
 onto the nearest edge. Walkable areas (closed <code>area=yes</code> or multipolygon
 ways) can be crossed: A* may hop between any two of an area's entries (see
-:mod:<code>map_data.pathsolver.walkable_area</code>), and a waypoint inside an area is
+<code>map_data.pathsolver.walkable_area</code>), and a waypoint inside an area is
 not snapped to its rim.</p>
 
 
@@ -2705,7 +2707,7 @@ not snapped to its rim.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>A waypoint farther than this from every edge fails :meth:<code>plan</code>.</p>
+                <p>A waypoint farther than this from every edge fails <code>plan</code>.</p>
               </div>
             </td>
             <td>
@@ -2722,7 +2724,7 @@ not snapped to its rim.</p>
             <td>
               <div class="doc-md-description">
                 <p><code>highway</code> values never routed over (stairs by default). Covers raw
-:meth:<code>MapData.load</code> maps; annotated maps have them removed already.</p>
+<code>MapData.load</code> maps; annotated maps have them removed already.</p>
               </div>
             </td>
             <td>
@@ -2840,6 +2842,23 @@ themselves inside a walkable area), not repeated verbatim.</p>
       <tbody>
           <tr class="doc-section-item">
             <td>
+                <code>path_utm</code>
+            </td>
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>(N, 2)</code> UTM waypoints (easting, northing) to route through in order;
+extra columns are ignored.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>keep_start</code>
             </td>
             <td>
@@ -2865,7 +2884,7 @@ own pose. Only the first: a middle waypoint would become a spur.</p>
             <td>
               <div class="doc-md-description">
                 <p>Append the last waypoint verbatim unless its projection is within
-:data:<code>MIN_GOAL_LEG_LENGTH</code> of it.</p>
+<code>MIN_GOAL_LEG_LENGTH</code> of it.</p>
               </div>
             </td>
             <td>
@@ -2893,7 +2912,7 @@ own pose. Only the first: a middle waypoint would become a spur.</p>
               <div class="doc-md-description">
                 <p><code>(M, 2)</code> path without stacked points or short spurs, or <code>None</code> if
 fewer than two waypoints were given, a waypoint is beyond
-:attr:<code>max_snap_distance</code>, or a leg could not be routed.</p>
+<code>max_snap_distance</code>, or a leg could not be routed.</p>
               </div>
             </td>
           </tr>
@@ -2918,7 +2937,7 @@ fewer than two waypoints were given, a waypoint is beyond
 
         <p>Distance (m) from <code>point_utm</code> (<code>[easting, northing]</code>) to the nearest
 graph edge, 0 inside a walkable area, or <code>inf</code> when the graph has no
-edges. :meth:<code>plan</code> can snap farther (see :meth:<code>snap_distances</code>).</p>
+edges. <code>plan</code> can snap farther (see <code>snap_distances</code>).</p>
 
 
     </div>
@@ -2936,10 +2955,10 @@ edges. :meth:<code>plan</code> can snap farther (see :meth:<code>snap_distances<
 
     <div class="doc doc-contents ">
 
-        <p>Distance (m) each of the <code>(N, 2)</code> waypoints is snapped by :meth:<code>plan</code>: onto
-an edge of the component they all reach, so up to :data:<code>MAX_SNAP_DETOUR</code>
+        <p>Distance (m) each of the <code>(N, 2)</code> waypoints is snapped by <code>plan</code>: onto
+an edge of the component they all reach, so up to <code>MAX_SNAP_DETOUR</code>
 beyond the nearest edge. 0 inside a walkable area, <code>inf</code> with no edges.
-These are the distances :meth:<code>plan</code> compares against <code>max_snap_distance</code>.</p>
+These are the distances <code>plan</code> compares against <code>max_snap_distance</code>.</p>
 
 
     </div>
@@ -2959,7 +2978,7 @@ These are the distances :meth:<code>plan</code> compares against <code>max_snap_
 
         <p>Weight multiplier of <em>way</em>'s edges: <code>1 + way cost + rule cost</code>.</p>
 <p>The <code>highway</code>/<code>surface</code> cost comes from the shared tables
-(:func:<code>~map_data.pathsolver.way_cost.way_cost</code>, the grid planner's own
+(<code>way_cost</code>, the grid planner's own
 prices), the extra from a <code>cost:</code> in the traversability rules. Never
 below 1, which keeps the straight-line A* heuristic admissible.</p>
 
@@ -2987,9 +3006,9 @@ below 1, which keeps the straight-line A* heuristic admissible.</p>
         <p>Open walkable areas (pedestrian squares) for the graph planner.</p>
 <p>A pedestrian square is mapped as a closed <code>area=yes</code> way, i.e. by its outline
 only. Routed as a chain of nodes like any other way, it makes a route walk the
-rim of the square instead of crossing it. :class:<code>WalkableArea</code> keeps the
+rim of the square instead of crossing it. <code>WalkableArea</code> keeps the
 polygon and lets the planner cross it: between two of its <em>entries</em> (network
-nodes on, inside or within :data:<code>ENTRY_TOLERANCE</code> of the area) it prices the
+nodes on, inside or within <code>ENTRY_TOLERANCE</code> of the area) it prices the
 shortest path that stays inside the polygon, holes included.</p>
 <p>Such a path bends only at reflex corners of the outline and at hole vertices,
 so a visibility graph over the entries and those corners is enough. It is built
@@ -3034,14 +3053,14 @@ edges.</p>
 
         <p>How expensive a way is to drive on, from its <code>highway</code> and <code>surface</code> tags.</p>
 <p>Both planners charge the same price for the same way: the grid planner
-(:class:<code>~map_data.pathsolver.grid_constructor.PathGrid</code>) lowers a cell's cost
-towards :func:<code>way_cost</code> of the nearest way, and the graph planner
-(:class:<code>~map_data.pathsolver.graph_planner.GraphPlanner</code>) weighs an edge
+(<code>PathGrid</code>) lowers a cell's cost
+towards <code>way_cost</code> of the nearest way, and the graph planner
+(<code>GraphPlanner</code>) weighs an edge
 <code>length * (1 + way_cost)</code>. The tables live in <code>config/planner_defaults.yaml</code>
 (<code>highway_costs</code>, <code>surface_costs</code>, <code>path_cost_cap</code>), so a route that
 prefers asphalt to gravel is a config change, not a code change.</p>
 <p>Which ways are drivable <em>at all</em> is a separate question, answered from the tags
-by :mod:<code>map_data.traversability</code>; a rule there may add an extra cost on top of
+by <code>map_data.traversability</code>; a rule there may add an extra cost on top of
 the tables for something they do not know about (<code>informal=yes</code>).</p>
 
 
@@ -3103,7 +3122,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
             <td>
               <div class="doc-md-description">
                 <p>The way's OSM tags. A missing <code>highway</code>/<code>surface</code> is read as
-:data:<code>DEFAULT_HIGHWAY</code> / :data:<code>DEFAULT_SURFACE</code>.</p>
+<code>DEFAULT_HIGHWAY</code> / <code>DEFAULT_SURFACE</code>.</p>
               </div>
             </td>
             <td>
@@ -3119,7 +3138,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The tables, e.g. from :func:<code>load_cost_tables</code>.</p>
+                <p>The tables, e.g. from <code>load_cost_tables</code>.</p>
               </div>
             </td>
             <td>
@@ -3135,7 +3154,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The tables, e.g. from :func:<code>load_cost_tables</code>.</p>
+                <p>The tables, e.g. from <code>load_cost_tables</code>.</p>
               </div>
             </td>
             <td>
@@ -3302,7 +3321,7 @@ gravel track is worse than a gravel footway, but nothing is worse than
     </div>
 
 </div><h2 id="replanpath">ReplanPath</h2>
-<p>Grid planning (Grid A<em> or RRT</em>) over a box around the waypoints. <code>plan_route</code> builds one per request; use it directly to plan on a grid of your own.</p>
+<p>Grid planning with Grid A* or rapidly-exploring random tree (RRT*) search over a box around the waypoints. <code>plan_route</code> builds one per request. Use it directly to plan on a grid of your own.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.map_data</span><span class="w"> </span><span class="kn">import</span> <span class="n">MapData</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">map_data.pathsolver.replan</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReplanPath</span>
@@ -3320,7 +3339,8 @@ gravel track is worse than a gravel footway, but nothing is worse than
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">replanner</span><span class="o">.</span><span class="n">failure_reason</span><span class="p">)</span>
 </span></code></pre></div>
-<p>Constructor keywords left <code>None</code> (<code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code>, <code>grid_cost_weight</code>, <code>highway_costs</code>, <code>surface_costs</code>) take the values of <code>config/planner_defaults.yaml</code>; see <a href="../../dev/planner_config/">Planner configuration</a>. The resolved tables are the instance attributes <code>highway_costs</code>, <code>surface_costs</code>, <code>path_cost_cap</code> and <code>default_off_path_cost</code>.</p>
+<p>These constructor keywords take their values from <code>config/planner_defaults.yaml</code> when left <code>None</code>: <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code>, <code>grid_cost_weight</code>, <code>highway_costs</code> and <code>surface_costs</code>. See <a href="../../dev/planner_config/">Planner configuration</a>.</p>
+<p>The resolved tables are the instance attributes <code>highway_costs</code>, <code>surface_costs</code>, <code>path_cost_cap</code> and <code>default_off_path_cost</code>.</p>
 <p><code>replan()</code> returns the path, or <code>None</code> with <code>failure_reason</code> set to <code>no_path</code>, <code>start_blocked</code>, <code>goal_blocked</code> or <code>cancelled</code>. To cancel a run from another thread, construct it with a unique <code>transfer_id</code> and call <code>cancel_replan_backend(transfer_id)</code>.</p>
 
 
@@ -3363,8 +3383,8 @@ gravel track is worse than a gravel footway, but nothing is worse than
     <div class="doc doc-contents ">
 
         <p>The grid planner's default settings: <code>config/planner_defaults.yaml</code> over
-:data:<code>GRID_DEFAULTS</code>, read on every call so file edits apply to the next plan.</p>
-<p>The single source for :class:<code>ReplanPath</code>, :func:<code>~map_data.pathsolver.route.plan_route</code>,
+<code>GRID_DEFAULTS</code>, read on every call so file edits apply to the next plan.</p>
+<p>The single source for <code>ReplanPath</code>, <code>plan_route</code>,
 <code>map_data_plan</code> and the <code>route_planner</code> node's parameter defaults.</p>
 
 
@@ -3411,8 +3431,8 @@ gravel track is worse than a gravel footway, but nothing is worse than
 
         <p>Grid planner (Grid A<em> or RRT</em>) over the box <code>[low, high)</code> around a route.</p>
 <p>Legs whose straight segment misses every obstacle are kept as they are; the
-others are searched on the cost grid built by :meth:<code>fill_grid</code> (or lazily, see
-:meth:<code>fill_grid_lazily</code>). Keywords left <code>None</code> take :func:<code>grid_defaults</code>
+others are searched on the cost grid built by <code>fill_grid</code> (or lazily, see
+<code>fill_grid_lazily</code>). Keywords left <code>None</code> take <code>grid_defaults</code>
 and <code>config/planner_defaults.yaml</code>.</p>
 
 
@@ -3436,7 +3456,7 @@ and <code>config/planner_defaults.yaml</code>.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Barrier geometries in UTM, impassable except where :meth:<code>fill_grid</code> lets
+                <p>Barrier geometries in UTM, impassable except where <code>fill_grid</code> lets
 a way through.</p>
               </div>
             </td>
@@ -3453,7 +3473,7 @@ a way through.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Id that :func:<code>cancel_replan_backend</code> cancels this run by.</p>
+                <p>Id that <code>cancel_replan_backend</code> cancels this run by.</p>
               </div>
             </td>
             <td>
@@ -3643,7 +3663,7 @@ a way through.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Why the last :meth:<code>replan</code> returned <code>None</code>: <code>"no_path"</code>,
+                <p>Why the last <code>replan</code> returned <code>None</code>: <code>"no_path"</code>,
 <code>"start_blocked"</code>, <code>"goal_blocked"</code> or <code>"cancelled"</code>.</p>
               </div>
             </td>
@@ -3750,7 +3770,7 @@ leg it fails).</p>
             <td>
               <div class="doc-md-description">
                 <p><code>(M, 2)</code> route from the first to the last waypoint, post-processed by
-<code>simplify_path</code>/<code>smooth_path</code>; <code>None</code> with :attr:<code>failure_reason</code>
+<code>simplify_path</code>/<code>smooth_path</code>; <code>None</code> with <code>failure_reason</code>
 set to <code>"no_path"</code>, <code>"start_blocked"</code>, <code>"goal_blocked"</code> or
 <code>"cancelled"</code>.</p>
               </div>
@@ -3778,7 +3798,7 @@ set to <code>"no_path"</code>, <code>"start_blocked"</code>, <code>"goal_blocked
         <p>Populate the grid with costs based on map data.</p>
 <p><code>max_path_dist</code> <code>None</code> takes <code>max_path_dist</code> from <code>planner_defaults.yaml</code>.
 <code>traversability</code> drops the ways it refuses and adds its <code>cost</code> (see
-:meth:<code>PathGrid.fill &lt;map_data.pathsolver.grid_constructor.PathGrid.fill&gt;</code>).</p>
+<code>PathGrid.fill &lt;map_data.pathsolver.grid_constructor.PathGrid.fill&gt;</code>).</p>
 
 
     </div>
@@ -3796,7 +3816,7 @@ set to <code>"no_path"</code>, <code>"start_blocked"</code>, <code>"goal_blocked
 
     <div class="doc doc-contents ">
 
-        <p>:meth:<code>fill_grid</code>, deferred until the first leg that hits an obstacle needs the
+        <p><code>fill_grid</code>, deferred until the first leg that hits an obstacle needs the
 grid: legs that don't are checked against the obstacle geometries alone, so an
 unobstructed route never pays for building it (~1 s on a large map).</p>
 
@@ -3960,7 +3980,7 @@ unobstructed route never pays for building it (~1 s on a large map).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>:func:<code>grid_step_costs</code> of <em>grid</em>, reused across legs; when given,
+                <p><code>grid_step_costs</code> of <em>grid</em>, reused across legs; when given,
 <em>grid_cost_weight</em> is already in it. Built here when omitted.</p>
               </div>
             </td>
@@ -4011,7 +4031,7 @@ or the search was cancelled.</p>
 
     <div class="doc doc-contents first">
 
-        <p>The straight and diagonal step-cost tables :func:<code>grid_astar</code> searches.</p>
+        <p>The straight and diagonal step-cost tables <code>grid_astar</code> searches.</p>
 <p>They depend only on the grid, so a caller planning several legs on one grid
 builds them once and passes them as <code>costs</code>.</p>
 
@@ -4138,7 +4158,7 @@ planner prefers low-cost corridors (e.g. footways) over open terrain.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Set up the tree at <em>start</em>; :meth:<code>find_path</code> grows it.</p>
+        <p>Set up the tree at <em>start</em>; <code>find_path</code> grows it.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>

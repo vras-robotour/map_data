@@ -1520,12 +1520,12 @@
 <td>every planner construction</td>
 </tr>
 <tr>
-<td><code>default_off_path_cost</code>, <code>rrt</code></td>
+<td><code>rrt</code></td>
 <td><code>ReplanPath</code></td>
 <td>every construction</td>
 </tr>
 <tr>
-<td><code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code>, <code>max_path_dist</code>, <code>grid_cost_weight</code></td>
+<td><code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code>, <code>smooth_path</code>, <code>max_path_dist</code>, <code>default_off_path_cost</code>, <code>grid_cost_weight</code></td>
 <td><code>grid_defaults()</code> in <code>map_data/pathsolver/replan.py</code></td>
 <td>every call</td>
 </tr>
@@ -1546,7 +1546,19 @@
 </tr>
 </tbody>
 </table>
-<p><code>grid_defaults()</code> is the source for the <code>ReplanPath</code> keyword defaults, <code>plan_route</code>, the <code>map_data_plan</code> flag defaults and the defaults of the <code>route_planner</code> parameters <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code>. Missing keys fall back to <code>GRID_DEFAULTS</code> in the same module. An edit to the file applies to the next plan; import-time keys need a restart.</p>
+<p><code>grid_defaults()</code> is the source for:</p>
+<ul>
+<li>the <code>ReplanPath</code> keyword defaults;</li>
+<li><code>plan_route</code>;</li>
+<li>the <code>map_data_plan</code> flag defaults;</li>
+<li>the defaults of the <code>route_planner</code> parameters <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code>.</li>
+</ul>
+<p>Missing keys fall back to <code>GRID_DEFAULTS</code> in the same module.</p>
+<p>An edit to the file applies to the next plan, with two exceptions:</p>
+<ul>
+<li><code>route_planner</code> takes <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code> from the file once, at node startup. Restart the node or use <code>ros2 param set</code>.</li>
+<li>Import-time keys need a restart.</li>
+</ul>
 <hr />
 <h2 id="default-file">Default file</h2>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">highway_costs</span><span class="p">:</span>
@@ -1610,7 +1622,7 @@
 <li>the grid planner lowers a cell's cost towards the cost of the nearest way (see <code>max_path_dist</code>);</li>
 <li>the graph planner weighs an edge <code>length × (1 + way cost + rule cost)</code>, where the rule cost comes from the <a href="../../planning/#traversability-rules">traversability rules</a>.</li>
 </ul>
-<p>Whether a way may be driven on at all is decided by the traversability rules, not by these tables.</p>
+<p>Whether a way is traversable at all is decided by the traversability rules, not by these tables.</p>
 <hr />
 <h2 id="top-level-keys">Top-level keys</h2>
 <table>
@@ -1635,7 +1647,7 @@
 <tr>
 <td><code>cell_size</code></td>
 <td>0.25 m</td>
-<td>Grid cell side for Grid A<em> and RRT</em>.</td>
+<td>Grid cell side for Grid A* and rapidly-exploring random tree (RRT*).</td>
 </tr>
 <tr>
 <td><code>inflate_obstacles</code></td>
@@ -1655,7 +1667,7 @@
 <tr>
 <td><code>grid_margin</code></td>
 <td>150 m</td>
-<td>Added to each side of the GPX waypoints' bounding box when a map is built; sets the Overpass query area and the map extent (<code>min_x</code> ... <code>max_y</code>). The grid planners use a separate box: the route's waypoints plus <code>GRID_MARGIN_M</code> (50 m), clipped to the map.</td>
+<td>Added to each side of the GPX waypoints' bounding box when a map is built. Sets the map extent (<code>min_x</code> ... <code>max_y</code>) and the query area of the Overpass API, a read-only OpenStreetMap query service.</td>
 </tr>
 <tr>
 <td><code>path_cost_cap</code></td>
@@ -1665,7 +1677,7 @@
 <tr>
 <td><code>grid_cost_weight</code></td>
 <td>5.0</td>
-<td>Grid A<em> and RRT</em> step cost is <code>length × (1 + cell cost × grid_cost_weight)</code>.</td>
+<td>Grid A* and RRT* step cost is <code>length × (1 + cell cost × grid_cost_weight)</code>.</td>
 </tr>
 <tr>
 <td><code>obstacle_radius</code></td>
@@ -1679,7 +1691,8 @@
 </tr>
 </tbody>
 </table>
-<p>Only cells inside an obstacle polygon are <code>inf</code> and block the grid search; every finite cost is passable.</p>
+<p>The grid planners use a box separate from the <code>grid_margin</code> one: the route's waypoints plus <code>GRID_MARGIN_M</code> (50 m), clipped to the map.</p>
+<p>Only cells whose square touches an obstacle (inflated barrier) are <code>inf</code> and block the grid search. Every finite cost is passable.</p>
 <hr />
 <h2 id="rrt"><code>rrt</code></h2>
 <p>RRT* settings, read by <code>ReplanPath</code> and passed to <code>RRTStar</code> (see <a href="../../api/pathsolver/#rrt">RRT*</a>).</p>
@@ -1719,7 +1732,7 @@
 </tr>
 </tbody>
 </table>
-<p>Each <code>RRTStar</code> draws from its own <code>random.Random</code>. <code>seed</code> fixes that stream for the planners one <code>ReplanPath</code> builds; code can pass its own generator as <code>ReplanPath(..., rng=...)</code> or <code>RRTStar(..., rng=...)</code>.</p>
+<p>Each <code>RRTStar</code> draws from its own <code>random.Random</code>. <code>seed</code> fixes that stream for the planners one <code>ReplanPath</code> builds. Code can pass its own generator as <code>ReplanPath(..., rng=...)</code> or <code>RRTStar(..., rng=...)</code>.</p>
 <hr />
 <h2 id="overrides">Overrides</h2>
 <table>
@@ -1736,11 +1749,11 @@
 </tr>
 <tr>
 <td><code>route_planner</code></td>
-<td>The parameters above, set in <code>config/route_planner.yaml</code> or with <code>ros2 param set</code>; read on every goal. A PlanRoute goal's <code>simplify_path</code>/<code>smooth_path</code> are used as sent.</td>
+<td>Only <code>cell_size</code>, <code>inflate_obstacles</code>, <code>simplify_path</code> and <code>smooth_path</code>. Set them in <code>config/route_planner.yaml</code> or with <code>ros2 param set</code>. The node reads them on every goal. The other keys are not node parameters, so edit <code>config/planner_defaults.yaml</code>. A PlanRoute goal's <code>simplify_path</code>/<code>smooth_path</code> are used as sent.</td>
 </tr>
 <tr>
 <td>Viewer</td>
-<td>Planner fields and the <em>Highway Costs</em> modal (highway and surface tables) apply to the requests of the session; the file is not modified. Under ROS the toggles start from the <code>route_planner</code> node's parameters, see <a href="../../viewer_planner/">Planner</a>.</td>
+<td>Planner fields and the <em>Highway Costs</em> modal (highway and surface tables) apply to the requests of the session. The file is not modified. Under ROS, the toggles start from the <code>route_planner</code> node's parameters. See <a href="../../viewer_planner/">Planner</a>.</td>
 </tr>
 <tr>
 <td>Viewer map download</td>

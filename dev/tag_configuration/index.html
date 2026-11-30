@@ -1480,7 +1480,8 @@
 
 
 <h1 id="tag-configuration">Tag configuration</h1>
-<p>The six CSV files in <code>parameters/</code> decide which OSM features become barriers. <code>MapData._load_tag_configs()</code> reads them at construction into the instance attributes <code>BARRIER_TAGS</code>, <code>NOT_BARRIER_TAGS</code>, <code>ANTI_BARRIER_TAGS</code>, <code>OBSTACLE_TAGS</code>, <code>NOT_OBSTACLE_TAGS</code> and <code>ANTI_OBSTACLE_TAGS</code>.</p>
+<p>The six CSV files in <code>parameters/</code> decide which OpenStreetMap (OSM) features become barriers.</p>
+<p><code>MapData._load_tag_configs()</code> reads them at construction into the instance attributes <code>BARRIER_TAGS</code>, <code>NOT_BARRIER_TAGS</code>, <code>ANTI_BARRIER_TAGS</code>, <code>OBSTACLE_TAGS</code>, <code>NOT_OBSTACLE_TAGS</code> and <code>ANTI_OBSTACLE_TAGS</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1515,6 +1516,7 @@
 <li><code>value</code>: OSM tag value, or <code>*</code> for any value of that key.</li>
 </ul>
 <p>Rows with the same key merge into <code>{key: [value1, value2, ...]}</code>.</p>
+<p>Blank lines and lines starting with <code>#</code> are ignored, and whitespace around fields is stripped. A row with other than two fields raises <code>ValueError</code> when <code>MapData</code> is constructed.</p>
 <hr />
 <h2 id="precedence">Precedence</h2>
 <p><code>Way.is_barrier(yes_tags, not_tags, anti_tags)</code> in <code>map_data/utils/way.py</code> decides both cases:</p>
@@ -1531,13 +1533,23 @@
 <ul>
 <li>any <code>highway</code> value in <code>FOOTWAY_VALUES</code> → footway, buffered to <code>buffer_widths.footway</code> (default 3 m full width);</li>
 <li>any other <code>highway</code> value → road, buffered to <code>buffer_widths.road</code> (default 7 m);</li>
-<li>otherwise, if <code>is_barrier</code> with the barrier tables → barrier. Closed ways and multipolygons stay polygons; open lines are buffered to <code>buffer_widths.barrier</code> (default 2 m).</li>
+<li>otherwise, if <code>is_barrier</code> with the barrier tables → barrier, with this geometry:<ul>
+<li>closed ways and multipolygons stay polygons;</li>
+<li>closed linear barriers (fence, wall, hedge, cliff, ... without <code>area=yes</code>) are the exception and stay rings;</li>
+<li>open lines and those rings are buffered to <code>buffer_widths.barrier</code> (default 2 m).</li>
+</ul>
+</li>
 </ul>
 <p>The <code>highway</code> check runs first, so a way tagged both <code>highway=*</code> and <code>barrier=*</code> is a road or footway.</p>
 <p><code>anti_barrier_tags.csv</code> holds <code>location,underground</code>, <code>location,underwater</code>, <code>location,overhead</code> and <code>tunnel,culvert</code>: tunnels, culverted waterways and overhead lines that share keys with surface barriers. <code>not_barrier_tags.csv</code> exempts <code>building,roof</code>, so open-sided roofs (carports, fuel-station canopies) stay passable.</p>
 <h2 id="obstacle-nodes">Obstacle nodes</h2>
 <p><code>parse_osm_nodes</code> checks nodes that are not part of any parsed way. A node that passes <code>is_barrier</code> with the obstacle tables becomes a circle of radius <code>obstacle_radius</code> (default 2 m) and is added to <code>barriers_list</code>.</p>
-<p><code>not_obstacle_tags.csv</code> repeats the <code>man_made</code> and <code>amenity</code> exemptions of <code>not_barrier_tags.csv</code> that apply to nodes (<code>manhole</code>, <code>embankment</code>, <code>cutline</code>, <code>pier</code>, <code>parking</code>, <code>parking_space</code>, <code>marketplace</code>, <code>school</code>, <code>university</code>), so the same tag is passable whether it is mapped as a way or a node.</p>
+<p><code>not_obstacle_tags.csv</code> repeats exemptions of <code>not_barrier_tags.csv</code>, so the same tag is passable whether it is mapped as a way or a node. It holds:</p>
+<ul>
+<li>the <code>man_made</code> and <code>amenity</code> exemptions that apply to nodes: <code>surveillance</code>, <code>torii</code>, <code>manhole</code>, <code>embankment</code>, <code>cutline</code>, <code>pier</code>, <code>parking</code>, <code>parking_space</code>, <code>marketplace</code>, <code>school</code>, <code>university</code>;</li>
+<li>the <code>historic</code> exemptions: <code>archaeological_site</code>, <code>battlefield</code>, <code>city_gate</code>, <code>farm</code>;</li>
+<li>the node-only <code>man_made,survey_point</code>.</li>
+</ul>
 <p><code>anti_obstacle_tags.csv</code> holds passable openings in walls (<code>barrier,entrance</code>, <code>barrier,coupure</code>, <code>barrier,sally_port</code>, <code>historic,city_gate</code>).</p>
 <p>Buffer widths and the obstacle radius come from <code>config/planner_defaults.yaml</code>; see <a href="../planner_config/">Planner configuration</a>.</p>
 <hr />
@@ -1552,7 +1564,11 @@
 <li>covered by a wildcard rule: add <code>key,value</code> to the <code>not_*</code> file;</li>
 <li>an exact match, or a tag that should cancel every other match (<code>location,underground</code>): add it to the <code>anti_*</code> file.</li>
 </ul>
-<p>Tag tables are read when <code>MapData</code> is constructed. After editing a CSV, regenerate the <code>.mapdata</code> file with <code>create_mapdata</code> or the viewer's GPX upload; existing <code>.mapdata</code> files keep their old classification.</p>
+<p>Tag tables are read when <code>MapData</code> is constructed. Existing <code>.mapdata</code> files keep their old classification. After editing a CSV:</p>
+<ol>
+<li>In a sourced ROS 2 workspace, run <code>colcon build --packages-up-to map_data</code> again, or build with <code>--symlink-install</code>. The tables are read from <code>install/map_data/share/map_data/parameters/</code> there.</li>
+<li>Regenerate the <code>.mapdata</code> file with <code>create_mapdata</code> or the viewer's GPX upload.</li>
+</ol>
 
 
 

@@ -1645,14 +1645,18 @@ It requires the viewer to be launched inside a sourced ROS 2 workspace so that t
 <div class="admonition note">
 <p class="admonition-title">ROS 2 required</p>
 <p>The Tracker tab is only shown when a ROS 2 context is available. Launching the viewer
-with <code>map_data_viewer</code> inside a sourced workspace is sufficient — no additional nodes
+with <code>map_data_viewer</code> inside a sourced workspace is sufficient; no additional nodes
 need to be started.</p>
+<p>The tab also needs <code>nav2_msgs</code>, <code>diagnostic_msgs</code>, <code>tf2_ros</code> and <code>ros2_numpy</code> (built
+from source, see the README) to be importable. If any is missing, the tab and the Robot
+layer are hidden without a log message. Check with
+<code>python3 -c "import rclpy, nav2_msgs.msg, diagnostic_msgs.msg, ros2_numpy, tf2_ros"</code>.</p>
 </div>
 <h2 id="robot-marker">Robot marker</h2>
 <p>When telemetry is received, a green arrow marker appears on the map at the robot's current
-position. The marker rotates to the robot's heading (<code>heading_topic</code>, or <code>azimuth_topic</code> when that is empty).
-The robot marker is visible in all three modes as long as the <strong>Robot</strong> layer is enabled in
-the Layers panel.</p>
+position. The marker rotates to the robot's heading, read from <code>heading_topic</code>, or from <code>azimuth_topic</code> when <code>heading_topic</code> is empty.
+In Viewer and Planner mode the marker follows the <strong>Robot</strong> layer checkbox. Tracker mode always
+shows it.</p>
 <h2 id="sidebar-controls">Sidebar controls</h2>
 <table>
 <thead>
@@ -1725,7 +1729,7 @@ if the corresponding ROS 2 topic is not configured.</p>
 <tbody>
 <tr>
 <td>Localization</td>
-<td>GPS fix quality: <strong>Fixed</strong> (RTK fixed), <strong>Float</strong> (RTK float), <strong>Fix</strong> (standalone fix), or <strong>No Fix</strong></td>
+<td>GPS fix quality: <strong>Fixed</strong> or <strong>Float</strong> for a Real-Time Kinematic (RTK) fixed or float solution, <strong>Fix</strong> for a standalone fix, or <strong>No Fix</strong></td>
 </tr>
 <tr>
 <td>Fix age</td>
@@ -1778,7 +1782,7 @@ if the corresponding ROS 2 topic is not configured.</p>
 </table>
 <p>The sidebar also displays the <strong>last five speech messages</strong> (info / warn / error level) when speech topics are configured.</p>
 <h2 id="map-layers">Map layers</h2>
-<p>All robot geometry is part of the <strong>Robot</strong> layer; the Tracker sidebar includes a <strong>Map legend</strong>
+<p>All robot geometry is part of the <strong>Robot</strong> layer. The Tracker sidebar includes a <strong>Map legend</strong>
 listing active layers:</p>
 <table>
 <thead>
@@ -1791,7 +1795,7 @@ listing active layers:</p>
 <tbody>
 <tr>
 <td>Planned path</td>
-<td><code>path_topic</code> or active Nav2 action</td>
+<td><code>path_topic</code> (Nav2 action feedback topics only advance the current-waypoint index)</td>
 <td>green dashed polyline</td>
 </tr>
 <tr>
@@ -1821,7 +1825,7 @@ listing active layers:</p>
 </tr>
 <tr>
 <td>Intersections</td>
-<td><code>intersections_topic</code> (<code>PoseArray</code>, from <code>osm_cloud</code>)</td>
+<td><code>intersections_topic</code>: intersections (the map's crossroads) as a <code>PoseArray</code> from <code>osm_cloud</code></td>
 <td>magenta rings</td>
 </tr>
 <tr>
@@ -1831,19 +1835,24 @@ listing active layers:</p>
 </tr>
 </tbody>
 </table>
-<p>Poses may be stamped in <strong>any TF frame</strong>. With <code>earth_frame</code> set (such as <code>FP_ECEF</code>),
-coordinates are transformed via TF into ECEF and converted to exact lat/lon. If <code>earth_frame</code>
-is empty, coordinates are transformed into <code>utm_frame</code> and converted with the UTM zone of the current fix.</p>
+<p>Poses may be stamped in any frame of the ROS 2 transform tree (TF). With <code>earth_frame</code> set
+(such as <code>FP_ECEF</code>), coordinates are transformed via TF into Earth-Centered, Earth-Fixed
+(ECEF) coordinates and converted to exact lat/lon. If <code>earth_frame</code> is empty, coordinates are
+transformed into <code>utm_frame</code> and converted with the Universal Transverse Mercator (UTM) zone
+of the current fix.
+A latched message (route, waypoint window, intersections, active intersection) that arrives
+before its transform is kept and drawn once the transform is there (retried every second), so
+a route latched before <code>/tf_static</code> still shows up.</p>
 <h2 id="ros-2-topic-configuration">ROS 2 topic configuration</h2>
 <p>The <code>TrackerNode</code> subscribes to configurable topics. Set any topic parameter to an empty
 string (<code>""</code>) to disable the corresponding feature and hide its UI row.</p>
 <h3 id="config-file">Config file</h3>
 <p>Topic configurations are defined in a ROS 2 parameter file under a <code>map_data_tracker</code> section.
-By default the viewer reads <code>config/tracker.yaml</code> (generic Nav2 topics); <code>--config</code> selects
-another file, such as <code>config/helhest_jr.yaml</code>:</p>
+By default the viewer reads <code>config/tracker.yaml</code> (generic Nav2 topics). Use <code>--config</code> to
+select another file, such as <code>config/helhest_jr.yaml</code>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>map_data_viewer<span class="w"> </span>--config<span class="w"> </span>config/helhest_jr.yaml
 </span></code></pre></div>
-<p>The config file is a standard ROS 2 parameter file, so <code>--ros-args --params-file</code> can also be used.</p>
+<p>Because it is a standard ROS 2 parameter file, you can also pass it with <code>--ros-args --params-file</code>.</p>
 <h3 id="changing-topics-in-the-web-app">Changing topics in the web app</h3>
 <p>The <strong>Topics…</strong> dialog in the Tracker sidebar lists all topic settings and frame parameters.
 Topic fields indicate live publisher status (green = expected type, yellow = different type,
@@ -1851,7 +1860,8 @@ grey = not published, hollow = disabled).</p>
 <ul>
 <li><strong>Apply</strong> updates active subscriptions in the running tracker.</li>
 <li><strong>Save to file</strong> applies changes and updates the active configuration YAML file.</li>
-<li><strong>Reload from file</strong> restores settings from the configuration file on disk.</li>
+<li><strong>Reload from file</strong> refills the form with the config file's values (as read when the dialog
+  opened); click <strong>Apply</strong> to switch the tracker to them.</li>
 </ul>
 <h3 id="tracker-parameters">Tracker parameters</h3>
 <table>
@@ -1886,7 +1896,7 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>gps_filtered_topic</code></td>
 <td><code>/gps/filtered</code></td>
-<td>EKF-fused GPS position (<code>sensor_msgs/NavSatFix</code>)</td>
+<td>GPS position fused by an Extended Kalman Filter (EKF), as <code>sensor_msgs/NavSatFix</code></td>
 </tr>
 <tr>
 <td><code>heading_topic</code> / <code>heading_type</code></td>
@@ -1906,7 +1916,7 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>battery_state_topic</code></td>
 <td><code>""</code></td>
-<td><code>sensor_msgs/BatteryState</code> (voltage, current, percentage)</td>
+<td><code>sensor_msgs/BatteryState</code> (voltage, current, percentage); when set, <code>bus_voltage_topic</code> / <code>bus_current_topic</code> are not used</td>
 </tr>
 <tr>
 <td><code>battery_low_voltage</code></td>
@@ -1926,7 +1936,7 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>temperature_topic</code></td>
 <td><code>""</code></td>
-<td><code>sensor_msgs/Temperature</code> messages, one row per <code>frame_id</code></td>
+<td><code>sensor_msgs/Temperature</code> messages, one row per <code>frame_id</code>; replaces <code>teensy_temp_topic</code></td>
 </tr>
 <tr>
 <td><code>teensy_temp_topic</code></td>
@@ -1956,12 +1966,12 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>commander_state_topic</code></td>
 <td><code>""</code></td>
-<td>Navigation state string (<code>std_msgs/String</code>)</td>
+<td>Navigation state string (<code>std_msgs/String</code>); replaces <code>bt_log_topic</code></td>
 </tr>
 <tr>
 <td><code>follower_state_topic</code></td>
 <td><code>""</code></td>
-<td>Road follower state string (<code>std_msgs/String</code>, latched)</td>
+<td>Road follower state string (<code>std_msgs/String</code>), latched (transient-local durability: late subscribers still get the last message)</td>
 </tr>
 <tr>
 <td><code>bt_log_topic</code></td>
@@ -1996,7 +2006,7 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>speak_info_topic</code></td>
 <td><code>/speak/info</code></td>
-<td>Info speech messages (<code>std_msgs/String</code>)</td>
+<td>Info speech messages (<code>std_msgs/String</code>); <code>speak_warn_topic</code> / <code>speak_error_topic</code> are only read when this is set</td>
 </tr>
 <tr>
 <td><code>speak_warn_topic</code></td>
@@ -2016,7 +2026,7 @@ grey = not published, hollow = disabled).</p>
 <tr>
 <td><code>goal_topic</code></td>
 <td><code>""</code></td>
-<td>Current navigation goal (<code>geometry_msgs/PoseStamped</code>, latched)</td>
+<td>Current navigation goal (<code>geometry_msgs/PoseStamped</code>; volatile, so a latched goal published before the viewer started is not shown until it is republished)</td>
 </tr>
 <tr>
 <td><code>sequence_path_topic</code></td>
@@ -2080,15 +2090,16 @@ grey = not published, hollow = disabled).</p>
 </tr>
 </tbody>
 </table>
-<p>Telemetry is broadcast to the browser over WebSocket at <strong>2 Hz</strong> by default, configurable
-via <code>map_data_viewer --telemetry-rate &lt;Hz&gt;</code>. A message goes out only when something changed;
-the paths, intersections and waypoints only when they changed, and the trail as the fixes
-added since the previous message. A browser receives the full state when it connects.</p>
+<p>Telemetry is broadcast to the browser over WebSocket at <strong>2 Hz</strong> by default. Change the rate
+with <code>map_data_viewer --telemetry-rate &lt;Hz&gt;</code>.</p>
+<p>A browser receives the full state when it connects. After that, a message goes out only when
+something changed. It carries the paths, intersections and waypoints only when they changed,
+and the trail as the fixes added since the previous message.</p>
 <div class="admonition note">
 <p class="admonition-title">WebSocket needs <code>simple-websocket</code></p>
-<p>Without the <code>simple-websocket</code> Python package the browser falls back to HTTP
-long-polling, one request per message; the viewer logs a warning at startup. pip and
-<code>uv sync</code> install it, but <code>rosdep</code> has no key for it: on a ROS install add it with
+<p>Without the <code>simple-websocket</code> Python package, the viewer logs a warning at startup and
+the browser falls back to HTTP long-polling, one request per message. pip and <code>uv sync</code>
+install it, but <code>rosdep</code> has no key for it. On a ROS install, add it with
 <code>pip install simple-websocket</code> (or <code>apt install python3-simple-websocket</code> where the
 distribution packages it).</p>
 </div>

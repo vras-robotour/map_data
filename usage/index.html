@@ -1654,13 +1654,14 @@
 <p>This page covers the core CLI tools and ROS 2 nodes for parsing, inspecting, and publishing map data.</p>
 <div class="admonition note">
 <p class="admonition-title">ROS 2 requirement</p>
-<p>ROS 2 is required for <code>osm_cloud</code> and <code>route_planner</code>. The <code>create_mapdata</code> CLI,
-<code>map_data_info</code>, the <code>MapData</code> class, path planning modules, and the interactive viewer
-(except the Tracker mode) work <strong>standalone</strong>.</p>
+<p>ROS 2 is required for <code>osm_cloud</code>, <code>route_planner</code>, and the viewer's Tracker mode. The
+<code>create_mapdata</code> CLI, <code>map_data_info</code>, the <code>MapData</code> class, the path planning modules, and the
+rest of the interactive viewer work <strong>standalone</strong>.</p>
 </div>
 <h2 id="what-gets-downloaded">What gets downloaded</h2>
-<p>When <code>create_mapdata</code> (or <code>MapData.run_all()</code>) is called, a single Overpass API union query
-is sent covering the bounding box of the GPX waypoints:</p>
+<p>When <code>create_mapdata</code> or <code>MapData.run_all()</code> downloads OpenStreetMap (OSM) data, it sends a
+single union query. The query goes to the Overpass API (a read-only OSM query service) and
+covers the bounding box of the GPX waypoints:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>[out:json][timeout:170];way(bbox)-&gt;.w;(.w; .w &gt;; .w &lt;; node(bbox););out;
 </span></code></pre></div>
 <p>This retrieves:</p>
@@ -1674,14 +1675,22 @@ is sent covering the bounding box of the GPX waypoints:</p>
 <code>barriers_list</code> according to the tag values in the CSV files in <code>parameters/</code>. Ways and nodes
 whose tags do not match any configured category are discarded during parsing.</p>
 <h3 id="bounding-box-calculation">Bounding box calculation</h3>
-<p>The query bounding box is derived from the minimum and maximum UTM coordinates of the GPX
-waypoints, expanded outward in all directions by <code>grid_margin</code> (default <code>150 m</code> in
-<code>config/planner_defaults.yaml</code>). The four corner coordinates are converted to WGS-84
-latitude/longitude to form the Overpass query bounding box <code>[min_lat, min_long, max_lat, max_long]</code>.</p>
+<p>The query bounding box is derived from the minimum and maximum Universal Transverse Mercator
+(UTM) coordinates of the GPX waypoints. It is expanded outward in all directions by
+<code>grid_margin</code> (default <code>150 m</code> in <code>config/planner_defaults.yaml</code>). The four corner coordinates
+are converted to World Geodetic System 1984 (WGS-84) latitude/longitude to form the Overpass
+query bounding box <code>[min_lat, min_long, max_lat, max_long]</code>.</p>
 <h2 id="inspecting-a-mapdata-file">Inspecting a .mapdata file</h2>
-<p><code>map_data_info</code> prints statistics about a <code>.mapdata</code> file — feature counts, total footway
-distance, covered area, UTM zone, and any stored annotations. Like <code>create_mapdata</code> and
-<code>map_data_plan</code>, it takes a path or a name in <code>data/</code> (then <code>demo/</code>).</p>
+<p><code>map_data_info</code> prints these statistics about a <code>.mapdata</code> file:</p>
+<ul>
+<li>feature counts</li>
+<li>total footway distance</li>
+<li>covered area</li>
+<li>UTM zone</li>
+<li>the number of drawn annotations in the annotation store (<code>&lt;stem&gt;.annotations.json</code>)</li>
+</ul>
+<p>Way edits are not counted, and the statistics are for the unedited map. Like <code>create_mapdata</code>
+and <code>map_data_plan</code>, it takes a path or a name in <code>data/</code> (then <code>demo/</code>).</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>map_data_info<span class="w"> </span>coords.mapdata
 </span></code></pre></div>
 <p>Example output:</p>
@@ -1698,20 +1707,26 @@ distance, covered area, UTM zone, and any stored annotations. Like <code>create_
 </span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>Footways:    47
 </span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>Barriers:    83
 </span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>Total Footway Distance: 4823.6 m
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>Annotations: 3 (manual edits)
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>Annotations: 3 (drawn annotations)
 </span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>========================================
 </span></code></pre></div>
-<p><code>map_data_info</code> is available after installing the package (standalone <code>pip install -e .</code>,
-<code>uv sync</code>, or <code>colcon build</code>).</p>
+<p><code>map_data_info</code> is on PATH after <code>pip install -e .</code> or <code>colcon build</code>; after <code>uv sync</code>, run it
+as <code>uv run map_data_info</code>.</p>
 <p>With <code>--validate</code>, the tool checks the file for structural issues instead of printing
-statistics: missing metadata fields, ways without geometry, duplicate way IDs, nodes
-missing from the node cache, and disconnected footway networks. It exits non-zero when
-issues are found, so it can be used as a pre-flight check in scripts:</p>
+statistics. It checks for:</p>
+<ul>
+<li>missing metadata fields</li>
+<li>ways without geometry</li>
+<li>duplicate way IDs</li>
+<li>nodes missing from the node cache</li>
+<li>disconnected footway networks</li>
+</ul>
+<p>It exits non-zero when issues are found, so it can be used as a pre-flight check in scripts:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>map_data_info<span class="w"> </span>coords.mapdata<span class="w"> </span>--validate
 </span></code></pre></div>
 <h2 id="parsing-and-creating-files">Parsing and creating files</h2>
-<p><code>create_mapdata -d</code> builds a <code>.mapdata</code> file from a <code>.gpx</code> file. Without <code>-d</code> it loads the
-<code>.mapdata</code> file of the same name and saves it again (current file format); it does not
+<p><code>create_mapdata -d</code> builds a <code>.mapdata</code> file from a <code>.gpx</code> file. Without <code>-d</code>, it loads the
+<code>.mapdata</code> file of the same name and saves it again in the current file format. It does not
 reclassify the ways, so tag CSV edits need a new download.</p>
 <h3 id="command-line-options">Command-line options</h3>
 <table>
@@ -1746,10 +1761,9 @@ reclassify the ways, so tag CSV edits need a new download.</p>
 </tbody>
 </table>
 <h3 id="osm-caching">OSM caching</h3>
-<p>Downloaded OSM responses are cached locally keyed by query hash (which embeds the bounding box).
-If <code>--cache</code> is active and a cache entry exists matching the query within 30 days
-(<code>OSM_CACHE_MAX_AGE = 30 days</code>), <code>create_mapdata</code> reuses the cached response without
-querying Overpass again.</p>
+<p>Downloaded OSM responses are cached locally. The cache key is a hash of the query, which includes
+the bounding box. With <code>--cache</code>, <code>create_mapdata</code> reuses a matching response that is at most
+30 days old (<code>OSM_CACHE_MAX_AGE = 30 days</code>) and does not query Overpass again.</p>
 <h3 id="output-file-location">Output file location</h3>
 <p>When saving, <code>create_mapdata</code> writes the <code>.mapdata</code> file next to the input GPX file, replacing
 the <code>.gpx</code> extension with <code>.mapdata</code>.</p>
@@ -1762,13 +1776,13 @@ the <code>.gpx</code> extension with <code>.mapdata</code>.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>create_mapdata<span class="w"> </span>-d<span class="w"> </span>-f<span class="w"> </span>coords.gpx<span class="w"> </span>--cache
 </span></code></pre></div>
 <h2 id="publishing-a-point-cloud-of-footways-roads-and-intersections">Publishing a point cloud of footways, roads, and intersections</h2>
-<p><code>osm_cloud</code> is a ROS 2 node that publishes a <code>sensor_msgs/PointCloud2</code> on the configured
-grid topic (<code>osm_grid</code> via launch, or <code>grid</code> on the node) with a cost-aware grid around
-traversable ways, and optionally publishes intersections as a <code>geometry_msgs/PoseArray</code>
-and <code>visualization_msgs/MarkerArray</code>.</p>
+<p><code>osm_cloud</code> is a ROS 2 node that publishes a cost-aware point cloud around traversable ways.
+The cloud is a <code>sensor_msgs/PointCloud2</code> on the configured grid topic (<code>osm_grid</code> via launch,
+or <code>grid</code> on the node). The node can also publish intersections (the map's crossroads) as a
+<code>geometry_msgs/PoseArray</code> and a <code>visualization_msgs/MarkerArray</code>.</p>
 <p>When started without an input file (<code>mapdata_file</code> or <code>gpx_file</code>), <code>osm_cloud</code> logs an error
-and idles rather than crashing, preventing a tight restart loop under launch respawn. Runtime
-parameter changes via ROS 2 parameters are validated before applying; invalid changes are
+and idles instead of crashing. This prevents a tight restart loop under launch respawn.</p>
+<p>Runtime changes to ROS 2 parameters are validated before they are applied. Invalid changes are
 rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <h3 id="ros-2-parameters">ROS 2 parameters</h3>
 <table>
@@ -1782,12 +1796,12 @@ rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <tbody>
 <tr>
 <td><code>mapdata_file</code></td>
-<td><code>""</code></td>
+<td>unset</td>
 <td><code>.mapdata</code> path, or a name in the package <code>data/</code> (then <code>demo/</code>). A missing file (or a failed <code>gpx_file</code> download) makes the node log the error and idle instead of respawning</td>
 </tr>
 <tr>
 <td><code>gpx_file</code></td>
-<td><code>""</code></td>
+<td>unset</td>
 <td><code>.gpx</code> path or name, resolved like <code>mapdata_file</code> (used when <code>mapdata_file</code> is empty)</td>
 </tr>
 <tr>
@@ -1808,7 +1822,7 @@ rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <tr>
 <td><code>local_frame</code></td>
 <td><code>map</code></td>
-<td>TF frame the grid and intersections are published in (<code>FP_ENU0</code> in <code>osm_grid.yaml</code>)</td>
+<td>ROS 2 transform tree (TF) frame the grid and intersections are published in (<code>FP_ENU0</code> in <code>osm_grid.yaml</code>)</td>
 </tr>
 <tr>
 <td><code>utm_frame</code></td>
@@ -1818,12 +1832,12 @@ rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <tr>
 <td><code>earth_frame</code></td>
 <td><code>FP_ECEF</code></td>
-<td>ECEF TF frame used by <code>transform_mode: geodetic</code></td>
+<td>Earth-Centered, Earth-Fixed (ECEF) TF frame used by <code>transform_mode: geodetic</code></td>
 </tr>
 <tr>
 <td><code>transform_mode</code></td>
 <td><code>tf</code></td>
-<td>Placement mode: <code>tf</code> looks up <code>utm_frame -&gt; local_frame</code> on <code>/tf_static</code>; <code>auto</code> calculates the local frame at the map center and broadcasts the static transform; <code>geodetic</code> converts UTM -&gt; lat/lon -&gt; ECEF and applies <code>earth_frame -&gt; local_frame</code> from <code>/tf_static</code> (exact for GNSS/INS stacks; default in <code>osm_grid.yaml</code>)</td>
+<td>Placement mode: <code>tf</code>, <code>auto</code>, or <code>geodetic</code>, described below the table (<code>geodetic</code> in <code>osm_grid.yaml</code>)</td>
 </tr>
 <tr>
 <td><code>annotations</code></td>
@@ -1833,22 +1847,22 @@ rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <tr>
 <td><code>exclude_highway</code></td>
 <td><code>["steps"]</code></td>
-<td><code>highway=</code> tag values dropped from the map (non-routable, so they receive no intersection rings)</td>
+<td><code>highway=</code> tag values dropped from the map (non-routable, so they receive no intersection rings); <code>[]</code> drops none</td>
 </tr>
 <tr>
 <td><code>traversability_file</code></td>
 <td><code>""</code></td>
-<td>Tag rule file deciding which ways are traversable (<code>""</code> = package default <code>config/traversability.yaml</code>). <a href="../planning/#traversability-rules">Traversability rules warning</a>. Must match <code>route_planner</code>'s file</td>
+<td>Traversability rule file deciding which ways are traversable (<code>""</code> = package default <code>config/traversability.yaml</code>). <a href="../planning/#traversability-rules">Traversability rules warning</a>. Must match <code>route_planner</code>'s file</td>
 </tr>
 <tr>
 <td><code>highway_types</code></td>
 <td><code>["footway"]</code></td>
-<td>Way types the grid is drawn from: <code>footway</code>, <code>road</code>, or both. Must match <code>route_planner</code>'s <code>highway_types</code></td>
+<td>Way types the grid is drawn from: <code>footway</code>, <code>road</code>, or both. Must match <code>route_planner</code>'s <code>highway_types</code>. Unknown entries are dropped with a warning; a list with no known one (or <code>[]</code>) falls back to <code>["footway"]</code>. The parameter then reads as the types in use</td>
 </tr>
 <tr>
 <td><code>save_mapdata</code></td>
 <td><code>false</code></td>
-<td>Save generated mapdata when loading from a <code>.gpx</code></td>
+<td>Save the generated <code>.mapdata</code> file when loading from a <code>.gpx</code></td>
 </tr>
 <tr>
 <td><code>max_path_dist</code></td>
@@ -1883,14 +1897,25 @@ rejected (<code>SetParametersResult(successful=False)</code>).</p>
 <tr>
 <td><code>republish_period</code></td>
 <td><code>0.0</code></td>
-<td>Periodic re-publish interval (s); <code>0.0</code> publishes once (latched) and on changes</td>
+<td>Periodic re-publish interval (s); <code>0.0</code> publishes once, latched (transient-local durability: late subscribers still get the last message), and on changes</td>
 </tr>
 </tbody>
 </table>
-<p>At runtime <code>ros2 param set</code> applies <code>max_path_dist</code>, <code>neighbor_cost</code>, <code>highway_types</code>, <code>grid_res</code>,
-<code>grid_min</code>, <code>grid_max</code> and <code>publish_intersections</code> (rebuilding and re-publishing the grid); a
-change that would make the grid's bounding box larger than 1e8 cells is refused. The other
-parameters are read at startup, so setting one is refused with <code>&lt;name&gt; is read at startup;
+<p><code>transform_mode</code> places the grid in one of three ways:</p>
+<ul>
+<li><code>tf</code> looks up <code>utm_frame -&gt; local_frame</code> on <code>/tf_static</code>.</li>
+<li><code>auto</code> calculates the local frame at the map center and broadcasts the static transform.</li>
+<li><code>geodetic</code> converts UTM -&gt; lat/lon -&gt; ECEF and applies <code>earth_frame -&gt; local_frame</code> from
+  <code>/tf_static</code>. It is exact for Global Navigation Satellite System / Inertial Navigation System
+  (GNSS/INS) stacks and is the default in <code>osm_grid.yaml</code>.</li>
+</ul>
+<p><code>ros2 param set</code> applies these parameters at runtime: <code>max_path_dist</code>, <code>neighbor_cost</code>,
+<code>highway_types</code>, <code>grid_res</code>, <code>grid_min</code>, <code>grid_max</code> and <code>publish_intersections</code>. Each change
+rebuilds and re-publishes the grid. A change that would make the grid's bounding box larger than
+1e8 cells, a <code>highway_types</code> that selects no way of the map (neither <code>footway</code> nor <code>road</code>, or
+only types the map has no ways of), or a <code>neighbor_cost</code> other than
+<code>linear</code>, <code>quadratic</code> or <code>zero</code> is refused.</p>
+<p>All other parameters are read at startup. Setting one is refused with <code>&lt;name&gt; is read at startup;
 restart the node</code>.</p>
 <h3 id="static-transform-placement">Static transform placement</h3>
 <p><code>osm_cloud</code> listens to <code>/tf_static</code> for its placement transform rather than subscribing to
@@ -1926,7 +1951,7 @@ are rejected and waited out.</p>
 <tr>
 <td><code>mapdata_file</code></td>
 <td><code>""</code></td>
-<td>Map data filename (a path, else resolved in <code>mapdata_path</code>, then the package <code>demo/</code>; empty = value from <code>osm_grid_params</code>)</td>
+<td><code>.mapdata</code> filename (a path, else resolved in <code>mapdata_path</code>, then the package <code>demo/</code>; empty = value from <code>osm_grid_params</code>)</td>
 </tr>
 <tr>
 <td><code>gpx_file</code></td>
@@ -1966,12 +1991,17 @@ are rejected and waited out.</p>
 <tr>
 <td><code>traversability</code></td>
 <td><code>""</code></td>
-<td>Tag rule file deciding traversable ways (empty = from yaml)</td>
+<td>Traversability rule file deciding traversable ways (empty = from yaml)</td>
 </tr>
 <tr>
 <td><code>highway_types</code></td>
 <td><code>""</code></td>
 <td>Way types drawn into the grid: <code>footway</code>, <code>road</code>, or <code>footway,road</code> (empty = from yaml)</td>
+</tr>
+<tr>
+<td><code>use_sim_time</code></td>
+<td><code>false</code></td>
+<td>Use simulation time</td>
 </tr>
 </tbody>
 </table>

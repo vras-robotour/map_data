@@ -1608,7 +1608,7 @@
     "type": "improvement",
     "sev": "nice-to-have",
     "title": "Speed up planning hot paths with native extensions",
-    "desc": "The main bottlenecks are the Python <code>_bresenham_cells</code> generator (shared by grid A* and RRT*) and <code>_segment_cost</code> in RRT* (called O(max_iter × neighbors) times), and the <code>heapq</code> loop in <code>grid_astar</code>. Recommended approach: (1) try <code>@numba.njit</code> on these inner loops first — zero build overhead, easy to toggle; (2) replace <code>grid_astar</code> with <code>skimage.graph.route_through_array</code> which is C-backed; (3) Cython or pybind11 only if numba is unacceptable for deployment. Full C/C++ rewrite is not justified given that numpy, cKDTree, and Shapely/GEOS are already native.",
+    "desc": "The main bottlenecks are the Python <code>_bresenham_cells</code> generator used by <code>_segment_cost</code> in RRT* (called O(max_iter × neighbors) times), and the <code>heapq</code> loop in <code>grid_astar</code>. Recommended approach: (1) try <code>@numba.njit</code> on these inner loops first — zero build overhead, easy to toggle; (2) replace <code>grid_astar</code> with <code>skimage.graph.route_through_array</code> which is C-backed; (3) Cython or pybind11 only if numba is unacceptable for deployment. Full C/C++ rewrite is not justified given that numpy, cKDTree, and Shapely/GEOS are already native. PERF.md records the numpy attempt on the Bresenham cells (reverted) and puts <code>grid_astar</code> near its pure-Python floor.",
     "file": "map_data/pathsolver/rrt_star.py, map_data/pathsolver/grid_astar.py"
   },
   {
@@ -1716,7 +1716,7 @@
       sectionsHtml += `</div><div class="todo-cards">`;
 
       items.forEach(item => {
-        // always show both badges; the grouping dimension first, the other second
+        // severity badge always; the type badge only when grouping by severity (type grouping already shows it in the section header)
         const sevBadge  = `<span class="badge badge-sev-${item.sev}">${SEV_LABEL[item.sev]}</span>`;
         const typeBadge = `<span class="badge badge-type-${item.type}">${item.type.charAt(0).toUpperCase() + item.type.slice(1)}</span>`;
         const [first, second] = groupBy === 'severity' ? [typeBadge, sevBadge] : [sevBadge, typeBadge];
