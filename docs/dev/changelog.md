@@ -7,6 +7,30 @@
 - Docs: README, install steps (`uv run`, rosdep, the `ros2_numpy` clone, smoke-test path, ODbL notice), viewer, planner, REST API and data-format pages, and docstrings checked against the code and corrected; API pages no longer show Sphinx roles as raw text
 - Viewer: the Traversability Rules dialog says the rules apply to both planner modes and the cost-grid overlay
 - Docs: reworded for readability: shorter sentences, lists for list-like content, abbreviations expanded on first use, one term per concept
+- Viewer: Catppuccin Mocha theme with AA contrast and one active-button style; the topbar wraps instead of hiding the status, and narrow screens (768 px or less) show the map above a full-width sidebar
+- Viewer: the cost-grid overlay uses a colour-blind-safe viridis ramp (purple to green) with a legend; start and goal markers are blue and orange with S/G labels, mid waypoints small white dots
+- Viewer: a failed replan explains the reason in plain words under **Replan Path**
+- Viewer: every dialog has an accessible name and each layer row is one tab stop; Highway Costs labels are whole and linked to their inputs; the rules editor does not soft-wrap; tracker buttons and legend entries stay on one line; the static demo shows a short status, and an empty data directory gets a hint
+- Viewer: **Export** gives each split segment its own negative way ID, so the exported map can be uploaded and edited again (older exports keep their `"<id>:<index>"` IDs)
+- Viewer: `/api/fetch_area` and `/api/upload_gpx` refuse an out-of-range `grid_margin`, `obstacle_radius` or `buffer_widths` and unknown `buffer_widths` keys with 400; an empty JSON body counts as `{}`; `/api/create_replan` without `sub_algorithm` lets `plan_route` derive it
+- Viewer: GPX files name their creator "MapData Planner" like the Python side; `create_gpx_track` drops its unused `creator_name` parameter
+- `route_planner`: `ros2 param set` refuses planner values every goal would fail with (unknown algorithm or way type, non-positive `cell_size`, ...); `osm_cloud` refuses a `highway_types` with neither `footway` nor `road` and an unknown `neighbor_cost`
+- `osm_cloud.launch.py` declares and forwards `use_sim_time`
+- `map_data_info` labels its count "drawn annotations"
+- Docs: AA contrast for the light theme's syntax highlighting, links and footer; identifiers in table cells no longer break mid-word
+- CI: the ROS job reports test coverage
+- Performance: loading a map with annotations recomputes the crossroads once instead of after every pass (Stromovka 34 to 18 ms); RRT\* leaves obstacle checks of a steered point to its segment check (13-21 % faster); YAML is parsed with libyaml when installed; see PERF.md
+
+### Fixed
+
+- Viewer: deleting an added node that splits a way also undoes the split; deleting a detached split end survives a later change to the splits
+- Viewer: a node added to a road or footway is placed at its own position in the edited way
+- Viewer: an entered 0 is sent instead of the default, and an empty number field takes the server default
+- Viewer: the cost grid covers all four corners of the box (part of it stayed transparent)
+- Viewer Tracker: a latched route, waypoint window or intersection message that arrives before its TF is drawn once the transform is there; a plan or goal republished unchanged is not resent
+- `route_planner`, `osm_cloud`: an empty `exclude_highway` or `highway_types` in a params file is accepted (`highway_types` falls back to `["footway"]` with a warning)
+- `MapData`: a buffer width left out of `buffer_widths` takes the configured default instead of a hardcoded one
+- Docs: the planning page's demo-route comment and the `route_planner.yaml` annotations note no longer cite wrong sources or counts
 
 ## [4.1.0] — 2026-11-29
 
