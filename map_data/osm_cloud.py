@@ -357,7 +357,7 @@ class OSMCloud(Node):
     def _valid_highway_types(self, values: list[str] | None) -> list[str]:
         """
         Return *values* without unknown way types, warning about each one dropped, or
-        :data:`DEFAULT_HIGHWAY_TYPES` when none is left (a params file's ``[]`` is None).
+        `DEFAULT_HIGHWAY_TYPES` when none is left (a params file's ``[]`` is None).
         """
         values = list(values or [])
         unknown = [v for v in values if v not in HIGHWAY_TYPE_KEYS]

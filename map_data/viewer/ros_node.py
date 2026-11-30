@@ -731,8 +731,8 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         self, callback: Callable[[Any], None], msg: Any, xyz: np.ndarray
     ) -> list[dict[str, float]] | None:
         """
-        :meth:`_points_to_latlon` for a latched topic's *msg*: a latched topic never
-        redelivers, so a message that beat its TF is kept for :meth:`_retry_pending_latched`.
+        `_points_to_latlon` for a latched topic's *msg*: a latched topic never
+        redelivers, so a message that beat its TF is kept for `_retry_pending_latched`.
         """
         pts = self._points_to_latlon(msg.header.frame_id, xyz)
         with self._lock:
