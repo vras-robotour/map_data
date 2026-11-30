@@ -606,7 +606,9 @@ def edit_mapdata(
             store = {"version": 1, "annotations": []}
     n_ann = len(store.get("annotations", []))
     if n_ann or store.get("deleted_ways") or store.get("split_ways") or store.get("tag_overrides"):
-        logger.info("Applying annotation store to %s (%d annotations)", source_path.name, n_ann)
+        logger.info(
+            "Applying annotation store to %s (%d drawn annotations)", source_path.name, n_ann
+        )
     md = apply_store(md, store, recompute=False)
     # It recomputes the crossroads only when it removes a way.
     if not md.apply_traversability(load_traversability(traversability).extend(exclude_highway)):

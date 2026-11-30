@@ -54,6 +54,15 @@ def test_unreadable_store_is_logged_and_ignored(footway_network_mapdata, caplog)
     assert ann.read_text() == "{not json"
 
 
+def test_store_log_counts_the_drawn_annotations(footway_network_mapdata, caplog):
+    path, _, _ = footway_network_mapdata
+    store = {"version": 1, "annotations": [], "deleted_ways": [{"id": 1, "category": "footway"}]}
+    annotation_path_for(path).write_text(json.dumps(store))
+    with caplog.at_level("INFO", logger="map_data.annotations"):
+        load_mapdata_with_annotations(path)
+    assert "(0 drawn annotations)" in caplog.text
+
+
 def test_annotated_path_bridges_a_gap(footway_network_mapdata):
     """
     A drawn path from node 103 (200,0) to node 201 (400,0) connects the two
