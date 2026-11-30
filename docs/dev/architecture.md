@@ -389,7 +389,7 @@ Viewer edits live in the annotation store (`<stem>.annotations.json`) next to th
 - `map_data/edits.py`: the annotation store (load, quarantine of an unreadable store, the locked `annotation_store()` context manager). It also holds the way-edit pipeline, which rebuilds a way's `nodes` and `line` from deleted, moved, added and split nodes.
 - `map_data/annotations.py`:
     - `apply_store(md, store)` merges a store into a `MapData` (way edits, tag overrides, drawn paths and obstacles, `join_ways`).
-    - `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call. `edit_mapdata()` does the same for an already loaded map. `map_data_plan`, `route_planner` and `osm_cloud` load maps through these two.
+    - `load_mapdata_with_annotations()` loads a map, merges its store and applies the traversability rules in one call, recomputing the crossroads once at the end. `edit_mapdata()` does the same for an already loaded map. `map_data_plan`, `route_planner` and `osm_cloud` load maps through these two.
     - The viewer merges with `apply_store` instead (cached, `routes/common.py:get_merged_mapdata`) and passes the rules to `plan_route`. It plans on the same network but still displays refused ways.
 
 `join_ways` gives a junction node to ways that meet without sharing a node ID:

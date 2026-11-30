@@ -23,7 +23,7 @@ from map_data.map_data import MapData
 from map_data.pathsolver.graph_planner import GraphPlanner
 from map_data.pathsolver.route import RoutePlanningError, plan_route
 from map_data.traversability import TraversabilityRules, load_traversability
-from map_data.utils.way import Way
+from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES, Way
 
 
 def _latlon(lat0, lon0, dx, dy):
@@ -793,4 +793,48 @@ def test_way_and_tag_edits_recompute_the_crossroads_once(monkeypatch):
     ]
     assert [w.line.wkb for w in together.crossroads_list] == [
         w.line.wkb for w in separate.crossroads_list
+    ]
+
+
+def test_loader_recomputes_the_crossroads_once(monkeypatch, tmp_path):
+    """
+    The passes of a load each recomputed the crossroads, throwing away the last
+    pass's; one recompute at the end gives the crossroads the passes did.
+    """
+    md = MapData.load(str(STROMOVKA_FIXTURE))
+    store = load_annotations(str(annotation_path_for(STROMOVKA_FIXTURE)))
+    deleted = {str(d["id"]) for d in store["deleted_ways"]}
+    victim = next(w for w in md.footways_list if str(w.id) not in deleted)
+    store["tag_overrides"] = {str(victim.id): {"highway": "steps"}}
+    a = md.nodes_cache[md.footways_list[0].nodes[0]]
+    b = md.nodes_cache[md.footways_list[-1].nodes[-1]]
+    store["annotations"] = [
+        {
+            "id": "ann-1",
+            "type": "path",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [[a["lon"], a["lat"]], [b["lon"], b["lat"]]],
+            },
+            "properties": {"highway": "footway", "width": 2.0},
+        }
+    ]
+    store_path = tmp_path / "store.json"
+    store_path.write_text(json.dumps(store))
+
+    # Every pass recomputing on its own, as apply_store and apply_traversability do by default.
+    expected = apply_store(md, store)
+    expected.apply_traversability(load_traversability(None).extend(NON_ROUTABLE_HIGHWAY_VALUES))
+
+    calls = []
+    original = MapData.recompute_crossroads
+    monkeypatch.setattr(
+        MapData, "recompute_crossroads", lambda self: (calls.append(1), original(self))[1]
+    )
+    loaded, _ = load_mapdata_with_annotations(STROMOVKA_FIXTURE, store_path)
+
+    assert len(calls) == 1
+    assert any(c.tags.get("type") == "annotation_intersection" for c in loaded.crossroads_list)
+    assert [(str(c.id), c.line.wkb) for c in loaded.crossroads_list] == [
+        (str(c.id), c.line.wkb) for c in expected.crossroads_list
     ]

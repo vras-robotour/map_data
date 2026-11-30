@@ -39,6 +39,7 @@ from map_data.edits import (
 )
 from map_data.map_data import MapData
 from map_data.traversability import TraversabilityRules, load_traversability
+from map_data.utils.serialization import load_mapdata
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES, Way
 
 logger = logging.getLogger(__name__)
@@ -304,14 +305,15 @@ def apply_way_and_tag_edits(md: MapData, store: dict[str, Any]) -> None:
         md.recompute_crossroads()
 
 
-def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
+def merge_annotations(md: MapData, store: dict[str, Any], *, recompute: bool = True) -> bool:
     """
     Synthesize a ``Way`` for every drawn annotation in ``store["annotations"]``.
 
     A ``"path"`` becomes a road or footway (centre line buffered by half its
     ``width``) with synthetic negative node ids in ``md.nodes_cache``; anything
     else becomes a barrier. Adds crossroads where drawn paths meet other ways,
-    then runs `join_ways`. Mutates *md* in place.
+    then runs `join_ways` (*recompute* and the return value are its).
+    Mutates *md* in place.
     """
     zn, zl = md.zone_number, md.zone_letter
     # Below the drawn paths an exported map already carries: an id names one way.
@@ -370,7 +372,7 @@ def merge_annotations(md: MapData, store: dict[str, Any]) -> None:
         md.crossroads_list = list(md.crossroads_list) + MapData.geometric_intersections(
             ann_lines, others
         )
-    join_ways(md, store, drawn_ids, xy=xy)
+    return join_ways(md, store, drawn_ids, xy=xy, recompute=recompute)
 
 
 def join_ways(
@@ -379,7 +381,8 @@ def join_ways(
     drawn_ids: Collection[int],
     *,
     xy: dict[int, np.ndarray] | None = None,
-) -> None:
+    recompute: bool = True,
+) -> bool:
     """
     Give ways that meet on the map, but share no node id, a node to meet at.
 
@@ -397,6 +400,9 @@ def join_ways(
     one original way are never joined to each other. Changed ways are replaced by
     copies; ``md.nodes_cache`` gains the new nodes in place. *xy* is the nodes'
     ``[easting, northing]`` when the caller has projected them already.
+
+    Returns whether the crossroads are stale, see `apply_way_edits` for
+    ``recompute=False``.
     """
     ways = md.footways_list + md.roads_list
     n_foot = len(md.footways_list)
@@ -425,7 +431,7 @@ def join_ways(
         if looks_for_a_way(wi, w.nodes[k])
     ]
     if not ends and not any(drawn):
-        return
+        return False
 
     if xy is None:
         xy = {n: p.ravel()[:2] for n, p in md.get_points().items()}
@@ -435,7 +441,7 @@ def join_ways(
             if w.nodes[i] in xy and w.nodes[i + 1] in xy:
                 owner.append((wi, i))
     if not owner:
-        return
+        return False
     # One vectorised call: a LineString per edge is ~10x slower on a map's ~6000 edges.
     segments = list(
         shapely.linestrings(
@@ -504,17 +510,23 @@ def join_ways(
         chain = chains.setdefault(wi, list(ways[wi].nodes))
         chain.insert(0 if k == 0 else len(chain), junction)
     if not chains:
-        return
+        return False
     for wi, chain in chains.items():
         ways[wi] = copy.copy(ways[wi])
         ways[wi].nodes = chain
     md.footways_list, md.roads_list = ways[:n_foot], ways[n_foot:]
-    md.recompute_crossroads()
+    if recompute:
+        md.recompute_crossroads()
+    return True
 
 
-def apply_store(md: MapData, store: dict[str, Any]) -> MapData:
+def apply_store(md: MapData, store: dict[str, Any], *, recompute: bool = True) -> MapData:
     """
     Apply every kind of edit in *store* to a copy of *md* and return it.
+
+    The crossroads are recomputed once, after all passes, when one changed the
+    ways; ``recompute=False`` leaves that to the caller, which then must
+    `MapData.recompute_crossroads`.
 
     No pass mutates a ``Way``, a node entry or the waypoints; they rebind the
     map's attributes, except `merge_annotations`, which appends to the way
@@ -527,8 +539,11 @@ def apply_store(md: MapData, store: dict[str, Any]) -> MapData:
     md.footways_list = list(md.footways_list)
     md.barriers_list = list(md.barriers_list)
     md.crossroads_list = list(md.crossroads_list)
-    apply_way_and_tag_edits(md, store)
-    merge_annotations(md, store)
+    stale = apply_way_edits(md, store, recompute=False)
+    stale = apply_tag_overrides(md, store, recompute=False) or stale
+    stale = merge_annotations(md, store, recompute=False) or stale
+    if stale and recompute:
+        md.recompute_crossroads()
     return md
 
 
@@ -556,7 +571,7 @@ def load_mapdata_with_annotations(
     """
     mapdata_path = Path(mapdata_path)
     return edit_mapdata(
-        MapData.load(str(mapdata_path)),
+        load_mapdata(MapData, mapdata_path),  # not MapData.load: edit_mapdata recomputes once
         mapdata_path,
         annotations_path,
         exclude_highway,
@@ -576,6 +591,7 @@ def edit_mapdata(
 
     `load_mapdata_with_annotations` for a map not read from a ``.mapdata``
     file (see there for the arguments). *source_path* names the default store.
+    The crossroads are recomputed once, after the store and the rules.
     """
     source_path = Path(source_path)
     store: dict[str, Any]
@@ -591,6 +607,8 @@ def edit_mapdata(
     n_ann = len(store.get("annotations", []))
     if n_ann or store.get("deleted_ways") or store.get("split_ways") or store.get("tag_overrides"):
         logger.info("Applying annotation store to %s (%d annotations)", source_path.name, n_ann)
-    md = apply_store(md, store)
-    md.apply_traversability(load_traversability(traversability).extend(exclude_highway))
+    md = apply_store(md, store, recompute=False)
+    # It recomputes the crossroads only when it removes a way.
+    if not md.apply_traversability(load_traversability(traversability).extend(exclude_highway)):
+        md.recompute_crossroads()
     return md, store
