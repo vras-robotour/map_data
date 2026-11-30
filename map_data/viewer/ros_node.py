@@ -875,18 +875,21 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         waypoints = self._points_to_latlon(msg.header.frame_id, self._poses_xyz(poses))
         if waypoints is not None:
             with self._lock:
-                self.waypoints_gps = waypoints
+                # crl_commander republishes an unchanged plan at 20 Hz: resend only a new one
+                if waypoints != self.waypoints_gps:
+                    self.waypoints_gps = waypoints
+                    self._dirty = True
                 self.num_waypoints = len(msg.poses)
                 self._last_plan_time = time.time()
-                self._dirty = True
 
     def _goal_callback(self, msg: PoseStamped) -> None:
         pts = self._points_to_latlon(msg.header.frame_id, self._poses_xyz([msg]))
         if pts:
             with self._lock:
-                self.goal_gps = pts[0]
+                if pts[0] != self.goal_gps:
+                    self.goal_gps = pts[0]
+                    self._dirty = True
                 self._last_goal_time = time.time()
-                self._dirty = True
 
     def _sequence_path_callback(self, msg: Path) -> None:
         poses = subsample(msg.poses, math.ceil(len(msg.poses) / SEQUENCE_MAX_POINTS) or 1)

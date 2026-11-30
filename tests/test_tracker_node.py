@@ -229,6 +229,35 @@ def test_latched_geometry_that_beats_its_tf_is_shown_once_the_tf_arrives(make_no
     assert node._pending_latched == {}
 
 
+def test_a_republished_plan_is_not_resent(make_node):
+    """crl_commander republishes plan and goal at 20 Hz; an equal copy changes nothing."""
+    from geometry_msgs.msg import PoseStamped
+    from nav_msgs.msg import Path
+
+    node = make_node({"path_topic": "/plan", "goal_topic": "/goal", "earth_frame": ""})
+
+    def plan():
+        msg = Path()
+        msg.header.frame_id = "utm"  # no TF lookup needed
+        msg.poses = [PoseStamped() for _ in range(3)]
+        for i, pose in enumerate(msg.poses):
+            pose.pose.position.x, pose.pose.position.y = 500000.0 + i, 5551000.0
+        return msg
+
+    goal = PoseStamped()
+    goal.header.frame_id = "utm"
+    goal.pose.position.x, goal.pose.position.y = 500002.0, 5551000.0
+    node._path_callback(plan())
+    node._goal_callback(goal)
+    assert len(node.get_telemetry()["mission"]["waypoints"]) == 3
+    planned_at = node._last_plan_time
+
+    node._path_callback(plan())
+    node._goal_callback(goal)
+    assert node.get_telemetry() is None
+    assert node._last_plan_time >= planned_at  # still counts as a live plan
+
+
 def test_clear_trail_forgets_the_fixes_and_marks_the_telemetry_dirty(make_node):
     node = make_node({"gps_fix_topic": "/fix", "earth_frame": ""})
     with node._lock:
