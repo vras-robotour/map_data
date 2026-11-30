@@ -328,18 +328,18 @@ def separate_ways(
     anti_barrier_tags: dict[str, list[str]],
     buffer_widths: dict[str, float] | None = None,
 ) -> tuple[list[Way], list[Way], list[Way]]:
-    bw = buffer_widths if buffer_widths is not None else BUFFER_WIDTHS
+    bw = {**BUFFER_WIDTHS, **(buffer_widths or {})}
     roads: list[Way] = []
     footways: list[Way] = []
     barriers: list[Way] = []
     for way in ways.values():
         if way.is_road():
-            roads.append(buffer_line(way, width=bw.get("road", 7)))
+            roads.append(buffer_line(way, width=bw["road"]))
         elif way.is_footway():
-            footways.append(buffer_line(way, width=bw.get("footway", 3)))
+            footways.append(buffer_line(way, width=bw["footway"]))
         elif way.is_barrier(barrier_tags, not_barrier_tags, anti_barrier_tags):
             if not way.is_area:
-                buffer_line(way, width=bw.get("barrier", 2))
+                buffer_line(way, width=bw["barrier"])
             barriers.append(way)
     return roads, footways, barriers
 

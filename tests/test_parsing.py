@@ -235,6 +235,18 @@ def test_separate_ways_road_buffered_wider_than_footway():
     assert BUFFER_WIDTHS.get("road", 7) > BUFFER_WIDTHS.get("footway", 3)
 
 
+def test_separate_ways_fills_missing_buffer_widths_from_config(monkeypatch):
+    """A partial width dict takes the configured default for the categories it omits."""
+    monkeypatch.setattr(
+        "map_data.utils.parsing.BUFFER_WIDTHS", {"road": 7.0, "footway": 4.0, "barrier": 2.0}
+    )
+
+    (partial,) = separate_ways(_ways_from_json(_FOOTWAY_JSON), {}, {}, {}, {"road": 5.0})[1]
+    (full,) = separate_ways(_ways_from_json(_FOOTWAY_JSON), {}, {}, {}, {"footway": 4.0})[1]
+
+    assert partial.line.area == pytest.approx(full.line.area)
+
+
 # ── parse_osm_nodes ───────────────────────────────────────────────────────────
 
 
