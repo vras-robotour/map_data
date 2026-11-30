@@ -88,6 +88,9 @@ Poses may be stamped in any frame of the ROS 2 transform tree (TF). With `earth_
 (ECEF) coordinates and converted to exact lat/lon. If `earth_frame` is empty, coordinates are
 transformed into `utm_frame` and converted with the Universal Transverse Mercator (UTM) zone
 of the current fix.
+A latched message (route, waypoint window, intersections, active intersection) that arrives
+before its transform is kept and drawn once the transform is there (retried every second), so
+a route latched before `/tf_static` still shows up.
 
 ## ROS 2 topic configuration
 

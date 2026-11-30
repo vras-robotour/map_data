@@ -215,6 +215,7 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         self._subscribe()
         # A plan and goal are volatile: a planner that exits takes them with it
         self.create_timer(1.0, self._drop_orphaned_plan)
+        self.create_timer(1.0, self._retry_pending_latched)
         # The route_planner node whose parameters seed the viewer's planner toggles
         self.planner_node: str = self.get_parameter("planner_node").value
         self._planner_client = (
@@ -251,6 +252,8 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
         self.intersections_gps: list[dict[str, float]] = []
         self.active_intersection_gps: dict[str, float] | None = None
         self.goal_gps: dict[str, float] | None = None
+        # Latched callback -> its last message that arrived before its TF (see _latched_latlon)
+        self._pending_latched: dict[Callable[[Any], None], Any] = {}
         self._last_plan_time = 0.0  # last non-empty plan
         self._last_empty_plan_time = 0.0
         self._last_goal_time = 0.0
@@ -724,6 +727,28 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
             for a, b in zip(lat, lon, strict=True)
         ]
 
+    def _latched_latlon(
+        self, callback: Callable[[Any], None], msg: Any, xyz: np.ndarray
+    ) -> list[dict[str, float]] | None:
+        """
+        :meth:`_points_to_latlon` for a latched topic's *msg*: a latched topic never
+        redelivers, so a message that beat its TF is kept for :meth:`_retry_pending_latched`.
+        """
+        pts = self._points_to_latlon(msg.header.frame_id, xyz)
+        with self._lock:
+            if pts is None:
+                self._pending_latched[callback] = msg
+            else:
+                self._pending_latched.pop(callback, None)
+        return pts
+
+    def _retry_pending_latched(self) -> None:
+        """Run the latched messages still waiting for their TF through their callbacks."""
+        with self._lock:
+            pending = list(self._pending_latched.items())
+        for callback, msg in pending:
+            callback(msg)
+
     @staticmethod
     def _poses_xyz(poses: list[Any]) -> np.ndarray:
         return np.array(
@@ -865,35 +890,38 @@ class TrackerNode(Node if ROS_AVAILABLE else object):  # type: ignore[misc] # dy
 
     def _sequence_path_callback(self, msg: Path) -> None:
         poses = subsample(msg.poses, math.ceil(len(msg.poses) / SEQUENCE_MAX_POINTS) or 1)
-        pts = self._points_to_latlon(msg.header.frame_id, self._poses_xyz(poses))
+        pts = self._latched_latlon(self._sequence_path_callback, msg, self._poses_xyz(poses))
         if pts is not None:
             with self._lock:
                 self.sequence_gps = pts
                 self._dirty = True
 
-    def _pose_array_to(self, attr: str, msg: PoseArray) -> None:
+    def _pose_array_to(
+        self, attr: str, callback: Callable[[PoseArray], None], msg: PoseArray
+    ) -> None:
         xyz = np.array([[p.position.x, p.position.y, p.position.z] for p in msg.poses]).reshape(
             -1, 3
         )
-        pts = self._points_to_latlon(msg.header.frame_id, xyz)
+        pts = self._latched_latlon(callback, msg, xyz)
         if pts is not None:
             self._set(**{attr: pts})
 
     def _sequence_poses_callback(self, msg: PoseArray) -> None:
-        self._pose_array_to("sequence_window_gps", msg)
+        self._pose_array_to("sequence_window_gps", self._sequence_poses_callback, msg)
 
     def _intersections_callback(self, msg: PoseArray) -> None:
-        self._pose_array_to("intersections_gps", msg)
+        self._pose_array_to("intersections_gps", self._intersections_callback, msg)
 
     def _active_intersection_callback(self, msg: PoseStamped) -> None:
         pts = (
-            self._points_to_latlon(msg.header.frame_id, self._poses_xyz([msg]))
+            self._latched_latlon(self._active_intersection_callback, msg, self._poses_xyz([msg]))
             if msg.header.frame_id
             else []
         )
         if pts is None:
-            return  # TF not ready; the latched message is not retried, next state change will be
+            return  # TF not ready; _retry_pending_latched tries it again
         with self._lock:
+            self._pending_latched.pop(self._active_intersection_callback, None)  # also a clear
             self.active_intersection_gps = pts[0] if pts else None
             self._dirty = True
 

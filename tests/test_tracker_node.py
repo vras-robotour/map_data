@@ -178,6 +178,57 @@ def test_route_keeps_its_shape_and_long_ones_are_thinned(make_node):
     assert 200 <= len(node.sequence_gps) <= 201  # thinned, last point kept
 
 
+def test_latched_geometry_that_beats_its_tf_is_shown_once_the_tf_arrives(make_node):
+    """A latched topic never redelivers, so a message converted before /tf_static is kept."""
+    from geometry_msgs.msg import Pose, PoseArray, PoseStamped, TransformStamped
+    from nav_msgs.msg import Path
+    from tf2_msgs.msg import TFMessage
+
+    node = make_node(
+        {
+            "sequence_path_topic": "/route",
+            "intersections_topic": "/junctions",
+            "active_intersection_topic": "/junction",
+            "earth_frame": "FP_ECEF",
+            "tf_static_only": True,
+        }
+    )
+
+    def route(n):
+        msg = Path()
+        msg.header.frame_id = "FP_ENU0"
+        msg.poses = [PoseStamped() for _ in range(n)]
+        for i, pose in enumerate(msg.poses):
+            pose.pose.position.y = float(i)
+        return msg
+
+    junctions = PoseArray()
+    junctions.header.frame_id = "FP_ENU0"
+    junctions.poses = [Pose(), Pose()]
+    junction = PoseStamped()
+    junction.header.frame_id = "FP_ENU0"
+
+    node._sequence_path_callback(route(2))
+    node._intersections_callback(junctions)
+    node._active_intersection_callback(junction)
+    node._retry_pending_latched()  # still no TF
+    assert (node.sequence_gps, node.intersections_gps) == ([], [])
+    assert node.active_intersection_gps is None
+
+    t = TransformStamped()
+    t.header.frame_id, t.child_frame_id = "FP_ECEF", "FP_ENU0"
+    t.transform.translation.x = 6378137.0  # FP_ENU0 axes parallel to ECEF at lat 0, lon 0
+    t.transform.rotation.w = 1.0
+    node._tf_static_callback(TFMessage(transforms=[t]))
+    node._sequence_path_callback(route(3))  # a newer message replaces the pending one
+    node._retry_pending_latched()
+
+    assert len(node.sequence_gps) == 3
+    assert node.intersections_gps == [{"lat": 0.0, "lon": 0.0}] * 2
+    assert node.active_intersection_gps == {"lat": 0.0, "lon": 0.0}
+    assert node._pending_latched == {}
+
+
 def test_clear_trail_forgets_the_fixes_and_marks_the_telemetry_dirty(make_node):
     node = make_node({"gps_fix_topic": "/fix", "earth_frame": ""})
     with node._lock:
