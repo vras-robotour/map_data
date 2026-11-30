@@ -74,6 +74,7 @@
   --md-code-hl-punctuation-color: var(--cat-subtext1);
   --md-code-hl-comment-color:     #5e6173; /* overlay1 */
   --md-code-hl-generic-color:     #5e6174; /* subtext0 */
+  --md-code-hl-variable-color:    #5e6174; /* subtext0; Material's default is 4.4:1 */
 
   /* Footer */
   --md-footer-bg-color:       var(--cat-crust);
