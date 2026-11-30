@@ -1,35 +1,58 @@
-/* One cool slate family for every surface; Bootstrap's dark/secondary/primary
-   utilities are pointed at it so inputs and modals match the sidebar. */
+/* Catppuccin Mocha, the palette the docs use in dark mode; Bootstrap's dark/secondary/
+   primary/state utilities are pointed at it so inputs and modals match the sidebar. */
 :root {
-  --bg-0: #0f1524; --bg-1: #141c2f; --bg-2: #1b253c; --bg-3: #233050;
-  --line: #26324d; --text: #d3d9e6; --muted: #8592b2; --accent: #5b8def;
-  --accent-hover: #4a7bdc; --highlight: #f0b429;
-  --shadow: 0 8px 28px rgb(4 8 20 / 0.55);
+  --bg-0: #11111b; --bg-1: #181825; --bg-2: #1e1e2e; --bg-3: #313244;
+  --line: #313244; --line-strong: #585b70; --text: #cdd6f4; --muted: #a6adc8;
+  --accent: #89b4fa; --accent-hover: #b4befe; --on-accent: #11111b; --highlight: #f9e2af;
+  --danger: #f38ba8;
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.55);
   --bs-body-font-family: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --bs-font-monospace: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --bs-body-bg: var(--bg-1); --bs-body-color: var(--text);
-  --bs-dark-rgb: 27, 37, 60;
-  --bs-secondary-rgb: 133, 146, 178;
-  --bs-primary-rgb: 91, 141, 239;
-  --bs-focus-ring-color: rgb(91 141 239 / 0.35);
+  --bs-dark-rgb: 30, 30, 46;
+  --bs-secondary-rgb: 166, 173, 200;
+  --bs-primary-rgb: 137, 180, 250;
+  --bs-success-rgb: 166, 227, 161;
+  --bs-danger-rgb: 243, 139, 168;
+  --bs-warning-rgb: 249, 226, 175;
+  --bs-info-rgb: 116, 199, 236;
+  --bs-focus-ring-color: rgb(137 180 250 / 0.35);
 }
 html, body { height: 100%; margin: 0; overflow: hidden; font-size: 14px; }
 body { background: var(--bg-1); color: var(--text); -webkit-font-smoothing: antialiased; }
 
 .btn-primary {
+  --bs-btn-color: var(--on-accent); --bs-btn-hover-color: var(--on-accent); --bs-btn-active-color: var(--on-accent);
+  --bs-btn-disabled-color: var(--on-accent);
   --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
   --bs-btn-hover-bg: var(--accent-hover); --bs-btn-hover-border-color: var(--accent-hover);
   --bs-btn-active-bg: var(--accent-hover); --bs-btn-active-border-color: var(--accent-hover);
   --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent);
-  --bs-btn-focus-shadow-rgb: 91, 141, 239;
+  --bs-btn-focus-shadow-rgb: 137, 180, 250;
 }
 .btn-outline-primary {
   --bs-btn-color: var(--accent); --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--on-accent); --bs-btn-active-color: var(--on-accent);
   --bs-btn-hover-bg: var(--accent); --bs-btn-hover-border-color: var(--accent);
   --bs-btn-active-bg: var(--accent-hover); --bs-btn-active-border-color: var(--accent-hover);
   --bs-btn-disabled-color: var(--accent); --bs-btn-disabled-border-color: var(--accent);
-  --bs-btn-focus-shadow-rgb: 91, 141, 239;
+  --bs-btn-focus-shadow-rgb: 137, 180, 250;
 }
+/* Bootstrap's grey (#6c757d) and red (#dc3545) outlines are under 4.5:1 on the dark
+   surfaces; the white QR modal keeps Bootstrap's own. */
+#app .btn-outline-secondary, .modal-content.bg-dark .btn-outline-secondary {
+  --bs-btn-color: var(--text); --bs-btn-border-color: var(--line-strong);
+  --bs-btn-hover-color: var(--text); --bs-btn-hover-bg: var(--bg-3); --bs-btn-hover-border-color: var(--line-strong);
+  --bs-btn-active-color: var(--on-accent); --bs-btn-active-bg: var(--accent); --bs-btn-active-border-color: var(--accent);
+  --bs-btn-disabled-color: var(--muted); --bs-btn-disabled-border-color: var(--line);
+}
+#app .btn-outline-danger, .modal-content.bg-dark .btn-outline-danger {
+  --bs-btn-color: var(--danger); --bs-btn-border-color: var(--danger);
+  --bs-btn-hover-color: var(--on-accent); --bs-btn-hover-bg: var(--danger); --bs-btn-hover-border-color: var(--danger);
+  --bs-btn-active-color: var(--on-accent); --bs-btn-active-bg: var(--danger); --bs-btn-active-border-color: var(--danger);
+  --bs-btn-disabled-color: var(--danger); --bs-btn-disabled-border-color: var(--danger);
+}
+.modal-content.bg-dark, #app { --bs-code-color: #f5c2e7; }
 .btn { font-weight: 500; transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, transform .1s; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .form-control:focus, .form-select:focus, .form-check-input:focus {
@@ -72,11 +95,11 @@ summary::-webkit-details-marker { display: none; }
 #sidebar ::-webkit-scrollbar { width: 8px; }
 #sidebar ::-webkit-scrollbar-track { background: transparent; }
 #sidebar ::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
-#sidebar ::-webkit-scrollbar-thumb:hover { background: #31416a; }
+#sidebar ::-webkit-scrollbar-thumb:hover { background: var(--line-strong); }
 
 .panel { padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .panel-title {
-  font-size: 0.65rem; font-weight: 600; letter-spacing: 0.12em;
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
 }
 
@@ -98,18 +121,18 @@ summary::-webkit-details-marker { display: none; }
 .ann-id { color: var(--muted); font-size: 0.68rem; font-family: var(--bs-font-monospace); }
 
 .mode-btn { font-size: 0.78rem; }
-.mode-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mode-btn.active, .app-mode-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 #status { font-size: 0.75rem; flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaflet-draw { z-index: 500; }
 
 .mode-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.65; /* 0.4 left the label at 2.5:1 */
   cursor: not-allowed !important;
 }
 
 /* Static demo (GitHub Pages): dimmed server-only controls + badge */
-#topbar .btn:disabled, #topbar .form-select:disabled { opacity: 0.4; cursor: not-allowed; }
+#topbar .btn:disabled, #topbar .form-select:disabled { opacity: 0.65; cursor: not-allowed; }
 /* Bootstrap drops pointer events on disabled buttons, which hides the title tooltip */
 .app-mode-btn:disabled { pointer-events: auto; }
 .demo-pill {
@@ -143,7 +166,7 @@ summary:hover .subtype-btn { color: var(--text); }
   content: '';
   position: absolute; left: 3px; top: 0px;
   width: 5px; height: 9px;
-  border: 2px solid #fff; border-top: none; border-left: none;
+  border: 2px solid var(--on-accent); border-top: none; border-left: none;
   transform: rotate(45deg);
 }
 .subtype-cnt { color: var(--muted); font-size: 0.68rem; margin-left: auto; }
@@ -177,7 +200,7 @@ summary:hover .subtype-btn { color: var(--text); }
 }
 .bottom-panel-header:hover { background: var(--bg-3); }
 .bottom-panel-title {
-  font-size: 0.65rem; font-weight: 600; letter-spacing: 0.12em;
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--muted); margin: 0;
 }
 .bottom-panel-body { padding: 4px 14px 12px 14px; background: var(--bg-1); max-height: 200px; overflow-y: auto; }
@@ -204,7 +227,7 @@ details:not([open]) > .bottom-panel-header .panel-toggle-icon::before { content:
 /* Drag and Drop Zone */
 .dropzone {
   position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background-color: rgb(15 21 36 / 0.6); backdrop-filter: blur(2px); z-index: 2000;
+  background-color: rgb(17 17 27 / 0.6); backdrop-filter: blur(2px); z-index: 2000;
   display: none; justify-content: center; align-items: center; pointer-events: none;
 }
 .dropzone.active { display: flex; pointer-events: all; }
