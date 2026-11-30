@@ -612,9 +612,11 @@ def export_mapdata() -> Response:
 
     data = map_data_to_dict(md)
     ways = [w for key in ("roads", "footways", "barriers") for w in data[key]]
-    next_id = min([0, *(w["id"] for w in ways if isinstance(w["id"], int))]) - 1
+    # Only split segments get new IDs. Older maps' string IDs such as "-1" (merged
+    # relation chains) stay, and the store reads them as numbers, so go below them too.
+    next_id = min([0, *(int(str(w["id"]).split(":")[0]) for w in ways)]) - 1
     for w in ways:
-        if isinstance(w["id"], str):
+        if ":" in str(w["id"]):
             w["id"], next_id = next_id, next_id - 1
 
     base = Path(filename).stem

@@ -1884,6 +1884,21 @@ def test_an_exported_split_way_stays_editable_after_a_reupload(app_client_3node)
     assert sorted(map(str, way_ids)) == sorted([str(segments[(201, 202)]), f"{seg}:1"])
 
 
+def test_export_renumbers_only_split_segments(app_client_3node):
+    """An older map's string way ID (a merged relation chain) is not a split segment."""
+    client, tmp_path, filename = app_client_3node
+    path = tmp_path / filename
+    data = json.loads(path.read_text())
+    data["footways"].append({**data["footways"][0], "id": "-1", "nodes": [203, 201]})
+    path.write_text(json.dumps(data))
+    _split_at_202(client, filename)
+
+    exported = json.loads(client.get(f"/api/export?file={filename}").data)
+
+    assert sorted(map(str, (w["id"] for w in exported["footways"]))) == ["-1", "-2", "-3"]
+    assert next(w for w in exported["footways"] if w["id"] == "-1")["nodes"] == [203, 201]
+
+
 # ── wormhole ─────────────────────────────────────────────────────────────────
 
 
