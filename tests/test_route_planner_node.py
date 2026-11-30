@@ -475,7 +475,51 @@ def test_auto_named_routes_within_a_second_do_not_overwrite(tmp_path, monkeypatc
     assert spy.call_count == 2
 
 
+VALID_PLANNER_VALUES = {
+    "algorithm": "rrt",
+    "highway_types": ["footway", "road"],
+    "spacing": -1.0,  # the planner's own vertices
+    "max_snap_distance": 20.0,
+    "cell_size": 0.5,
+    "inflate_obstacles": 0.0,
+    "simplify_path": False,
+    "smooth_path": True,
+    "use_sim_time": True,
+}
+
+
 @pytest.mark.parametrize("name", [*stubbed.PLANNER_PARAMETERS, "use_sim_time"])
 def test_planner_parameters_stay_settable(make_node, name):
     """They are read on every goal (use_sim_time by rclpy's TimeSource)."""
-    assert _set(make_node(), **{name: "x"}) == (True, [])
+    assert _set(make_node(), **{name: VALID_PLANNER_VALUES[name]}) == (True, [])
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("algorithm", "bogus"),
+        ("algorithm", ""),
+        ("highway_types", ["bogus"]),
+        ("highway_types", ["footway", "track"]),
+        ("highway_types", []),
+        ("highway_types", None),  # ros2 param set ... "[]"
+        ("spacing", 0.05),
+        ("spacing", float("inf")),
+        ("spacing", float("nan")),
+        ("max_snap_distance", 0.0),
+        ("max_snap_distance", -1.0),
+        ("max_snap_distance", float("nan")),
+        ("cell_size", 0.0),
+        ("cell_size", float("inf")),
+        ("inflate_obstacles", -0.1),
+        ("inflate_obstacles", float("nan")),
+    ],
+)
+def test_an_unusable_planner_parameter_is_rejected(make_node, name, value):
+    """Accepted, it would fail (or misroute) every later goal that falls back to it."""
+    node = make_node()
+    before = node.params[name]
+    ok, reasons = _set(node, **{name: value})
+    assert not ok
+    assert reasons[0].startswith(name)
+    assert node.params[name] == before

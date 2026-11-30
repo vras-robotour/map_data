@@ -60,7 +60,9 @@ fix_max_age : float
 
 The eight planner parameters (``algorithm`` ... ``smooth_path``, see
 `PLANNER_PARAMETERS`) are read on every goal, so ``ros2 param set`` applies to
-the next one, and their names are a stable interface for clients such as the viewer.
+the next one, and their names are a stable interface for clients such as the viewer; a
+value every later goal would fail with (an unknown algorithm or way type, a non-positive
+``cell_size``, ...) is refused.
 The other parameters are read at startup: setting one at runtime is refused.
 ``cell_size``, ``inflate_obstacles``, ``simplify_path`` and ``smooth_path`` default to
 ``config/planner_defaults.yaml``.
@@ -77,6 +79,7 @@ A goal may only name files inside ``data_dir`` (``mapdata_file``) and ``mission_
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 import traceback
@@ -111,6 +114,8 @@ from map_data.pathsolver.graph_planner import DEFAULT_MAX_SNAP_DISTANCE, GraphPl
 from map_data.pathsolver.replan import cancel_replan_backend, grid_defaults
 from map_data.pathsolver.route import (
     GRAPH_ALGORITHM,
+    GRID_ALGORITHMS,
+    MIN_SPACING_M,
     OUTSIDE_MAP_TOLERANCE_M,
     RoutePlanningError,
     RouteResult,
@@ -144,6 +149,8 @@ PLANNER_PARAMETERS = (
     "simplify_path",
     "smooth_path",
 )
+#: Way types the graph planner routes over (``highway_types``).
+WAY_TYPES = ("footway", "road")
 #: PlanRoute goals with more waypoints than this are rejected.
 MAX_GOAL_WAYPOINTS = 100
 #: GraphPlanners kept per (map, way set, snap distance); a small LRU.
@@ -276,11 +283,17 @@ class RoutePlanner(Node):
         return self._fix.latitude, self._fix.longitude
 
     def _parameters_cb(self, params: list[rclpy.Parameter]) -> SetParametersResult:
-        """Refuse a change to a parameter read only at startup, so none is silently ignored."""
+        """
+        Refuse a change to a parameter read only at startup, so none is silently ignored,
+        and a planner parameter every later goal would fail (or misroute) with.
+        """
         for param in params:
             # use_sim_time is applied by rclpy's TimeSource.
             if param.name not in (*PLANNER_PARAMETERS, "use_sim_time"):
                 reason = f"{param.name} is read at startup; restart the node"
+                return SetParametersResult(successful=False, reason=reason)
+            reason = _invalid_planner_parameter(param.name, param.value)
+            if reason:
                 return SetParametersResult(successful=False, reason=reason)
         return SetParametersResult(successful=True)
 
@@ -647,6 +660,21 @@ class RoutePlanner(Node):
             self.get_logger().info(f"Route planned: {result.message}")
         else:
             self.get_logger().error(f"Route planning failed ({result.reason}): {result.message}")
+
+
+def _invalid_planner_parameter(name: str, value) -> str:
+    """Why *value* is unusable for planner parameter *name* (as plan_route checks), or ``""``."""
+    if name == "algorithm" and value not in (GRAPH_ALGORITHM, *GRID_ALGORITHMS):
+        return f"algorithm must be one of {[GRAPH_ALGORITHM, *GRID_ALGORITHMS]}, got {value!r}"
+    if name == "highway_types" and not (value and set(value) <= set(WAY_TYPES)):
+        return f"highway_types must be footway and/or road, got {value}"
+    if name == "spacing" and not (value <= 0.0 or MIN_SPACING_M <= value < math.inf):  # NaN too
+        return f"spacing must be <= 0 or finite and >= {MIN_SPACING_M} m, got {value}"
+    if name in ("max_snap_distance", "cell_size") and not (math.isfinite(value) and value > 0):
+        return f"{name} must be finite and > 0, got {value}"
+    if name == "inflate_obstacles" and not (math.isfinite(value) and value >= 0):
+        return f"inflate_obstacles must be finite and >= 0, got {value}"
+    return ""
 
 
 def _transfer_id(handle) -> str:

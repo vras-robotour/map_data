@@ -117,7 +117,10 @@ ros2 action send_goal /route_planner/plan_route map_data_interfaces/action/PlanR
 
 Parameters in `PLANNER_PARAMETERS` (`algorithm`, `highway_types`, `spacing`, `max_snap_distance`,
 `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`) are re-read on every goal,
-allowing dynamic updates via `ros2 param set`. The other parameters are read at startup, so
+allowing dynamic updates via `ros2 param set`. A value every later goal would fail with is
+refused: an unknown `algorithm`, a `highway_types` that is empty or names anything but `footway`
+and `road`, a `spacing` between 0 and 0.1 m (or infinite), a `max_snap_distance` or `cell_size`
+that is not finite and positive, or a negative or infinite `inflate_obstacles`. The other parameters are read at startup, so
 `ros2 param set` refuses them (`<name> is read at startup; restart the node`).
 
 | Parameter | Default | Description |
@@ -125,7 +128,7 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `mapdata_file` | `""` | Default `.mapdata` filename or absolute path |
 | `data_dir` | package share `data` | Directory where bare `.mapdata` filenames are resolved (then the package `demo/`) |
 | `annotations` | `auto` | Annotation store merged into the map: `auto`, `none`, or file path |
-| `exclude_highway` | `["steps"]` | Non-routable highway types excluded from the map and the graph; the grid crosses them as open ground (no discount, no barrier opening) |
+| `exclude_highway` | `["steps"]` | Non-routable highway types excluded from the map and the graph; the grid crosses them as open ground (no discount, no barrier opening); `[]` excludes none |
 | `traversability_file` | `""` | Traversability rule file (`""` = package `config/traversability.yaml`). [Traversability rules warning](#traversability-rules) |
 | `preload` | `true` | Load map and build graph at startup |
 | `mission_dir` | `~/missions` | Directory where planned GPX tracks are saved |
@@ -138,7 +141,7 @@ allowing dynamic updates via `ros2 param set`. The other parameters are read at 
 | `local_frame` | `FP_ENU0` | Target local frame for `route_path`. Needs `earth_frame -> local_frame` on `/tf_static` (not `/tf`); without it `route_local` is empty and `~/route_path` is not published |
 | `fix_max_age` | `10.0` | Maximum age (s) before GPS fix is considered stale |
 | `algorithm` | `graph` | Fallback algorithm (`graph`, `astar`, `rrt`) |
-| `highway_types` | `["footway"]` | Fallback way types (`footway`, `road`, or both) |
+| `highway_types` | `["footway"]` | Fallback way types (`footway`, `road`, or both); `[]` falls back to `["footway"]` with a warning |
 | `spacing` | `3.0` | Fallback waypoint spacing in meters |
 | `max_snap_distance` | `100.0` | Graph: reject any waypoint farther than this (m) from every allowed way (`snap_too_far`); a goal's `max_snap_distance` may only lower it |
 | `goal_max_snap_distance` | `30.0` | Graph only: tighter limit (m) for the last waypoint; farther fails with `snap_too_far` |
