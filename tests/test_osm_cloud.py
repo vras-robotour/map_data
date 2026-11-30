@@ -886,11 +886,25 @@ class TestOSMCloudParameterCallback:
             {"grid_max": [float("inf"), 1.0]},
             # 10 x 10 km at 0.25 m: 1.6e9 cells
             {"grid_min": [0.0, 0.0], "grid_max": [10000.0, 10000.0]},
+            # no way type would latch an empty grid over the good one
+            {"highway_types": ["foo"]},
+            {"highway_types": []},
+            {"highway_types": None},
+            # an unknown one zeroes every cost
+            {"neighbor_cost": "cubic"},
         ],
     )
     def test_invalid_values_are_rejected_and_change_nothing(self, node, change):
         before = {
-            k: getattr(node, k) for k in ("grid_res", "max_path_dist", "grid_min", "grid_max")
+            k: getattr(node, k)
+            for k in (
+                "grid_res",
+                "max_path_dist",
+                "grid_min",
+                "grid_max",
+                "highway_types",
+                "neighbor_cost",
+            )
         }
         grid_pub = dict(node.created_publishers)[node.grid_topic]
 

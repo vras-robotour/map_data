@@ -158,9 +158,9 @@ rejected (`SetParametersResult(successful=False)`).
 | `earth_frame` | `FP_ECEF` | Earth-Centered, Earth-Fixed (ECEF) TF frame used by `transform_mode: geodetic` |
 | `transform_mode` | `tf` | Placement mode: `tf`, `auto`, or `geodetic`, described below the table (`geodetic` in `osm_grid.yaml`) |
 | `annotations` | `auto` | Annotation store merged into `mapdata_file`: `auto` = `<map>.annotations.json` next to it, `none` = unedited map, or a file path |
-| `exclude_highway` | `["steps"]` | `highway=` tag values dropped from the map (non-routable, so they receive no intersection rings) |
+| `exclude_highway` | `["steps"]` | `highway=` tag values dropped from the map (non-routable, so they receive no intersection rings); `[]` drops none |
 | `traversability_file` | `""` | Traversability rule file deciding which ways are traversable (`""` = package default `config/traversability.yaml`). [Traversability rules warning](planning.md#traversability-rules). Must match `route_planner`'s file |
-| `highway_types` | `["footway"]` | Way types the grid is drawn from: `footway`, `road`, or both. Must match `route_planner`'s `highway_types` |
+| `highway_types` | `["footway"]` | Way types the grid is drawn from: `footway`, `road`, or both. Must match `route_planner`'s `highway_types`. Unknown entries are dropped with a warning; a list with no known one (or `[]`) falls back to `["footway"]` |
 | `save_mapdata` | `false` | Save the generated `.mapdata` file when loading from a `.gpx` |
 | `max_path_dist` | `1.0` | Maximum distance (m) from way centerlines at which grid cells receive a cost |
 | `neighbor_cost` | `linear` | Cost falloff for cells near ways: `linear`, `quadratic`, or `zero` |
@@ -181,7 +181,8 @@ rejected (`SetParametersResult(successful=False)`).
 `ros2 param set` applies these parameters at runtime: `max_path_dist`, `neighbor_cost`,
 `highway_types`, `grid_res`, `grid_min`, `grid_max` and `publish_intersections`. Each change
 rebuilds and re-publishes the grid. A change that would make the grid's bounding box larger than
-1e8 cells is refused.
+1e8 cells, a `highway_types` with neither `footway` nor `road`, or a `neighbor_cost` other than
+`linear`, `quadratic` or `zero` is refused.
 
 All other parameters are read at startup. Setting one is refused with `<name> is read at startup;
 restart the node`.

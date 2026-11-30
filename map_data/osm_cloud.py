@@ -51,6 +51,8 @@ PLACEMENT_EPS = 1e-6
 # highway_types value -> MapData.get_ways() key, as in route_planner's graph planner.
 HIGHWAY_TYPE_KEYS = {"footway": "footways", "road": "roads"}
 DEFAULT_HIGHWAY_TYPES = ("footway",)
+# neighbor_cost values get_cloud() knows: cost = distance, distance squared, or none.
+NEIGHBOR_COSTS = ("linear", "quadratic", "zero")
 # Attributes a parameter change can touch: restored when the rebuild with them fails.
 _REBUILD_ATTRS = (
     "max_path_dist",
@@ -464,6 +466,15 @@ class OSMCloud(Node):
         for name in ("grid_min", "grid_max"):
             if name in values and len(values[name]) != 2:
                 return f"{name} must have 2 values (x, y), got {len(values[name])}"
+        # No known way type would latch an empty grid over the good one.
+        types = values.get("highway_types", DEFAULT_HIGHWAY_TYPES) or ()
+        if not any(t in HIGHWAY_TYPE_KEYS for t in types):
+            return (
+                f"highway_types must name {' and/or '.join(HIGHWAY_TYPE_KEYS)}, "
+                f"got {values['highway_types']}"
+            )
+        if "neighbor_cost" in values and values["neighbor_cost"] not in NEIGHBOR_COSTS:
+            return f"neighbor_cost must be one of {NEIGHBOR_COSTS}, got {values['neighbor_cost']!r}"
         # Only a change to the grid's size is capped: the bounds the node already runs with
         # (yaml or auto) must not block unrelated changes.
         if values.keys() & {"grid_min", "grid_max", "grid_res"}:
