@@ -219,3 +219,4 @@ ros2 launch map_data osm_cloud.launch.py \
 | `annotations` | `auto` | Annotation store merged into the map: `auto`, `none`, or file path |
 | `traversability` | `""` | Traversability rule file deciding traversable ways (empty = from yaml) |
 | `highway_types` | `""` | Way types drawn into the grid: `footway`, `road`, or `footway,road` (empty = from yaml) |
+| `use_sim_time` | `false` | Use simulation time |

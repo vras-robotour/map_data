@@ -152,6 +152,22 @@ def test_map_files_resolve_with_the_package_resolver():
     assert "resolve_data_file" in imported
 
 
+def test_use_sim_time_is_declared_and_forwarded():
+    """As route_planner.launch.py does: a bag or simulator needs both nodes on sim time."""
+    tree = _parse_launch_file()
+    declared, _ = _declared_and_used_args(tree)
+    dict_keys = {
+        _string_literal(key)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Dict)
+        for key in node.keys
+        if key is not None
+    }
+
+    assert "use_sim_time" in declared
+    assert "use_sim_time" in dict_keys
+
+
 def test_generate_launch_description_is_defined():
     tree = _parse_launch_file()
     top_level_funcs = {

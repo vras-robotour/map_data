@@ -7,7 +7,7 @@ from launch_ros.substitutions import FindPackageShare
 
 from launch import LaunchDescription
 from map_data.utils.config import resolve_data_file
-from map_data.utils.launch import given, resolve_config_file, way_types
+from map_data.utils.launch import flag, given, resolve_config_file, way_types
 
 
 def launch_setup(context, *args, **kwargs):
@@ -45,6 +45,7 @@ def launch_setup(context, *args, **kwargs):
                 "grid_topic": LaunchConfiguration("grid_topic"),
                 # Always forwarded (default "auto"), so it overrides the yaml files.
                 "annotations": LaunchConfiguration("annotations"),
+                "use_sim_time": flag(LaunchConfiguration("use_sim_time").perform(context)),
                 **optional_overrides,
             },
         ],
@@ -119,6 +120,11 @@ def generate_launch_description():
                 default_value="",
                 description="Way types the grid is drawn from: footway, road, or both "
                 '("footway,road"); empty = the value from osm_grid_params. Match route_planner\'s.',
+            ),
+            DeclareLaunchArgument(
+                "use_sim_time",
+                default_value="false",
+                description="Use the simulation clock (/clock), as for a bag or a simulator.",
             ),
             DeclareLaunchArgument(
                 "osm_grid_params",
