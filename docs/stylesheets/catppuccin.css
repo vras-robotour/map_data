@@ -179,8 +179,8 @@
   --md-footer-bg-color:       var(--cat-crust);
   --md-footer-bg-color--dark: var(--cat-mantle);
   --md-footer-fg-color:          var(--cat-subtext1);
-  --md-footer-fg-color--light:   var(--cat-overlay1);
-  --md-footer-fg-color--lighter: var(--cat-overlay0);
+  --md-footer-fg-color--light:   var(--cat-overlay2); /* overlay0 was 3.6:1 */
+  --md-footer-fg-color--lighter: var(--cat-overlay2);
 
   /* Admonitions */
   --md-admonition-fg-color: var(--cat-text);
