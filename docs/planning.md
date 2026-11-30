@@ -45,7 +45,7 @@ art, so it stays sharp at any size. `GET /api/qr?…` serves the same code as a 
 ### Command line: `map_data_plan`
 
 ```bash
-# Bundled demo map (the two waypoints of demo/buchlovice.gpx, ~420 m)
+# Bundled demo map (two points on its footway network, ~420 m)
 map_data_plan -f demo/buchlovice.mapdata --start 49.084416,17.336309 --goal 49.083106,17.338527
 
 # Paths only (graph planner on footways), 3 m waypoint spacing, saved as a GPX track
