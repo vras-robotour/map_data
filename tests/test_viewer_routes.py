@@ -1225,6 +1225,25 @@ def test_cost_grid_image_resamples_utm_cells_onto_latlon_pixels():
     assert seen_outside
 
 
+def test_cost_grid_covers_every_corner_of_the_box(app_client_with_file):
+    # West of zone 33's central meridian the UTM grid is rotated ~0.8 deg against
+    # lat/lon, so a grid spanned by the SW and NE corners alone misses a sliver
+    # at the SE corner (~5 m over this 360 m wide box).
+    client, _, filename = app_client_with_file
+    s0, w0, n0, e0 = 50.0, 14.0, 50.003, 14.005
+    data = client.get(
+        f"/api/cost_grid?file={filename}&min_lat={s0}&min_lon={w0}&max_lat={n0}&max_lon={e0}"
+    ).get_json()
+    (s, w), (n, e) = data["bounds"]
+    rgba = _decode_png_rgba(data["image"])
+    height, width, _ = rgba.shape
+    lat = n - (np.arange(height) + 0.5) * (n - s) / height
+    lon = w + (np.arange(width) + 0.5) * (e - w) / width
+    rows = (lat > s0 + 1e-5) & (lat < n0 - 1e-5)  # one 1 m cell in from the edges
+    cols = (lon > w0 + 2e-5) & (lon < e0 - 2e-5)
+    assert (rgba[np.ix_(rows, cols)][..., 3] > 0).all()
+
+
 def test_cost_grid_draws_only_the_allowed_ways(app_client_with_file):
     client, _, filename = app_client_with_file
     bbox = "min_lat=50.0&min_lon=14.0&max_lat=50.0005&max_lon=14.0005"

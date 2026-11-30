@@ -358,11 +358,15 @@ def get_cost_grid() -> Response:
         abort(404, f"File {filename} not found")
 
     zn, zl = md.zone_number, md.zone_letter
-    p1 = utm.from_latlon(min_lat, min_lon, zn, zl)
-    p2 = utm.from_latlon(max_lat, max_lon, zn, zl)
-
-    low = (min(p1[0], p2[0]), min(p1[1], p2[1]))
-    high = (max(p1[0], p2[0]), max(p1[1], p2[1]))
+    # All four corners: the UTM grid is rotated against lat/lon (meridian convergence).
+    xs, ys, *_ = utm.from_latlon(
+        np.array([min_lat, min_lat, max_lat, max_lat]),
+        np.array([min_lon, max_lon, min_lon, max_lon]),
+        zn,
+        zl,
+    )
+    low = (float(xs.min()), float(ys.min()))
+    high = (float(xs.max()), float(ys.max()))
 
     obstacles = ways_to_shapely(md.barriers_list)
     replanner = ReplanPath(
