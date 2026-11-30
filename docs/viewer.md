@@ -120,3 +120,7 @@ The viewer provides three modes via the tabs in the top-right corner:
 | [**Viewer**](viewer_view.md) | Inspect features, manage layer visibility, draw annotations, and edit ways. Supports [keyboard shortcuts](viewer_view.md#keyboard-shortcuts). |
 | [**Planner**](viewer_planner.md) | Design missions and plan paths using graph-based or all-terrain grid algorithms. |
 | [**Tracker**](viewer_tracker.md) | Monitor a live robot via ROS 2 telemetry. Requires a running ROS 2 context. |
+
+The top bar wraps onto more rows when the window is narrow; the status line keeps its own space
+(hover it for a message that does not fit). At 768 px and below (phones) the sidebar moves under
+the map and scrolls.

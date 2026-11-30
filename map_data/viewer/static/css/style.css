@@ -73,7 +73,7 @@ summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 .form-control.bg-dark::placeholder { color: var(--muted); opacity: 1; }
 #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
-#topbar { flex-shrink: 0; background: var(--bg-0); border-bottom: 1px solid var(--line); padding: 6px 12px; }
+#topbar { flex-shrink: 0; background: var(--bg-0); border-bottom: 1px solid var(--line); padding: 6px 12px; row-gap: 6px; }
 #topbar > * { flex-shrink: 0; }
 #topbar .vr { height: 20px; align-self: center; background: var(--line); opacity: 1; }
 #topbar .brand { font-weight: 600; font-size: 0.9rem; letter-spacing: -0.01em; color: #fff; white-space: nowrap; }
@@ -123,7 +123,9 @@ summary::-webkit-details-marker { display: none; }
 .mode-btn { font-size: 0.78rem; }
 .mode-btn.active, .app-mode-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
-#status { font-size: 0.75rem; flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Wraps onto its own topbar row rather than shrinking out of sight */
+#status { font-size: 0.75rem; flex: 1 1 8rem; min-width: 8rem; text-align: right;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaflet-draw { z-index: 500; }
 
 .mode-btn:disabled {
@@ -276,3 +278,17 @@ details:not([open]) > .bottom-panel-header .panel-toggle-icon::before { content:
 .leaflet-container:focus-visible { outline-offset: -2px; }
 .undo-btn { display: inline-flex; align-items: center; padding-inline: 7px; }
 .undo-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Phones and narrow windows: map on top, the sidebar below it scrolls as one column */
+@media (max-width: 768px) {
+  #main { flex-direction: column; }
+  #map { min-height: 0; }
+  #sidebar {
+    order: 1; width: 100%; min-width: 0; max-height: 40dvh; overflow-y: auto;
+    border-right: 0; border-top: 1px solid var(--line);
+  }
+  #sidebar > * { flex: none !important; }
+  #props-panel, #planner-sidebar-panel, #tracker-sidebar-panel { overflow: visible; }
+  #file-select { flex: 1 1 140px; width: auto; }
+  #status { text-align: left; }
+}

@@ -928,6 +928,23 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
         labels[0][0] == "S" and labels[-1][0] == "G" and labels[1] == ["", 3],
     )
 
+    # every topbar control and the status stay visible at laptop and phone widths
+    for w, h in ((1280, 800), (390, 844)):
+        p.set_viewport_size({"width": w, "height": h})
+        p.wait_for_timeout(300)
+        lay = r.ev("""(() => { const t = document.getElementById('topbar').getBoundingClientRect();
+          const out = [...document.querySelectorAll('#topbar button, #topbar select')].filter(e => e.offsetParent)
+            .filter(e => { const b = e.getBoundingClientRect(); return b.right > t.right + 1 || b.bottom > t.bottom + 1; });
+          return {clipped: out.length, status: document.getElementById('status').offsetWidth,
+                  pageW: document.documentElement.scrollWidth, sidebarW: document.getElementById('sidebar').offsetWidth,
+                  mapH: document.getElementById('map').offsetHeight}; })()""")
+        check(
+            f"layout {w}px: topbar not clipped, status visible",
+            lay["clipped"] == 0 and lay["status"] >= 100 and lay["pageW"] == w,
+        )
+    check("layout 390px: sidebar under the map", lay["sidebarW"] == 390 and lay["mapH"] > 300)
+    p.set_viewport_size({"width": 1440, "height": 900})
+
     check("no JS errors", not r.errors)
     for e in r.errors:
         print("   ", e)
