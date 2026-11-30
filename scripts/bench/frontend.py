@@ -938,6 +938,13 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
     p.click("#planner-costs-modal .btn-close")
     p.wait_for_selector("#planner-costs-modal", state="hidden")
 
+    r.ev("setAppMode('tracker')")
+    tr = r.ev("""(() => { const bs = [...document.querySelectorAll('#tracker-sidebar-panel .btn')];
+      const exit = document.getElementById('tsi-leg-active-exit-icon').parentElement;
+      return {nowrap: bs.every(b => getComputedStyle(b).whiteSpace === 'nowrap'),
+              legend: getComputedStyle(exit).whiteSpace === 'nowrap' && exit.id !== 'tsi-leg-active'}; })()""")
+    r.ev("setAppMode('planner')")
+    check("tracker: one-line buttons, legend kept together", tr["nowrap"] and tr["legend"])
     check(
         "rules editor keeps YAML lines whole",
         r.ev("document.getElementById('planner-rules-text').wrap") == "off",
