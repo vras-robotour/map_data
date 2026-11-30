@@ -124,7 +124,7 @@ summary::-webkit-details-marker { display: none; }
 .mode-btn.active, .app-mode-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* Wraps onto its own topbar row rather than shrinking out of sight */
-#status { font-size: 0.75rem; flex: 1 1 8rem; min-width: 8rem; text-align: right;
+#status { font-size: 0.75rem; flex: 1 1 16rem; min-width: 16rem; text-align: right;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaflet-draw { z-index: 500; }
 

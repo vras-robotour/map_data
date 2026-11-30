@@ -7,7 +7,7 @@
 - Docs: README, install steps (`uv run`, rosdep, the `ros2_numpy` clone, smoke-test path, ODbL notice), viewer, planner, REST API and data-format pages, and docstrings checked against the code and corrected; API pages no longer show Sphinx roles as raw text
 - Viewer: the Traversability Rules dialog says the rules apply to both planner modes and the cost-grid overlay
 - Docs: reworded for readability: shorter sentences, lists for list-like content, abbreviations expanded on first use, one term per concept
-- Viewer: Catppuccin Mocha theme with AA contrast and one active-button style; the topbar wraps instead of hiding the status, and narrow screens (768 px or less) show the map above a full-width sidebar
+- Viewer: Catppuccin Mocha theme with AA contrast and one active-button style; the topbar wraps instead of hiding or cutting short the status, and narrow screens (768 px or less) show the map above a full-width sidebar
 - Viewer: the cost-grid overlay uses a colour-blind-safe viridis ramp (purple to green) with a legend; start and goal markers are blue and orange with S/G labels, mid waypoints small white dots
 - Viewer: a failed replan explains the reason in plain words under **Replan Path**, until the next replan or edit
 - Viewer: every dialog has an accessible name and each layer row is one tab stop; Highway Costs labels are whole and linked to their inputs; the rules editor does not soft-wrap; tracker buttons and legend entries stay on one line; the static demo shows a short status, and an empty data directory gets a hint
