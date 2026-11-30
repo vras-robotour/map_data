@@ -44,6 +44,7 @@ from .common import (
     _mapdata_path,
     _require_args,
     _validated_bbox,
+    _validated_number,
     bp,
     get_merged_mapdata,
 )
@@ -206,6 +207,48 @@ def _stamp_or_evict_if_stale(task_id: str, task: dict[str, Any], now: float) -> 
         _fetch_tasks.pop(task_id, None)
 
 
+# Upper bounds for the MapData parse options; the fetch-area limit caps the margin anyway.
+_MAX_GRID_MARGIN_M = 10_000.0
+_MAX_BUFFER_M = 100.0
+_BUFFER_KINDS = ("road", "footway", "barrier")
+
+
+def _validated_parse_options(opts: dict[str, Any]) -> dict[str, Any]:
+    """
+    Validate the optional ``grid_margin``, ``obstacle_radius`` and ``buffer_widths`` of *opts*.
+
+    Each is a non-negative number in metres (``buffer_widths`` an object of
+    them by ``road``/``footway``/``barrier``); a missing or ``null`` one means
+    the default.
+
+    Returns
+    -------
+    dict
+        The three as `MapData` keyword arguments.
+
+    Raises
+    ------
+    werkzeug.exceptions.HTTPException
+        400 if one is not a number in range or ``buffer_widths`` has another key.
+
+    """
+    out: dict[str, Any] = {}
+    for name, maximum in (("grid_margin", _MAX_GRID_MARGIN_M), ("obstacle_radius", _MAX_BUFFER_M)):
+        value = opts.get(name)
+        out[name] = None if value is None else _validated_number(value, name, 0.0, maximum)
+    widths = opts.get("buffer_widths")
+    if widths is not None:
+        if not isinstance(widths, dict) or not set(widths) <= set(_BUFFER_KINDS):
+            abort(400, f"buffer_widths must be an object with {'/'.join(_BUFFER_KINDS)} widths")
+        widths = {
+            k: _validated_number(v, f"buffer_widths.{k}", 0.0, _MAX_BUFFER_M)
+            for k, v in widths.items()
+            if v is not None
+        }
+    out["buffer_widths"] = widths
+    return out
+
+
 class _FetchFailed(Exception):
     """Raised by `_query_parse_save` when the Overpass query or parse step fails."""
 
@@ -307,7 +350,7 @@ def fetch_area() -> Response:
         Output stem, sanitized to ``[A-Za-z0-9_-]``; saved as
         ``<name>.mapdata`` or the next free name (`_free_mapdata_path`).
     grid_margin, obstacle_radius, buffer_widths : optional
-        Passed through to `MapData`.
+        Passed to `MapData`, see `_validated_parse_options`.
 
     Returns
     -------
@@ -334,9 +377,7 @@ def fetch_area() -> Response:
     if not name:
         abort(400, "name is empty after sanitizing")
 
-    grid_margin = body.get("grid_margin")
-    obstacle_radius = body.get("obstacle_radius")
-    buffer_widths = body.get("buffer_widths")
+    parse_opts = _validated_parse_options(body)
 
     data_dir = _get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -354,9 +395,7 @@ def fetch_area() -> Response:
         md = MapData(
             (np.column_stack([easting, northing]), zone_number, zone_letter),
             coords_type="array",
-            grid_margin=grid_margin,
-            obstacle_radius=obstacle_radius,
-            buffer_widths=buffer_widths,
+            **parse_opts,
         )
     except (TypeError, ValueError) as e:
         abort(400, f"Invalid parse options: {e}")
@@ -423,7 +462,7 @@ def upload_gpx() -> Response:
         Output stem, sanitized to ``[A-Za-z0-9_-]``; default the upload's stem.
     options : str, optional
         JSON object with optional ``grid_margin``, ``obstacle_radius`` and
-        ``buffer_widths``, passed through to `MapData`.
+        ``buffer_widths``, as for `fetch_area`.
 
     Returns
     -------
@@ -459,9 +498,7 @@ def upload_gpx() -> Response:
         abort(400, "options must be JSON")
     if not isinstance(parse_opts, dict):
         abort(400, "options must be a JSON object")
-    grid_margin = parse_opts.get("grid_margin")
-    obstacle_radius = parse_opts.get("obstacle_radius")
-    buffer_widths = parse_opts.get("buffer_widths")
+    parse_opts = _validated_parse_options(parse_opts)
 
     data_dir = _get_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -475,9 +512,7 @@ def upload_gpx() -> Response:
                 md = MapData(
                     str(gpx_tmp_path),
                     coords_type="file",
-                    grid_margin=grid_margin,
-                    obstacle_radius=obstacle_radius,
-                    buffer_widths=buffer_widths,
+                    **parse_opts,
                 )
             except (TypeError, ValueError, GPXException) as e:
                 abort(400, f"Invalid GPX or options: {e}")

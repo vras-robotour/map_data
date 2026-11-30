@@ -70,7 +70,7 @@ Starts a background download and parse of an OSM area. Returns `{"task_id": "<uu
 
 - The box plus its `grid_margin` must be at most 25 km² (`MAX_FETCH_AREA_KM2`).
 - `name` is sanitized to `[A-Za-z0-9_-]`. An existing map, or a leftover `<name>.annotations.json`, is never overwritten: the map is saved as `<name>_1.mapdata`, `<name>_2.mapdata`, ...
-- `grid_margin`, `obstacle_radius`, `buffer_widths` are optional. Their defaults come from `config/planner_defaults.yaml`.
+- `grid_margin`, `obstacle_radius`, `buffer_widths` are optional (missing or `null`: the default from `config/planner_defaults.yaml`); each is a number of metres, 0 or more (`grid_margin` up to 10000, the others up to 100), `buffer_widths` an object with any of `road`, `footway`, `barrier`.
 
 **400**: missing or invalid field, box too large, empty name. **429**: two `fetch_area` or `upload_gpx` requests are already fetching from the Overpass API (a read-only OSM query service).
 

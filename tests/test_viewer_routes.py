@@ -2298,6 +2298,58 @@ def test_upload_gpx_rejects_bad_options(app_client):
         assert resp.status_code == 400
 
 
+_BAD_PARSE_OPTIONS = [
+    {"grid_margin": -1},
+    {"grid_margin": True},
+    {"obstacle_radius": "2"},
+    {"obstacle_radius": -0.5},
+    {"buffer_widths": [7, 3, 2]},
+    {"buffer_widths": {"road": "7"}},
+    {"buffer_widths": {"river": 4}},
+]
+_SMALL_BOX = {"min_lat": 50.0, "max_lat": 50.001, "min_lon": 14.0, "max_lon": 14.001}
+
+
+@pytest.mark.parametrize("options", _BAD_PARSE_OPTIONS)
+def test_fetch_area_rejects_bad_parse_options(app_client, mock_overpass_client, options):
+    client, _ = app_client
+    resp = client.post("/api/fetch_area", json={**_SMALL_BOX, "name": "x", **options})
+    assert resp.status_code == 400
+    assert "error" in resp.get_json()
+    mock_overpass_client.query_raw.assert_not_called()
+
+
+@pytest.mark.parametrize("options", _BAD_PARSE_OPTIONS)
+def test_upload_gpx_rejects_bad_parse_options(app_client, mock_overpass_client, options):
+    client, tmp_path = app_client
+    data = {"file": (io.BytesIO(_TWO_WPT_GPX.encode()), "t.gpx"), "options": json.dumps(options)}
+    resp = client.post("/api/upload_gpx", data=data, content_type="multipart/form-data")
+    assert resp.status_code == 400
+    assert "error" in resp.get_json()
+    assert not list(tmp_path.glob("*.mapdata"))
+
+
+def test_fetch_area_takes_zero_and_null_parse_options(
+    app_client, mock_overpass_client, monkeypatch
+):
+    client, _ = app_client
+    seen = {}
+    real_mapdata = viewer_files.MapData
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return real_mapdata(*args, **kwargs)
+
+    monkeypatch.setattr(viewer_files, "MapData", spy)
+    options = {"grid_margin": 0, "obstacle_radius": None, "buffer_widths": {"barrier": 0}}
+    resp = client.post("/api/fetch_area", json={**_SMALL_BOX, "name": "zero", **options})
+    assert resp.status_code == 200
+    assert _poll_fetch(client, resp.get_json()["task_id"])["status"] == "done"
+    assert seen["grid_margin"] == 0
+    assert seen["obstacle_radius"] is None
+    assert seen["buffer_widths"] == {"barrier": 0}
+
+
 # ── error contract ───────────────────────────────────────────────────────────
 
 
