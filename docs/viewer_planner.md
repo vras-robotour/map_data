@@ -7,7 +7,8 @@ browser, using the same algorithms as the `map_data_plan` [CLI tool](planning.md
 
 1. Load a `.mapdata` file, then switch to **PLANNER** using the tab in the top-right corner (the
    tab stays grayed out until a map is loaded).
-2. Click on the map to place waypoints. Drag any waypoint to adjust it. With **Start at
+2. Click on the map to place waypoints: the start is a blue **S**, the goal an orange **G**, the
+   ones between are small white dots. Drag any waypoint to adjust it. With **Start at
    robot** ticked the first waypoint is the robot itself, so you only click the goals.
 3. Select a planning mode and configure parameters in the sidebar.
 4. Click **Replan Path** to compute the path between the placed waypoints. Click it again

@@ -493,13 +493,15 @@ class PlannerMode {
         this.points.forEach((p, i) => {
             const isStart = i === 0;
             const isEnd = i === this.points.length - 1;
-            const color = isStart ? '#2ecc71' : (isEnd ? '#e74c3c' : '#3498db');
+            // Okabe-Ito blue start / orange goal plus an S/G letter, so they don't rely on hue
+            const color = isStart ? '#0072b2' : (isEnd ? '#e69f00' : '#fff');
+            const isEndpoint = isStart || isEnd;
 
             const marker = L.circleMarker([p.lat, p.lon], {
-                radius: 6,
+                radius: isEndpoint ? 9 : 3,
                 fillColor: color,
-                color: '#fff',
-                weight: 2,
+                color: isEndpoint ? '#fff' : '#0d6efd',
+                weight: isEndpoint ? 2 : 1.5,
                 fillOpacity: 1,
                 draggable: true,
                 bubblingMouseEvents: false
@@ -533,7 +535,13 @@ class PlannerMode {
             marker.on('contextmenu', onWpContext);
             wpHit.on('contextmenu', onWpContext);
 
-            if (isStart && this.startAtRobot) marker.bindTooltip('Robot (start)');
+            if (isStart && this.startAtRobot) {
+                marker.bindTooltip('Robot (start)', { permanent: true, direction: 'right', offset: [8, 0] });
+            } else if (isEndpoint) {
+                marker.bindTooltip(isStart ? 'S' : 'G', {
+                    permanent: true, direction: 'center', className: isStart ? 'wp-label' : 'wp-label wp-goal',
+                });
+            }
             this.markerLayer.addLayer(marker);
             p.marker = marker;
             p.hit = wpHit;

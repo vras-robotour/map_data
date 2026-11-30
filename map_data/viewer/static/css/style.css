@@ -215,6 +215,14 @@ details:not([open]) > .bottom-panel-header .panel-toggle-icon::before { content:
 }
 .dropzone-text { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; color: #fff; }
 
+/* S / G letter on the planner's start and goal markers */
+.leaflet-tooltip.wp-label {
+  background: none; border: 0; box-shadow: none; padding: 0;
+  color: #fff; font-weight: 700; font-size: 11px; line-height: 1;
+}
+.leaflet-tooltip.wp-label::before { display: none; }
+.leaflet-tooltip.wp-goal { color: #000; } /* white on the orange goal is 2.2:1 */
+
 /* Context menu styles */
 .planner-popup .leaflet-popup-content-wrapper {
   background: transparent;

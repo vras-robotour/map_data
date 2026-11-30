@@ -920,6 +920,13 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
         "replan failure cleared by an edit",
         r.ev("document.getElementById('replan-error')?.hidden === true"),
     )
+    labels = r.ev(
+        "plannerMode.points.map(pt => [pt.marker.getTooltip()?.getContent() ?? '', pt.marker.options.radius])"
+    )
+    check(
+        "waypoints: S/G labels, small intermediates",
+        labels[0][0] == "S" and labels[-1][0] == "G" and labels[1] == ["", 3],
+    )
 
     check("no JS errors", not r.errors)
     for e in r.errors:
