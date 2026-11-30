@@ -439,8 +439,8 @@ def create_replan() -> Response:
         Makes a grid replan cancellable via `cancel_replan_route`.
     algorithm : str, default ``"rrt"``
         ``"graph"`` routes along the ways; ``"astar"``/``"rrt"`` run the grid planner.
-    sub_algorithm : str, default ``"astar"``
-        Grid search algorithm.
+    sub_algorithm : str, optional
+        Grid search algorithm; by default the grid ``algorithm`` itself.
     highway_costs, surface_costs : dict, optional
         Per-tag cost overrides, for both planners.
     cell_size, inflate_obstacles, simplify_path, smooth_path : optional
@@ -474,7 +474,7 @@ def create_replan() -> Response:
     highway_types = body.get("allowed_ways", ["footway"])
     transfer_id = body.get("transfer_id")
     algorithm = body.get("algorithm", "rrt")
-    sub_algorithm = body.get("sub_algorithm", "astar")
+    sub_algorithm = body.get("sub_algorithm")
 
     if not path_data or not filename:
         abort(400, "Missing points or file parameter")
@@ -488,7 +488,7 @@ def create_replan() -> Response:
         abort(400, "transfer_id must be a string")
     if not isinstance(algorithm, str):
         abort(400, "algorithm must be a string")
-    if not isinstance(sub_algorithm, str):
+    if sub_algorithm is not None and not isinstance(sub_algorithm, str):
         abort(400, "sub_algorithm must be a string")
 
     highway_costs = _validated_cost_dict(body.get("highway_costs"), "highway_costs")

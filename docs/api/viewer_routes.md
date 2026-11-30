@@ -273,7 +273,7 @@ Plans a route on the edited map with `plan_route`.
 |-------|---------|-------------|
 | `file`, `points` | required | Map and `[[lat, lon], ...]`, at least two |
 | `algorithm` | `"rrt"` | `"graph"` follows the ways; `"astar"` / `"rrt"` use the grid planner |
-| `sub_algorithm` | `"astar"` | The grid search actually run (`"astar"` or `"rrt"`); rapidly-exploring random tree (RRT\*) search falls back to A\* |
+| `sub_algorithm` | `algorithm` | The grid search actually run (`"astar"` or `"rrt"`); rapidly-exploring random tree (RRT\*) search falls back to A\* |
 | `allowed_ways` | `["footway"]` | `"footway"` and/or `"road"` |
 | `cell_size` | `planner_defaults.yaml` | 0.05–10 m |
 | `inflate_obstacles` | `planner_defaults.yaml` | 0–10 m |

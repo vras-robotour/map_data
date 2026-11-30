@@ -1356,6 +1356,25 @@ def test_create_replan_defaults_come_from_grid_defaults(app_client_with_file, mo
     assert {k: seen[k] for k in defaults} == defaults
 
 
+@pytest.mark.parametrize(("extra", "expected"), [({}, None), ({"sub_algorithm": "astar"}, "astar")])
+def test_create_replan_leaves_the_grid_search_to_plan_route(
+    app_client_with_file, monkeypatch, extra, expected
+):
+    # plan_route derives a missing sub_algorithm from algorithm: "rrt" alone runs RRT*.
+    client, _, filename = app_client_with_file
+    seen = {}
+
+    def fake_plan_route(md, points, **kwargs):
+        seen.update(kwargs)
+        raise RoutePlanningError("no_path", "stop here")
+
+    monkeypatch.setattr(viewer_planning, "plan_route", fake_plan_route)
+    body = {"points": [[50.0, 14.0], [50.0005, 14.0005]], "file": filename, "algorithm": "rrt"}
+    body.update(extra)
+    assert client.post("/api/create_replan", json=body).status_code == 200
+    assert seen["sub_algorithm"] == expected
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
