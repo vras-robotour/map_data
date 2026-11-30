@@ -564,7 +564,9 @@ def export_mapdata() -> Response:
     """
     Download a mapdata file with all its edits applied as ``<stem>.exported.mapdata``.
 
-    Query: ``file``. Nothing is written to the data directory. 400 if
+    Query: ``file``. A split segment (``"<id>:<index>"``) is a way of its own
+    there, with the next free negative ID, so the viewer can edit it once the
+    export is uploaded. Nothing is written to the data directory. 400 if
     ``file`` is missing, 404 if the file doesn't exist.
     """
     filename = _require_args("file")
@@ -573,8 +575,15 @@ def export_mapdata() -> Response:
     if md is None:
         abort(404, f"File not found: {filename}")
 
+    data = map_data_to_dict(md)
+    ways = [w for key in ("roads", "footways", "barriers") for w in data[key]]
+    next_id = min([0, *(w["id"] for w in ways if isinstance(w["id"], int))]) - 1
+    for w in ways:
+        if isinstance(w["id"], str):
+            w["id"], next_id = next_id, next_id - 1
+
     base = Path(filename).stem
-    return _download(map_data_to_dict(md), f"{base}.exported.mapdata", "application/json", indent=2)
+    return _download(data, f"{base}.exported.mapdata", "application/json", indent=2)
 
 
 @bp.route("/api/export/geojson")

@@ -1685,6 +1685,36 @@ def test_export_native_success(app_client_with_file):
     assert data["footways"][0]["tags"] == {"highway": "footway"}
 
 
+def test_an_exported_split_way_stays_editable_after_a_reupload(app_client_3node):
+    client, _, filename = app_client_3node
+    added = client.post(
+        f"/api/way_node?file={filename}&way_id=2",
+        json={"after_node_id": 202, "lat": 50.0006, "lon": 14.0006},
+    ).get_json()["id"]
+    detached = _split_at_202(client, filename)
+
+    exported = client.get(f"/api/export?file={filename}").data
+    resp = client.post(
+        "/api/upload_mapdata",
+        data={"file": (io.BytesIO(exported), "re.mapdata")},
+        content_type="multipart/form-data",
+    )
+    re_file = resp.get_json()["filename"]
+    segments = {tuple(w["nodes"]): w["id"] for w in json.loads(exported)["footways"]}
+    assert set(segments) == {(201, 202), (detached, added, 203)}
+    assert all(isinstance(i, int) and i < 0 for i in segments.values())
+    seg = segments[(detached, added, 203)]
+
+    assert client.get(f"/api/ways/{seg}?file={re_file}").status_code == 200
+    assert [n["id"] for n in _way_nodes(client, re_file, seg)] == [detached, added, 203]
+    _move_node(client, re_file, seg, 203, 50.0009, 14.0009)
+    resp = client.post(f"/api/ways/split?file={re_file}", json={"way_id": seg, "node_id": added})
+    assert len(resp.get_json()["segments"]) == 2
+    assert client.delete(f"/api/ways/{seg}:0?file={re_file}", json={}).status_code == 204
+    way_ids = [i for i in _mapdata_way_ids(client, re_file) if i is not None]
+    assert sorted(map(str, way_ids)) == sorted([str(segments[(201, 202)]), f"{seg}:1"])
+
+
 # ── wormhole ─────────────────────────────────────────────────────────────────
 
 

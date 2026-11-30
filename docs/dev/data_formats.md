@@ -53,7 +53,7 @@ Every way key is optional on load. A missing key takes the `Way` default.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | int or str | OpenStreetMap (OSM) way or node ID; negative for synthetic ways (drawn annotations, merged relation rings); `"<id>:<index>"` for a split segment in an export |
+| `id` | int or str | OpenStreetMap (OSM) way or node ID; negative for synthetic ways (drawn annotations, merged relation rings, split segments in an export) |
 | `is_area` | bool | `true` if `line` is a polygon |
 | `nodes` | list[int] | Ordered list of OSM node IDs |
 | `tags` | object | OSM tag key-value pairs |
@@ -64,7 +64,7 @@ A merged relation ring has the ID `-(relation_id * 1000 + k)` for the k-th chain
 
 ### Export
 
-The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same schema with every annotation applied (`apply_store`). **GeoJSON** downloads the same merged map as `<stem>.geojson`, a `FeatureCollection` (`mapdata_to_geojson` in `map_data/viewer/helpers.py`) for QGIS or geojson.io. Nothing is written to the data directory.
+The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same schema with every annotation applied (`apply_store`); a split segment becomes a way of its own with the next free negative ID, so the export can be uploaded and edited again. **GeoJSON** downloads the same merged map as `<stem>.geojson`, a `FeatureCollection` (`mapdata_to_geojson` in `map_data/viewer/helpers.py`) for QGIS or geojson.io. Nothing is written to the data directory.
 
 ---
 
