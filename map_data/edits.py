@@ -870,9 +870,12 @@ def update_segment_annotations_for_split_change(
 
     store["deleted_ways"] = new_deleted_ways
 
+    # A detached split end is not in node_ids: it stands at its split node, after the split.
+    split_node_of = {d: s for s, d in get_detached_node_ids(store, original_way_id).items()}
+
     def map_node(old_idx: int, nid: int) -> set[int]:
         try:
-            i = node_ids.index(nid)
+            i = node_ids.index(split_node_of.get(nid, nid))
         except ValueError:
             return set()
 
