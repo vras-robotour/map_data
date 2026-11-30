@@ -191,6 +191,6 @@
   --md-typeset-table-color--light: rgba(49, 50, 68, 0.5);
 }
 
-/* Identifiers in table cells stay whole ("mapdata_file", not "mapdata_fil / e");
+/* Identifiers in table cells stay whole ("--no-simplify", not "--no- / simplify");
    Material scrolls a table that gets too wide */
-.md-typeset td code { word-break: normal; overflow-wrap: normal; }
+.md-typeset td code { white-space: nowrap; }

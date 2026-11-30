@@ -17,7 +17,7 @@
 - `route_planner`: `ros2 param set` refuses planner values every goal would fail with (unknown algorithm or way type, non-positive `cell_size`, ...); `osm_cloud` refuses a `highway_types` that selects no way of the map and an unknown `neighbor_cost`
 - `osm_cloud.launch.py` declares and forwards `use_sim_time`
 - `map_data_info` labels its count "drawn annotations"
-- Docs: AA contrast for the light theme's syntax highlighting, links and footer, and for the dark theme's footer; identifiers in table cells no longer break mid-word
+- Docs: AA contrast for the light theme's syntax highlighting, links and footer, and for the dark theme's footer; identifiers in table cells no longer wrap, not even at a hyphen
 - CI: the ROS job reports test coverage
 - Performance: loading a map with annotations recomputes the crossroads once instead of after every pass (Stromovka 34 to 18 ms); RRT\* leaves obstacle checks of a steered point to its segment check (13-21 % faster); YAML is parsed with libyaml when installed; see PERF.md
 
