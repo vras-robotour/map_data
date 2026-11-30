@@ -293,6 +293,7 @@ def test_gpx_track_roundtrip(tmp_path):
     xml = create_gpx_track(pts, name="route")
     assert "<trk>" in xml
     assert "<trkpt" in xml
+    assert 'creator="MapData Planner"' in xml
     f = tmp_path / "route.gpx"
     f.write_text(xml)
     md = MapData(str(f), coords_type="file")

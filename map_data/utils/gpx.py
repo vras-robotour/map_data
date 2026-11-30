@@ -16,7 +16,6 @@ def create_gpx_content(points: Sequence[Sequence[float]]) -> str:
 def create_gpx_track(
     points: Sequence[Sequence[float]],
     name: str = "route",
-    creator_name: str = "MapData Planner",
 ) -> str:
     """
     Serialize ``[(lat, lon[, ele]), ...]`` as a GPX 1.1 track (``<trk>``).
@@ -26,7 +25,7 @@ def create_gpx_track(
     elements instead.
     """
     gpx = gpxpy.gpx.GPX()
-    gpx.creator = creator_name
+    gpx.creator = "MapData Planner"
     track = gpxpy.gpx.GPXTrack(name=name)
     segment = gpxpy.gpx.GPXTrackSegment()
     for p in points:
