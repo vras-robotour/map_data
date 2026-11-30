@@ -17,6 +17,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import utm
+from conftest import build_footway_network_mapdata
 from shapely.geometry import LineString
 
 import map_data
@@ -402,6 +403,91 @@ def test_the_goal_limit_checks_the_snap_the_planner_makes(footway_network_mapdat
     result = stubbed.RoutePlanner._plan(node, goal, None)
     assert (result.success, result.reason) == (False, "snap_too_far")
     assert "the goal is 31.0 m" in result.message
+
+
+def _stub_goal(*points, **fields):
+    """A PlanRoute goal for the stubbed module, every planner field left to the defaults."""
+    return SimpleNamespace(
+        **{
+            "mapdata_file": "",
+            "start_from_robot": False,
+            "waypoints": [SimpleNamespace(latitude=lat, longitude=lon) for lat, lon in points],
+            "algorithm": "",
+            "highway_types": [],
+            "spacing": 0.0,
+            "max_snap_distance": 0.0,
+            "cell_size": 0.0,
+            "inflate_obstacles": 0.0,
+            "simplify_path": True,
+            "smooth_path": True,
+            "save_gpx": "-",
+        }
+        | fields
+    )
+
+
+def _plan(node, goal):
+    result = stubbed.RoutePlanner._plan(node, goal, None)
+    assert not node._lock.locked()
+    return result.success, result.reason, result.message
+
+
+def test_start_from_robot_without_a_fix_fails_with_no_fix(footway_network_mapdata):
+    path, lat0, lon0 = footway_network_mapdata
+    md, _ = load_mapdata_with_annotations(path)
+    node = _plan_node(md, path)
+    node._current_fix, node.gps_fix_topic = lambda: None, "/fix"
+    goal = _stub_goal(_latlon(lat0, lon0, 100.0, 0.0), start_from_robot=True)
+    assert _plan(node, goal)[:2] == (False, "no_fix")
+
+
+@pytest.mark.parametrize("name", ["../outside.mapdata", "missing.mapdata", ""])
+def test_a_map_outside_data_dir_or_missing_fails_with_file_not_found(tmp_path, name):
+    """A goal may not name a file outside data_dir, however it spells the path."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    build_footway_network_mapdata(tmp_path / "outside.mapdata")
+    node = _plan_node()
+    node.data_dir, node.mapdata_file = str(data_dir), ""
+    node._resolve_mapdata = lambda n: stubbed.RoutePlanner._resolve_mapdata(node, n)
+    ok, reason, message = _plan(node, _stub_goal((50.0, 14.0), (50.0, 14.001), mapdata_file=name))
+    assert (ok, reason) == (False, "file_not_found")
+    assert str(data_dir) in message
+
+
+def test_an_unreadable_map_fails_with_file_not_found(tmp_path):
+    path = tmp_path / "broken.mapdata"
+    path.write_text("not a map")
+    node = _plan_node(path=path)
+    node._load_map = lambda p: MapData.load(str(p))
+    ok, reason, message = _plan(node, _stub_goal((50.0, 14.0), (50.0, 14.001)))
+    assert (ok, reason) == (False, "file_not_found")
+    assert message.startswith(f"could not load {path}")
+
+
+def test_a_goal_off_the_map_fails_with_goal_outside_map(footway_network_mapdata):
+    path, lat0, lon0 = footway_network_mapdata
+    md, _ = load_mapdata_with_annotations(path)
+    node = _plan_node(md, path)
+    goal = _stub_goal(_latlon(lat0, lon0, 100.0, 0.0), _latlon(lat0, lon0, 5000.0, 0.0))
+    ok, reason, message = _plan(node, goal)
+    assert (ok, reason) == (False, "goal_outside_map")
+    assert message.endswith(f": {path}")  # names the file: usually the wrong one is loaded
+
+
+def test_a_bug_fails_the_goal_with_internal_error(footway_network_mapdata):
+    path, lat0, lon0 = footway_network_mapdata
+    md, _ = load_mapdata_with_annotations(path)
+    node = _plan_node(md, path)
+    node.get_logger = MagicMock()
+
+    def broken(*_args):
+        raise KeyError("boom")
+
+    node._graph_planner = broken
+    goal = _stub_goal(_latlon(lat0, lon0, 100.0, 0.0), _latlon(lat0, lon0, 100.0, 40.0))
+    assert _plan(node, goal) == (False, "internal_error", "KeyError: 'boom'")
+    node.get_logger().error.assert_called_once()  # with the traceback
 
 
 def test_a_reloaded_map_drops_the_planners_of_the_old_one(footway_network_mapdata):
