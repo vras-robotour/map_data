@@ -124,6 +124,7 @@ from map_data.pathsolver.route import (
     latlon_to_utm_path,
     plan_route,
 )
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES
 from map_data.traversability import resolve_traversability_path
 from map_data.utils.config import (
     package_share,
@@ -192,10 +193,14 @@ class RoutePlanner(Node):
         # Planner defaults (a goal field left empty/zero takes these), see _planner_defaults.
         grid = grid_defaults()
         p("algorithm", GRAPH_ALGORITHM)
-        if not p("highway_types", ["footway"]).value:
+        if not p("highway_types", list(DEFAULT_HIGHWAY_TYPES)).value:
             # A params file's [] arrives unset; no way type would fail every graph goal.
-            self.get_logger().warning("highway_types is empty; using ['footway']")
-            self.set_parameters([rclpy.Parameter("highway_types", value=["footway"])])
+            self.get_logger().warning(
+                f"highway_types is empty; using {list(DEFAULT_HIGHWAY_TYPES)}"
+            )
+            self.set_parameters(
+                [rclpy.Parameter("highway_types", value=list(DEFAULT_HIGHWAY_TYPES))]
+            )
         p("spacing", 3.0)
         p("max_snap_distance", DEFAULT_MAX_SNAP_DISTANCE)
         # Unset, these four take config/planner_defaults.yaml, like map_data_plan and the viewer.

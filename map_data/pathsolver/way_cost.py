@@ -29,6 +29,8 @@ DEFAULT_SURFACE = "asphalt"
 #: Cost of a ``highway`` value that is in no table (an unknown road type is
 #: assumed to be about as bad as a residential street).
 UNKNOWN_HIGHWAY_COST = 0.5
+#: Way types (``footway`` and/or ``road``) the planners route over when none are given.
+DEFAULT_HIGHWAY_TYPES: tuple[str, ...] = ("footway",)
 
 #: Used when ``config/planner_defaults.yaml`` is missing or incomplete.
 FALLBACK_HIGHWAY_COSTS: dict[str, float] = {

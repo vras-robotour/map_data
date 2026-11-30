@@ -38,6 +38,7 @@ from map_data.pathsolver.route import (
     RoutePlanningError,
     plan_route,
 )
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES
 from map_data.traversability import TraversabilityRules
 from map_data.utils.config import resolve_data_file
 from map_data.utils.gpx import create_gpx_content, create_gpx_track
@@ -121,7 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--ways",
         nargs="+",
-        default=["footway"],
+        default=list(DEFAULT_HIGHWAY_TYPES),
         choices=("footway", "road"),
         metavar="TYPE",
         help="allowed way types: footway and/or road (default: footway)",

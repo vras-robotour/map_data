@@ -28,6 +28,7 @@ from map_data.pathsolver.route import (
     RoutePlanningError,
     plan_route,
 )
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES
 from map_data.traversability import (
     DEFAULT_CONFIG_NAME,
     TraversabilityError,
@@ -178,7 +179,7 @@ def get_traversability_blocked() -> Response:
     filename = body.get("file")
     if not isinstance(filename, str) or not filename:
         abort(400, "Missing file")
-    allowed = body.get("allowed_ways") or ["footway"]  # plan_route's default
+    allowed = body.get("allowed_ways") or list(DEFAULT_HIGHWAY_TYPES)
     if not isinstance(allowed, list):
         abort(400, "allowed_ways must be a list of strings")
     rules = _request_rules(body).extend(NON_ROUTABLE_HIGHWAY_VALUES)
@@ -496,7 +497,7 @@ def create_replan() -> Response:
     body = _json_object()
     path_data = body.get("points")  # [[lat, lon], ...]
     filename = body.get("file")
-    highway_types = body.get("allowed_ways", ["footway"])
+    highway_types = body.get("allowed_ways", list(DEFAULT_HIGHWAY_TYPES))
     transfer_id = body.get("transfer_id")
     algorithm = body.get("algorithm", "rrt")
     sub_algorithm = body.get("sub_algorithm")
@@ -557,7 +558,7 @@ def create_replan() -> Response:
     if algorithm == GRAPH_ALGORITHM:
         planner = _graph_planner(
             md,
-            tuple(highway_types or ["footway"]),
+            tuple(highway_types or DEFAULT_HIGHWAY_TYPES),
             traversability,
             None if highway_costs is None else tuple(sorted(highway_costs.items())),
             None if surface_costs is None else tuple(sorted(surface_costs.items())),

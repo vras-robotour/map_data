@@ -14,7 +14,7 @@ from shapely.strtree import STRtree
 
 from map_data.pathsolver.astar import astar_search
 from map_data.pathsolver.walkable_area import ENTRY_TOLERANCE, WalkableArea
-from map_data.pathsolver.way_cost import load_cost_tables, way_cost
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES, load_cost_tables, way_cost
 from map_data.traversability import TraversabilityRules, load_traversability
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES, Way
 
@@ -97,7 +97,7 @@ class GraphPlanner:
 
         """
         self.map_data = map_data
-        self.highway_types = highway_types or ["footway"]
+        self.highway_types = highway_types or list(DEFAULT_HIGHWAY_TYPES)
         self.max_snap_distance = max_snap_distance
         self.exclude_highway = frozenset(exclude_highway)
         self.traversability = load_traversability(traversability).extend(self.exclude_highway)

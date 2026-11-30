@@ -28,6 +28,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 import map_data.map_data as md
 from map_data.annotations import edit_mapdata, load_mapdata_with_annotations, load_summary
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES
 from map_data.traversability import TraversabilityError, resolve_traversability_path
 from map_data.utils.config import resolve_data_file, setup_logging
 from map_data.utils.densify import densify_ways
@@ -50,7 +51,6 @@ MAX_GRID_BBOX_CELLS = 100_000_000
 PLACEMENT_EPS = 1e-6
 # highway_types value -> MapData.get_ways() key, as in route_planner's graph planner.
 HIGHWAY_TYPE_KEYS = {"footway": "footways", "road": "roads"}
-DEFAULT_HIGHWAY_TYPES = ("footway",)
 # neighbor_cost values get_cloud() knows: cost = distance, distance squared, or none.
 NEIGHBOR_COSTS = ("linear", "quadratic", "zero")
 # Attributes a parameter change can touch: restored when the rebuild with them fails.
@@ -878,7 +878,7 @@ def split_ways_to_points(
     points: dict[int, np.ndarray],
     ways: dict[str, list[Any]],
     max_dist: float = 0.25,
-    highway_types: Sequence[str] = ("footway",),
+    highway_types: Sequence[str] = DEFAULT_HIGHWAY_TYPES,
 ) -> np.ndarray:
     """
     Densify the ways of *highway_types* into points at most *max_dist* apart.

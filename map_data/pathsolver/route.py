@@ -53,6 +53,7 @@ from shapely import geometry
 
 from map_data.pathsolver.graph_planner import DEFAULT_MAX_SNAP_DISTANCE, GraphPlanner
 from map_data.pathsolver.replan import SNAP_RADIUS_M, ReplanPath, grid_defaults
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES
 from map_data.traversability import TraversabilityRules, load_traversability
 from map_data.utils.parsing import ways_to_shapely
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
@@ -316,7 +317,7 @@ def plan_route(
 
     Raises `RoutePlanningError` on failure.
     """
-    highway_types = list(highway_types) if highway_types else ["footway"]
+    highway_types = list(highway_types or DEFAULT_HIGHWAY_TYPES)
     if cell_size is None:
         cell_size = float(grid_defaults()["cell_size"])
     if algorithm not in (GRAPH_ALGORITHM, *GRID_ALGORITHMS):

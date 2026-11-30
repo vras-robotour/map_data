@@ -12,7 +12,7 @@ import shapely as sh
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from map_data.pathsolver.way_cost import way_cost
+from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES, way_cost
 from map_data.utils.densify import densify_ways
 
 if TYPE_CHECKING:
@@ -112,7 +112,7 @@ class PathGrid:
 
         """
         if highway_types is None:
-            highway_types = ["footway"]
+            highway_types = list(DEFAULT_HIGHWAY_TYPES)
 
         points = map_data.get_points()
 
