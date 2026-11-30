@@ -473,6 +473,28 @@ class TestOSMCloudInit:
         assert node.highway_types == ["footway", "road"]
         node.get_logger().warning.assert_called()
 
+    @pytest.mark.parametrize("highway_types", [None, ["track"]])
+    def test_highway_types_without_a_valid_one_fall_back_to_footways(self, highway_types):
+        """A params file's ``[]`` arrives unset (None); an empty grid hides every way."""
+        node = _build_osm_cloud(
+            {
+                "mapdata_file": "fake.mapdata",
+                "transform_mode": "auto",
+                "highway_types": highway_types,
+            }
+        )
+
+        assert node.highway_types == ["footway"]
+        node.get_logger().warning.assert_called()
+
+    def test_an_empty_exclude_highway_excludes_nothing(self):
+        """``exclude_highway: []`` (documented) arrives unset from a params file."""
+        node = _build_osm_cloud(
+            {"mapdata_file": "fake.mapdata", "transform_mode": "auto", "exclude_highway": None}
+        )
+
+        assert node.exclude_highway == []
+
     def test_highway_types_parameter_change_rebuilds_the_grid(self):
         node = _build_osm_cloud({"mapdata_file": "fake.mapdata", "transform_mode": "auto"})
         grid_pub = dict(node.created_publishers)[node.grid_topic]

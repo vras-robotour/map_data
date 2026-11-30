@@ -160,8 +160,11 @@ class RoutePlanner(Node):
         # or an explicit store file.
         self.annotations = p("annotations", "auto").value
         # highway= values dropped from the map and from the graph: stairs are footways
-        # in OSM and in the saved .mapdata, but a wheeled robot cannot take them.
-        self.exclude_highway = list(p("exclude_highway", sorted(NON_ROUTABLE_HIGHWAY_VALUES)).value)
+        # in OSM and in the saved .mapdata, but a wheeled robot cannot take them. A params
+        # file's [] arrives unset (None).
+        self.exclude_highway = list(
+            p("exclude_highway", sorted(NON_ROUTABLE_HIGHWAY_VALUES)).value or []
+        )
         # Tag rules (stairs, grass, bridges, ...) deciding what may be driven on and what
         # it costs; "" = the package's config/traversability.yaml. File edits reload on the
         # next goal.
@@ -182,7 +185,10 @@ class RoutePlanner(Node):
         # Planner defaults (a goal field left empty/zero takes these), see _planner_defaults.
         grid = grid_defaults()
         p("algorithm", GRAPH_ALGORITHM)
-        p("highway_types", ["footway"])
+        if not p("highway_types", ["footway"]).value:
+            # A params file's [] arrives unset; no way type would fail every graph goal.
+            self.get_logger().warning("highway_types is empty; using ['footway']")
+            self.set_parameters([rclpy.Parameter("highway_types", value=["footway"])])
         p("spacing", 3.0)
         p("max_snap_distance", DEFAULT_MAX_SNAP_DISTANCE)
         # Unset, these four take config/planner_defaults.yaml, like map_data_plan and the viewer.

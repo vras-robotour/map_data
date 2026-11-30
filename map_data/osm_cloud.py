@@ -50,6 +50,7 @@ MAX_GRID_BBOX_CELLS = 100_000_000
 PLACEMENT_EPS = 1e-6
 # highway_types value -> MapData.get_ways() key, as in route_planner's graph planner.
 HIGHWAY_TYPE_KEYS = {"footway": "footways", "road": "roads"}
+DEFAULT_HIGHWAY_TYPES = ("footway",)
 # Attributes a parameter change can touch: restored when the rebuild with them fails.
 _REBUILD_ATTRS = (
     "max_path_dist",
@@ -121,8 +122,10 @@ class OSMCloud(Node):
         self.annotations: str = self.declare_parameter("annotations", "auto").value
         # highway= values dropped from the map: stairs are footways in OSM, but the
         # planner does not route over them, so they get no rings and no road cost.
+        # A params file's [] arrives unset (None).
         self.exclude_highway: list[str] = list(
             self.declare_parameter("exclude_highway", sorted(NON_ROUTABLE_HIGHWAY_VALUES)).value
+            or []
         )
         # Tag rules (stairs, grass, bridges, ...) deciding which ways the robot may drive
         # on, as in route_planner: "" = the package's config/traversability.yaml. The two
@@ -131,7 +134,7 @@ class OSMCloud(Node):
         # Way types the grid is drawn from: footway and/or road, as route_planner's
         # highway_types. Match the planner's, or the grid shows ways it does not route on.
         self.highway_types: list[str] = self._valid_highway_types(
-            self.declare_parameter("highway_types", ["footway"]).value
+            self.declare_parameter("highway_types", list(DEFAULT_HIGHWAY_TYPES)).value
         )
         self.save_mapdata: bool = self.declare_parameter("save_mapdata", False).value
         self.max_path_dist: float = self.declare_parameter("max_path_dist", 1.0).value
@@ -349,16 +352,25 @@ class OSMCloud(Node):
         )
         return map_data
 
-    def _valid_highway_types(self, values: list[str]) -> list[str]:
-        """Return *values* without unknown way types, warning about each one dropped."""
-        values = list(values)
+    def _valid_highway_types(self, values: list[str] | None) -> list[str]:
+        """
+        Return *values* without unknown way types, warning about each one dropped, or
+        :data:`DEFAULT_HIGHWAY_TYPES` when none is left (a params file's ``[]`` is None).
+        """
+        values = list(values or [])
         unknown = [v for v in values if v not in HIGHWAY_TYPE_KEYS]
         if unknown:
             self.get_logger().warning(
                 f"Ignoring unknown highway_types {unknown}; expected any of "
                 f"{sorted(HIGHWAY_TYPE_KEYS)}"
             )
-        return [v for v in values if v in HIGHWAY_TYPE_KEYS]
+        valid = [v for v in values if v in HIGHWAY_TYPE_KEYS]
+        if not valid:
+            self.get_logger().warning(
+                f"highway_types {values} names no way type; using {list(DEFAULT_HIGHWAY_TYPES)}"
+            )
+            return list(DEFAULT_HIGHWAY_TYPES)
+        return valid
 
     def _ensure_intersection_pubs(self) -> None:
         """Create the (latched) intersection publishers, unless they already exist."""

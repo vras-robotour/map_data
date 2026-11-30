@@ -90,6 +90,14 @@ class _FakeNode:
     def get_parameter(self, name):
         return SimpleNamespace(value=self.params[name])
 
+    def set_parameters(self, params):
+        for param in params:
+            for callback in self.param_callbacks:
+                if not callback([param]).successful:
+                    break
+            else:
+                self.params[param.name] = param.value
+
     def add_on_set_parameters_callback(self, callback):
         self.param_callbacks.append(callback)
 
@@ -116,6 +124,7 @@ def _import_with_ros_stubs():
     saved_attr = vars(map_data).get("route_planner")
     stubs = {name: MagicMock() for name in _ROS_STUBS}
     stubs["rclpy.node"].Node = _FakeNode
+    stubs["rclpy"].Parameter = lambda name, value=None: SimpleNamespace(name=name, value=value)
     stubs["rclpy"].executors.ExternalShutdownException = _Shutdown
     stubs["rclpy.qos"].QoSProfile = lambda **kw: SimpleNamespace(**kw)
     stubs["rcl_interfaces.msg"].SetParametersResult = lambda successful, reason="": SimpleNamespace(
@@ -427,6 +436,14 @@ def test_startup_parameters_reach_the_node(make_node):
     node = make_node(mapdata_file="kn.mapdata", algorithm="astar")
     assert node.mapdata_file == "kn.mapdata"
     assert node.params["algorithm"] == "astar"
+
+
+def test_empty_lists_from_a_params_file_do_not_crash_the_node(make_node):
+    """rcl turns a params file's ``[]`` into an unset parameter, whose value is None."""
+    node = make_node(exclude_highway=None, highway_types=None)
+    assert node.exclude_highway == []  # the documented "route over everything"
+    assert node.params["highway_types"] == ["footway"]
+    node.get_logger().warning.assert_called()
 
 
 @pytest.mark.parametrize("name", ["mapdata_file", "fix_max_age", "goal_topic", "annotations"])
