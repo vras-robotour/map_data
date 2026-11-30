@@ -120,33 +120,33 @@
         {% endfor %}
 
         <!-- Crossroads -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="crossroad" checked aria-label="Crossroads">
           <div class="layer-swatch" style="background:#9333ea; border:1px solid #7e22ce; border-radius:50%;"></div>
           <span>Crossroads</span>
-        </div>
+        </label>
 
         <!-- Annotation -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="annotation" checked aria-label="Annotations">
           <div class="layer-swatch" style="background:#ff8c00; border:1px solid #cc5500;"></div>
           <span>Annotations</span>
-        </div>
+        </label>
 
         <!-- Waypoints -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="waypoint" aria-label="Waypoints">
           <div class="layer-swatch" style="background:#50C2F6; border:1px solid #000;"></div>
           <span>Waypoints</span>
-        </div>
+        </label>
 
         {% if ros_available %}
         <!-- Robot -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="robot" checked aria-label="Robot">
           <div class="layer-swatch" style="background:#00ff00; border:1px solid #000;"></div>
           <span>Robot</span>
-        </div>
+        </label>
         {% endif %}
       </div>
 
@@ -461,11 +461,12 @@
 {%- endmacro %}
 
 {% macro modal(id, title, size, dialog_class='', content_class='', title_id=None) -%}
-<div class="modal fade" id="{{ id }}" tabindex="-1">
+{%- set title_id = title_id or id ~ '-title' %}
+<div class="modal fade" id="{{ id }}" tabindex="-1" aria-labelledby="{{ title_id }}">
   <div class="modal-dialog modal-{{ size }} modal-dialog-centered{{ ' ' ~ dialog_class if dialog_class }}">
     <div class="modal-content bg-dark text-light border-secondary{{ ' ' ~ content_class if content_class }}">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title"{% if title_id %} id="{{ title_id }}"{% endif %}>{{ title }}</h6>
+        <h6 class="modal-title" id="{{ title_id }}">{{ title }}</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 {{ caller() }}
@@ -475,11 +476,11 @@
 {%- endmacro %}
 
 <!-- Robotour goal QR code: shown full screen (white) so a laptop/tablet can be held to the robot camera -->
-<div class="modal fade" id="qr-modal" tabindex="-1">
+<div class="modal fade" id="qr-modal" tabindex="-1" aria-labelledby="qr-modal-title">
   <div class="modal-dialog modal-fullscreen">
     <div class="modal-content bg-white text-dark">
       <div class="modal-header py-2">
-        <h6 class="modal-title">Goal QR code <code id="qr-modal-text" class="ms-2"></code></h6>
+        <h6 class="modal-title" id="qr-modal-title">Goal QR code <code id="qr-modal-text" class="ms-2"></code></h6>
         <div class="ms-auto d-flex gap-2 align-items-center">
           <label class="small mb-0">Size <input type="range" id="qr-modal-size" min="20" max="100" value="70" style="width:120px;vertical-align:middle;"></label>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="qr-modal-copy">Copy geo text</button>

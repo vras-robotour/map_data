@@ -945,6 +945,22 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
               legend: getComputedStyle(exit).whiteSpace === 'nowrap' && exit.id !== 'tsi-leg-active'}; })()""")
     r.ev("setAppMode('planner')")
     check("tracker: one-line buttons, legend kept together", tr["nowrap"] and tr["legend"])
+    a11y = r.ev("""(() => {
+      const unnamed = [...document.querySelectorAll('.modal')].filter(m => {
+        const t = document.getElementById(m.getAttribute('aria-labelledby') || '');
+        return !t || !t.textContent.trim(); }).map(m => m.id);
+      const doubled = [...document.querySelectorAll('.layer-row:not(summary)')].filter(row =>
+        row.tabIndex >= 0 && row.querySelector('input')).length;
+      return {unnamed, doubled}; })()""")
+    check("a11y: modals named, one tab stop per layer row", a11y == {"unnamed": [], "doubled": 0})
+    n_cross = r.ev("map.hasLayer(geoLayers.crossroad)")
+    p.evaluate(
+        "document.querySelector('[data-layer=crossroad]').closest('.layer-row').querySelector('span').click()"
+    )
+    check("layer row text toggles its layer", r.ev("map.hasLayer(geoLayers.crossroad)") != n_cross)
+    p.evaluate(
+        "document.querySelector('[data-layer=crossroad]').closest('.layer-row').querySelector('span').click()"
+    )
     check(
         "rules editor keeps YAML lines whole",
         r.ev("document.getElementById('planner-rules-text').wrap") == "off",
