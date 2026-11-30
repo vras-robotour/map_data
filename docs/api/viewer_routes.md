@@ -320,7 +320,7 @@ Image colors:
 
 - Black = obstacle
 - Translucent grey = off-path (≥ `default_off_path_cost`)
-- Green → red = way cost / `path_cost_cap`
+- Purple → green (viridis 0-0.8, colour-blind safe) = way cost / `path_cost_cap`
 
 Ways the rules (plus stairs) refuse are left out, as in grid planning.
 

@@ -77,7 +77,7 @@ These four fall back to `config/planner_defaults.yaml` when there is no ROS 2, w
 | Simplify Path | on | Drop vertices whose shortcut stays collision-free (Douglas-Peucker) |
 | Smooth Path | off | Apply gradient-descent smoothing to the planned path |
 | Grid Cost Weight | `5.0` | How strongly the cell cost weighs against path length in all-terrain planning |
-| Show Cost Grid | off | Overlay the traversal cost grid of the current view on the map for debugging |
+| Show Cost Grid | off | Overlay the traversal cost grid of the current view on the map for debugging: path cells from purple (low cost) to green (high), see the legend; black = obstacle, grey = off path |
 
 ### Highway costs
 

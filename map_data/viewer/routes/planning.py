@@ -198,6 +198,25 @@ def get_traversability_blocked() -> Response:
     return jsonify({"blocked": blocked})
 
 
+#: Viridis from 0 to 0.8, the path-cost ramp of the cost grid overlay: perceptually
+#: uniform and colour-blind safe, stopping short of viridis' yellow end so the cells
+#: never look like the gold (#FFD700) footway lines. The viewer's legend repeats it.
+_PATH_COST_RAMP = np.array(
+    [
+        (68, 1, 84),
+        (72, 36, 117),
+        (65, 68, 135),
+        (53, 95, 141),
+        (42, 120, 142),
+        (33, 145, 140),
+        (34, 168, 132),
+        (68, 191, 112),
+        (122, 209, 81),
+    ],
+    dtype=float,
+)
+
+
 def _cost_grid_image(
     costs: np.ndarray,
     low: tuple[float, float],
@@ -214,8 +233,8 @@ def _cost_grid_image(
     meridian convergence, so each pixel centre is projected to UTM and takes
     the colour of the grid cell it falls in; pixels outside the grid stay
     transparent. Black for obstacles (cost >= 1), translucent grey for
-    off-path cells (cost >= ``off_path_cost``), green-to-red for paths
-    (``cost / path_cost_cap``).
+    off-path cells (cost >= ``off_path_cost``), ``_PATH_COST_RAMP`` (purple
+    to green) for paths (``cost / path_cost_cap``).
 
     Parameters
     ----------
@@ -264,9 +283,11 @@ def _cost_grid_image(
         on_path = (cost < off_path_cost) & ~obstacle
     rgba[obstacle] = (0, 0, 0, 255)
     rgba[off_path] = (0x44, 0x44, 0x44, 102)  # fillOpacity 0.4
-    norm = cost[on_path] / path_cost_cap
-    rgba[on_path, 0] = np.floor(255 * np.minimum(1, norm))
-    rgba[on_path, 1] = np.floor(255 * np.maximum(0, 1 - norm))
+    pos = np.clip(cost[on_path] / path_cost_cap, 0.0, 1.0) * (len(_PATH_COST_RAMP) - 1)
+    for ch in range(3):
+        rgba[on_path, ch] = np.rint(
+            np.interp(pos, np.arange(len(_PATH_COST_RAMP)), _PATH_COST_RAMP[:, ch])
+        )
     rgba[on_path, 3] = 153  # fillOpacity 0.6
     return rgba.reshape(height, width, 4), [[south, west], [north, east]]
 

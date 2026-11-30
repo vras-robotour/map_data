@@ -197,6 +197,9 @@ details:not([open]) > .bottom-panel-header .panel-toggle-icon::before { content:
 .planner-options .form-check-label {
   cursor: pointer;
 }
+/* Same stops as planning.py _PATH_COST_RAMP (viridis 0, 0.4, 0.8) */
+.cost-legend { display: flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--muted); }
+.cost-legend-bar { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, #440154, #2a788e, #7ad151); }
 
 /* Drag and Drop Zone */
 .dropzone {

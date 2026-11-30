@@ -1206,7 +1206,7 @@ def test_cost_grid_image_resamples_utm_cells_onto_latlon_pixels():
     costs = band_cost[(xs // 50).astype(int)]
 
     rgba, ((s, w), (n, e)) = viewer_planning._cost_grid_image(costs, low, 1.0, 0.9, 0.85, zn, zl)
-    expected_by_band = [(0, 255, 0, 153), (127, 127, 0, 153), (68, 68, 68, 102), (0, 0, 0, 255)]
+    expected_by_band = [(68, 1, 84, 153), (42, 120, 142, 153), (68, 68, 68, 102), (0, 0, 0, 255)]
     height, width, _ = rgba.shape
     seen_outside = False
     for row in range(height):
