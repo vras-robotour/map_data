@@ -115,7 +115,7 @@ jobs:
           # The image ships rosdep initialized but without its package index.
           rosdep update --rosdistro jazzy
           rosdep install --from-paths ws/src --ignore-src -y --skip-keys ros2_numpy
-          apt-get install -y --no-install-recommends curl python3-pytest
+          apt-get install -y --no-install-recommends curl python3-pytest python3-pytest-cov
 
       - name: Build
         working-directory: ws
@@ -128,7 +128,8 @@ jobs:
         run: |
           source /opt/ros/jazzy/setup.bash
           source ../../install/setup.bash
-          python3 -m pytest -q
+          # Measured, not gated: the ROS-only lines (nodes, launch files) show up here.
+          python3 -m pytest -q --cov=map_data --cov-report=term-missing
 
       - name: ROS smoke test
         working-directory: ws/src/map_data
