@@ -373,8 +373,12 @@ def test_create_app_starts_ros_once(tmp_path, monkeypatch):
 # ── way tags ─────────────────────────────────────────────────────────────────
 
 
+def _store(tmp_path, filename="test.mapdata"):
+    return json.loads((tmp_path / filename.replace(".mapdata", ".annotations.json")).read_text())
+
+
 def test_update_way_tags(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     body = {"tags": {"highway": "path"}, "category": "footway", "label": "test"}
     resp = client.put(
         f"/api/ways/1/tags?file={filename}",
@@ -382,10 +386,14 @@ def test_update_way_tags(app_client_with_file):
         content_type="application/json",
     )
     assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["tag_overrides"] == {"1": {"highway": "path"}}
+    assert store["tag_override_meta"] == {"1": {"category": "footway", "label": "test"}}
+    assert [(e["type"], e["id"]) for e in store["change_log"]] == [("tag", "1")]
 
 
 def test_delete_way_tags(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     # Set tags first
     client.put(
         f"/api/ways/1/tags?file={filename}",
@@ -394,13 +402,17 @@ def test_delete_way_tags(app_client_with_file):
     )
     resp = client.delete(f"/api/ways/1/tags?file={filename}")
     assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["tag_overrides"] == {}
+    assert store["tag_override_meta"] == {}
+    assert store["change_log"] == []
 
 
 # ── hide / show / restore ─────────────────────────────────────────────────────
 
 
 def test_hide_way(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     body = {"category": "footway", "label": "test"}
     resp = client.put(
         f"/api/ways/1/hide?file={filename}",
@@ -408,10 +420,13 @@ def test_hide_way(app_client_with_file):
         content_type="application/json",
     )
     assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["hidden_ways"] == [{"id": 1, "category": "footway", "label": "test"}]
+    assert not store.get("change_log"), "hiding is not an edit"
 
 
 def test_show_way(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     body = {"category": "footway", "label": "test"}
     client.put(
         f"/api/ways/1/hide?file={filename}",
@@ -424,6 +439,7 @@ def test_show_way(app_client_with_file):
         content_type="application/json",
     )
     assert resp.status_code == 204
+    assert _store(tmp_path)["hidden_ways"] == []
 
 
 def test_restore_way(app_client_with_file):
@@ -453,13 +469,30 @@ def test_restore_way(app_client_with_file):
 
 
 def test_delete_way_node(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     resp = client.delete(f"/api/way_node?file={filename}&way_id=1&node_id=101")
     assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["deleted_nodes"] == [{"way_id": 1, "node_id": 101}]
+    assert [(e["type"], e["way_id"], e["node_id"]) for e in store["change_log"]] == [
+        ("node", 1, 101)
+    ]
+
+
+def test_restore_way_node(app_client_with_file):
+    client, tmp_path, filename = app_client_with_file
+    client.delete(f"/api/way_node?file={filename}&way_id=1&node_id=101")
+    assert _way_nodes(client, filename, 1) == []
+    resp = client.put(f"/api/way_node/restore?file={filename}&way_id=1&node_id=101")
+    assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["deleted_nodes"] == []
+    assert store["change_log"] == []
+    assert [n["id"] for n in _way_nodes(client, filename, 1)] == [101, 102]
 
 
 def test_move_way_nodes(app_client_with_file):
-    client, _, filename = app_client_with_file
+    client, tmp_path, filename = app_client_with_file
     lat, lon = 50.0, 14.0
     body = {"nodes": [{"id": 101, "lat": lat + 0.0001, "lon": lon + 0.0001}]}
     resp = client.put(
@@ -468,6 +501,22 @@ def test_move_way_nodes(app_client_with_file):
         content_type="application/json",
     )
     assert resp.status_code == 204
+    store = _store(tmp_path)
+    assert store["node_position_overrides"] == {
+        "1": {"101": {"lat": lat + 0.0001, "lon": lon + 0.0001}}
+    }
+    assert [(e["type"], e["id"]) for e in store["change_log"]] == [("move", 1)]
+    assert _way_nodes(client, filename, 1)[0]["lat"] == pytest.approx(lat + 0.0001)
+
+
+def test_undo_move_way_nodes(app_client_with_file):
+    client, tmp_path, filename = app_client_with_file
+    _move_node(client, filename, 1, 101, 50.0001, 14.0001)
+    assert client.delete(f"/api/way_nodes/move?file={filename}&way_id=1").status_code == 204
+    store = _store(tmp_path)
+    assert store["node_position_overrides"] == {}
+    assert store["change_log"] == []
+    assert _way_nodes(client, filename, 1)[0]["lat"] == pytest.approx(50.0)
 
 
 # ── way split ─────────────────────────────────────────────────────────────────
@@ -724,7 +773,7 @@ def test_fetch_area_rejects_non_numeric_bbox(app_client):
 
 
 def test_fetch_area_accepts_small_bbox_and_completes(app_client, mock_overpass_client):
-    client, _ = app_client
+    client, tmp_path = app_client
     resp = client.post(
         "/api/fetch_area",
         data=json.dumps(
@@ -739,16 +788,17 @@ def test_fetch_area_accepts_small_bbox_and_completes(app_client, mock_overpass_c
         content_type="application/json",
     )
     assert resp.status_code == 200
-    task_id = resp.get_json()["task_id"]
-
-    status = None
-    for _ in range(100):
-        poll = client.get(f"/api/fetch_area/{task_id}")
-        status = poll.get_json()["status"]
-        if status in ("done", "failed"):
-            break
-        time.sleep(0.05)
-    assert status == "done"
+    task = _poll_fetch(client, resp.get_json()["task_id"])
+    assert task["status"] == "done"
+    assert task["result"] == {
+        "filename": "small.mapdata",
+        "roads": 0,
+        "footways": 1,
+        "barriers": 0,
+        "crossroads": 0,
+    }
+    md = MapData.load(str(tmp_path / "small.mapdata"))
+    assert [(w.id, w.nodes) for w in md.footways_list] == [(101, [1, 2])]
 
 
 def test_fetch_area_sweeps_stale_terminal_tasks(app_client, mock_overpass_client):
@@ -1669,6 +1719,69 @@ def test_upload_gpx_does_not_overwrite_an_existing_map(app_client, mock_overpass
     # the OSM response cache lands beside the map, not in the server's working directory
     assert (tmp_path / "trk_1.osm_cache.json").is_file()
     assert not Path("trk.osm_cache.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        ({"return_value": None}, "Overpass API unavailable"),
+        ({"side_effect": RuntimeError("boom")}, "Internal server error"),
+    ],
+)
+def test_a_failed_fetch_leaves_nothing_behind(
+    app_client, mock_overpass_client, monkeypatch, answer, error
+):
+    client, tmp_path = app_client
+    threads = []
+    real_thread = threading.Thread
+
+    def recorded_thread(*args, **kwargs):
+        threads.append(real_thread(*args, **kwargs))
+        return threads[-1]
+
+    monkeypatch.setattr(viewer_files.threading, "Thread", recorded_thread)
+    canned = mock_overpass_client.query_raw.return_value
+    mock_overpass_client.query_raw.configure_mock(**answer)
+    bbox = {"min_lat": 50.0, "max_lat": 50.001, "min_lon": 14.0, "max_lon": 14.001}
+    # Holding one slot leaves the failing fetch the last one.
+    assert viewer_files._overpass_slots.acquire(blocking=False)
+    try:
+        task_id = client.post("/api/fetch_area", json={**bbox, "name": "f"}).json["task_id"]
+        threads[0].join(5)
+        task = client.get(f"/api/fetch_area/{task_id}").get_json()
+        assert task["status"] == "failed"
+        assert error in task["error"]
+        assert list(tmp_path.iterdir()) == []
+        assert viewer_files._reserved_paths == set()
+
+        mock_overpass_client.query_raw.configure_mock(side_effect=None, return_value=canned)
+        resp = client.post("/api/fetch_area", json={**bbox, "name": "f"})
+        assert resp.status_code == 200, "the failed fetch gave its Overpass slot back"
+        threads[1].join(5)
+    finally:
+        viewer_files._overpass_slots.release()
+    assert _poll_fetch(client, resp.get_json()["task_id"])["result"]["filename"] == "f.mapdata"
+
+
+def test_upload_gpx_answers_503_when_overpass_is_down(app_client, mock_overpass_client):
+    client, tmp_path = app_client
+    mock_overpass_client.query_raw.return_value = None
+    data = {"file": (io.BytesIO(_TWO_WPT_GPX.encode()), "trk.gpx")}
+    resp = client.post("/api/upload_gpx", data=data, content_type="multipart/form-data")
+    assert resp.status_code == 503
+    assert "Overpass" in resp.get_json()["error"]
+    assert not list(tmp_path.glob("*.mapdata*"))
+    assert viewer_files._reserved_paths == set()
+
+
+def test_upload_gpx_answers_500_when_parsing_fails(app_client, mock_overpass_client, monkeypatch):
+    client, tmp_path = app_client
+    monkeypatch.setattr(MapData, "run_parse", lambda self: 1)
+    data = {"file": (io.BytesIO(_TWO_WPT_GPX.encode()), "trk.gpx")}
+    resp = client.post("/api/upload_gpx", data=data, content_type="multipart/form-data")
+    assert resp.status_code == 500
+    assert resp.get_json()["error"] == "Parsing failed"
+    assert not list(tmp_path.glob("*.mapdata*"))
 
 
 # ── native export ────────────────────────────────────────────────────────────
