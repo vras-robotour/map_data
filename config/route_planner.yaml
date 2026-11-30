@@ -23,8 +23,8 @@ route_planner:
     # Default: the package's share/map_data/data, which is where installed maps live.
     # data_dir: "~/maps"
     # Annotation store merged into the map: "auto" = <map>.annotations.json next to it,
-    # "none" = the unedited map, or a path to a store file. Note stromovka.annotations.json
-    # deletes 838 ways, so use "none" with that map unless you want the edited version.
+    # "none" = the unedited map, or a path to a store file. A store can delete many ways
+    # (check the "deleted ways" count the node logs), so use "none" for the map as downloaded.
     annotations: "auto"
     # highway= values never routed over, removed from the map and from the graph.
     # Stairs are footways in OSM and in the saved .mapdata; a wheeled robot cannot
