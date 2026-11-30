@@ -2470,6 +2470,8 @@ _BAD_PARSE_OPTIONS = [
     {"grid_margin": True},
     {"obstacle_radius": "2"},
     {"obstacle_radius": -0.5},
+    {"obstacle_radius": 0},
+    {"buffer_widths": {"footway": 0}},
     {"buffer_widths": [7, 3, 2]},
     {"buffer_widths": {"road": "7"}},
     {"buffer_widths": {"river": 4}},
@@ -2508,13 +2510,13 @@ def test_fetch_area_takes_zero_and_null_parse_options(
         return real_mapdata(*args, **kwargs)
 
     monkeypatch.setattr(viewer_files, "MapData", spy)
-    options = {"grid_margin": 0, "obstacle_radius": None, "buffer_widths": {"barrier": 0}}
+    options = {"grid_margin": 0, "obstacle_radius": None, "buffer_widths": {"barrier": 0.5}}
     resp = client.post("/api/fetch_area", json={**_SMALL_BOX, "name": "zero", **options})
     assert resp.status_code == 200
     assert _poll_fetch(client, resp.get_json()["task_id"])["status"] == "done"
     assert seen["grid_margin"] == 0
     assert seen["obstacle_radius"] is None
-    assert seen["buffer_widths"] == {"barrier": 0}
+    assert seen["buffer_widths"] == {"barrier": 0.5}
 
 
 # ── error contract ───────────────────────────────────────────────────────────

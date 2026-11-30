@@ -214,13 +214,24 @@ _MAX_BUFFER_M = 100.0
 _BUFFER_KINDS = ("road", "footway", "barrier")
 
 
+def _validated_size(value: Any, name: str) -> float | None:
+    """Validate a buffer size in metres (``None``: the default); a 0 m buffer has no geometry."""
+    if value is None:
+        return None
+    num = _validated_number(value, name, 0.0, _MAX_BUFFER_M)
+    if num == 0:
+        abort(400, f"{name} must be above 0")
+    return num
+
+
 def _validated_parse_options(opts: dict[str, Any]) -> dict[str, Any]:
     """
     Validate the optional ``grid_margin``, ``obstacle_radius`` and ``buffer_widths`` of *opts*.
 
-    Each is a non-negative number in metres (``buffer_widths`` an object of
-    them by ``road``/``footway``/``barrier``); a missing or ``null`` one means
-    the default.
+    Each is a number in metres (``buffer_widths`` an object of them by
+    ``road``/``footway``/``barrier``); a missing or ``null`` one means the default.
+    ``grid_margin`` may be 0, the others not: a 0 m buffer leaves the way or
+    obstacle without geometry.
 
     Returns
     -------
@@ -233,18 +244,19 @@ def _validated_parse_options(opts: dict[str, Any]) -> dict[str, Any]:
         400 if one is not a number in range or ``buffer_widths`` has another key.
 
     """
-    out: dict[str, Any] = {}
-    for name, maximum in (("grid_margin", _MAX_GRID_MARGIN_M), ("obstacle_radius", _MAX_BUFFER_M)):
-        value = opts.get(name)
-        out[name] = None if value is None else _validated_number(value, name, 0.0, maximum)
+    margin = opts.get("grid_margin")
+    out: dict[str, Any] = {
+        "grid_margin": None
+        if margin is None
+        else _validated_number(margin, "grid_margin", 0.0, _MAX_GRID_MARGIN_M),
+        "obstacle_radius": _validated_size(opts.get("obstacle_radius"), "obstacle_radius"),
+    }
     widths = opts.get("buffer_widths")
     if widths is not None:
         if not isinstance(widths, dict) or not set(widths) <= set(_BUFFER_KINDS):
             abort(400, f"buffer_widths must be an object with {'/'.join(_BUFFER_KINDS)} widths")
         widths = {
-            k: _validated_number(v, f"buffer_widths.{k}", 0.0, _MAX_BUFFER_M)
-            for k, v in widths.items()
-            if v is not None
+            k: _validated_size(v, f"buffer_widths.{k}") for k, v in widths.items() if v is not None
         }
     out["buffer_widths"] = widths
     return out
