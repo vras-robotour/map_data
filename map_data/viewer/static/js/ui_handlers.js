@@ -318,7 +318,7 @@ async function loadNodesForEditing(feature, layer) {
         const [marker, hit] = makeHandle(
             [node.lat, node.lon],
             OSM_NODE_STYLE,
-            12, 'grab', e => _onOsmNodeDragDown(e, i),
+            12, 'grab', e => _startOsmDrag(e, 'node', i),
         );
         nodeLayer.addLayer(marker);
         nodeLayer.addLayer(hit); // transparent larger hit target so small nodes are easier to grab
@@ -333,7 +333,7 @@ async function loadNodesForEditing(feature, layer) {
         const [mp, mpHit] = makeHandle(
             [mlat, mlon],
             { radius: 4, color: '#4af', weight: 1.5, fillColor: '#4af', fillOpacity: 0.7 },
-            10, 'crosshair', e => _onMidpointDragDown(e, i),
+            10, 'crosshair', e => _startOsmDrag(e, 'midpoint', i),
         );
         nodeLayer.addLayer(mp);
         nodeLayer.addLayer(mpHit);
