@@ -383,6 +383,9 @@ async function initApp() {
                     sel.appendChild(new Option(f, f));
                 }
             });
+            if (!data.mapdata.length && !STATIC_BASE) {
+                setStatus('No .mapdata files — use FETCH or GPX to create one', 'text-warning');
+            }
         }
     } catch (err) {
         setStatus(`Failed to fetch file list: ${err.message}`, 'text-danger');
@@ -425,7 +428,7 @@ async function initStaticDemo() {
     if (demoFile) {
         await selectAndLoad(demoFile);
     }
-    setStatus('Read-only demo — run map_data_viewer locally for editing & planning', 'text-info');
+    setStatus('Read-only demo', 'text-info', 'Read-only demo — run map_data_viewer locally for editing & planning');
 }
 
 initApp();

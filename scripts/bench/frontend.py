@@ -945,6 +945,25 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
     check("layout 390px: sidebar under the map", lay["sidebarW"] == 390 and lay["mapH"] > 300)
     p.set_viewport_size({"width": 1440, "height": 900})
 
+    # startup status: an empty data dir says what to do; the static demo's fits the line
+    def startup_status(init_js):
+        q = r.ctx.new_page()
+        q.route("**/api/files*", lambda rt: rt.fulfill(json={"mapdata": [], "gpx": []}))
+        q.route("**/demo-base/**", lambda rt: rt.fulfill(json={"mapdata": [], "gpx": []}))
+        q.add_init_script(init_js)
+        q.goto(base + "/", wait_until="load")
+        q.wait_for_timeout(1500)
+        st = q.evaluate(
+            "[document.getElementById('status').textContent, document.getElementById('status').title]"
+        )
+        q.close()
+        return st
+
+    st = startup_status("")
+    check("empty data dir: hint", st[0].startswith("No .mapdata files"))
+    st = startup_status("window.__mapdataStaticBase = '/demo-base';")
+    check("static demo: short status", st[0] == "Read-only demo" and "locally" in st[1])
+
     check("no JS errors", not r.errors)
     for e in r.errors:
         print("   ", e)

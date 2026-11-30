@@ -3,11 +3,11 @@
 const OSM_NODE_STYLE = { radius: 5, color: '#fff', weight: 2, fillColor: '#f0a500', fillOpacity: 0.9 };
 const OSM_NODE_SELECTED_STYLE = { radius: 6, color: '#fff', weight: 2.5, fillColor: '#ff3300', fillOpacity: 1 };
 
-function setStatus(msg, cls = 'text-secondary') {
+function setStatus(msg, cls = 'text-secondary', title = msg) {
     const el = document.getElementById('status');
     if (!el) return;
     el.textContent = msg;
-    el.title = msg; // the line is truncated on narrow screens
+    el.title = title; // the line is truncated on narrow screens
     el.className = `${cls} ms-auto px-2`;
 }
 
