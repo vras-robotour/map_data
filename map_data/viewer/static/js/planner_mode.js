@@ -50,7 +50,7 @@ class PlannerMode {
             // Seed the planner fields with the defaults the server provides
             if (data.cell_size != null) document.getElementById('planner-cell-size').value = data.cell_size;
             if (data.inflate_obstacles != null) document.getElementById('planner-inflate').value = data.inflate_obstacles;
-            if (data.grid_cost_weight) document.getElementById('planner-grid-cost-weight').value = data.grid_cost_weight;
+            if (data.grid_cost_weight != null) document.getElementById('planner-grid-cost-weight').value = data.grid_cost_weight;
             if (data.simplify_path !== undefined) document.getElementById('planner-simplify').checked = data.simplify_path;
             if (data.smooth_path !== undefined) document.getElementById('planner-smooth').checked = data.smooth_path;
             // The toggles start from the route_planner node's parameters when the viewer reaches it
@@ -58,7 +58,7 @@ class PlannerMode {
                 data.source === 'route_planner' ? `defaults from ${data.node}` : '';
 
             // Populate advanced fields in all fetch/GPX modals with defaults
-            // (a missing default keeps the field's value from the `advanced` macro)
+            // (a missing default leaves the field empty, so the server uses its own)
             const advanced = {
                 'grid-margin': data.grid_margin,
                 'obstacle-radius': data.obstacle_radius,
@@ -761,9 +761,9 @@ class PlannerMode {
 
         const algorithm = document.querySelector('input[name="plan-mode"]:checked').value;
         const subAlgorithm = document.getElementById('sub-algorithm-select').value;
-        const cellSize = parseFloat(document.getElementById('planner-cell-size').value) || 0.25;
-        const inflate = parseFloat(document.getElementById('planner-inflate').value) || 0.25;
-        const gridCostWeight = parseFloat(document.getElementById('planner-grid-cost-weight').value) || 5.0;
+        const cellSize = readNumber('planner-cell-size');
+        const inflate = readNumber('planner-inflate');
+        const gridCostWeight = readNumber('planner-grid-cost-weight');
         const simplify = document.getElementById('planner-simplify').checked;
         const smooth = document.getElementById('planner-smooth').checked;
 

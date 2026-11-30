@@ -159,16 +159,23 @@ function showMenu(latlng, entries, { minWidth = 150 } = {}) {
         .openOn(map);
 }
 
+// The number in input `id`, or undefined for an empty or invalid field: JSON.stringify
+// then leaves the key out and the server uses its default.
+function readNumber(id) {
+    const v = parseFloat(document.getElementById(id)?.value);
+    return Number.isFinite(v) ? v : undefined;
+}
+
 // Reads the grid_margin/obstacle_radius/buffer_widths fields shared by the
 // fetch-area, GPX-upload advanced options (see the `advanced` Jinja macro).
 function readFetchOptions(prefix) {
     return {
-        grid_margin: parseFloat(document.getElementById(`${prefix}-grid-margin`)?.value) || 150,
-        obstacle_radius: parseFloat(document.getElementById(`${prefix}-obstacle-radius`)?.value) || 2.0,
+        grid_margin: readNumber(`${prefix}-grid-margin`),
+        obstacle_radius: readNumber(`${prefix}-obstacle-radius`),
         buffer_widths: {
-            road: parseFloat(document.getElementById(`${prefix}-buf-road`)?.value) || 7.0,
-            footway: parseFloat(document.getElementById(`${prefix}-buf-footway`)?.value) || 3.0,
-            barrier: parseFloat(document.getElementById(`${prefix}-buf-barrier`)?.value) || 2.0,
+            road: readNumber(`${prefix}-buf-road`),
+            footway: readNumber(`${prefix}-buf-footway`),
+            barrier: readNumber(`${prefix}-buf-barrier`),
         },
     };
 }

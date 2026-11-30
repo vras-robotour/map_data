@@ -870,6 +870,32 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
     p.wait_for_function("!annotations.some(a => a.id === window.__annId)", timeout=10000)
     check("annotation removed", True)
 
+    # fetch options and planner fields: an entered 0 is sent, an empty field is left out
+    opts = r.ev("""(() => { document.getElementById('fetch-buf-road').value = '0';
+      document.getElementById('fetch-grid-margin').value = '';
+      return JSON.parse(JSON.stringify(readFetchOptions('fetch'))); })()""")
+    check(
+        "fetch options: 0 sent, empty left out",
+        opts["buffer_widths"].get("road") == 0 and "grid_margin" not in opts,
+    )
+    p.click('button[data-app-mode="planner"]')
+    r.ev("""(() => { window.__replanBodies = []; const f = window.fetch;
+      window.fetch = (u, i) => { if (String(u).includes('/api/create_replan')) window.__replanBodies.push(JSON.parse(i.body)); return f(u, i); };
+      plannerMode.clearAll(); const c = map.getCenter();
+      plannerMode.addPoint(c.lat, c.lng); plannerMode.addPoint(c.lat + 0.0005, c.lng + 0.0005); })()""")
+    p.fill("#planner-inflate", "0")
+    p.fill("#planner-grid-cost-weight", "0")
+    p.fill("#planner-cell-size", "")
+    p.click("#replan-btn")
+    p.wait_for_function("window.__replanBodies.length && !plannerMode.isProcessing", timeout=60000)
+    body = r.ev("window.__replanBodies[0]")
+    check(
+        "replan: 0 sent, empty left out",
+        body.get("inflate_obstacles") == 0
+        and body.get("grid_cost_weight") == 0
+        and "cell_size" not in body,
+    )
+
     check("no JS errors", not r.errors)
     for e in r.errors:
         print("   ", e)
