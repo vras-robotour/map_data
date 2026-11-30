@@ -53,33 +53,34 @@
   --md-accent-bg-color:              #ffffff;
   --md-accent-bg-color--light:       rgba(255, 255, 255, 0.7);
 
-  /* Links */
-  --md-typeset-a-color: var(--cat-blue);
+  /* Links: Latte blue darkened to >= 4.6:1 (WCAG AA) on every light background */
+  --md-typeset-a-color: #0a54e8;
 
   /* Code blocks */
   --md-code-fg-color: var(--cat-text);
   --md-code-bg-color: var(--cat-mantle);
 
-  /* Syntax highlighting */
+  /* Syntax highlighting: Latte accents darkened to >= 4.6:1 (WCAG AA) on the code
+     backgrounds (mantle, crust in admonitions); the stock ones are 2.0-4.5:1 */
   --md-code-hl-color:             rgba(136, 57, 239, 0.1);
-  --md-code-hl-number-color:      var(--cat-peach);
-  --md-code-hl-special-color:     var(--cat-pink);
-  --md-code-hl-function-color:    var(--cat-blue);
-  --md-code-hl-constant-color:    var(--cat-mauve);
-  --md-code-hl-keyword-color:     var(--cat-mauve);
-  --md-code-hl-string-color:      var(--cat-green);
+  --md-code-hl-number-color:      #aa3f01; /* peach */
+  --md-code-hl-special-color:     #b31b8b; /* pink */
+  --md-code-hl-function-color:    #0a54e8; /* blue */
+  --md-code-hl-constant-color:    #7e28ee; /* mauve */
+  --md-code-hl-keyword-color:     #7e28ee; /* mauve */
+  --md-code-hl-string-color:      #2d701e; /* green */
   --md-code-hl-name-color:        var(--cat-text);
-  --md-code-hl-operator-color:    var(--cat-sky);
+  --md-code-hl-operator-color:    #036992; /* sky */
   --md-code-hl-punctuation-color: var(--cat-subtext1);
-  --md-code-hl-comment-color:     var(--cat-overlay1);
-  --md-code-hl-generic-color:     var(--cat-subtext0);
+  --md-code-hl-comment-color:     #5e6173; /* overlay1 */
+  --md-code-hl-generic-color:     #5e6174; /* subtext0 */
 
   /* Footer */
   --md-footer-bg-color:       var(--cat-crust);
   --md-footer-bg-color--dark: var(--cat-mantle);
   --md-footer-fg-color:            var(--cat-subtext1);
-  --md-footer-fg-color--light:     var(--cat-overlay1);
-  --md-footer-fg-color--lighter:   var(--cat-overlay0);
+  --md-footer-fg-color--light:     #5e6173; /* overlay1 darkened to AA */
+  --md-footer-fg-color--lighter:   #5e6173;
 
   /* Admonitions */
   --md-admonition-fg-color: var(--cat-text);
@@ -90,10 +91,11 @@
   --md-typeset-table-color--light: rgba(204, 208, 218, 0.5);
 }
 
-/* Code blocks inside admonitions need a darker bg so they stand out (latte only) */
+/* Code blocks inside admonitions need a darker bg so they stand out (latte only);
+   crust, not surface0, keeps the highlight colours above 4.5:1 */
 [data-md-color-scheme="catppuccin-latte"] .md-typeset .admonition pre,
 [data-md-color-scheme="catppuccin-latte"] .md-typeset details pre {
-  background-color: var(--cat-surface0);
+  background-color: var(--cat-crust);
 }
 
 /* ── Catppuccin Mocha (dark) ──────────────────────────────────────────────── */
