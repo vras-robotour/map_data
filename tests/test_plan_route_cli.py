@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -210,3 +211,21 @@ def test_cli_rejects_bad_parameters(flags):
 
     with pytest.raises(SystemExit):
         build_parser().parse_args(["-f", "x.mapdata", *flags])
+
+
+def test_cli_prints_the_route_as_plain_lines(capsys):
+    """Without --json or --save, stdout carries only one lat,lon line per waypoint."""
+    demo = Path(__file__).resolve().parents[1] / "demo" / "buchlovice.mapdata"
+    rc = main(["-f", str(demo), "--start", "49.084416,17.336309", "--goal", "49.083106,17.338527"])
+
+    assert rc == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) > 2
+    assert all(re.fullmatch(r"-?\d+\.\d{7},-?\d+\.\d{7}", line) for line in lines)
+
+
+def test_cli_rejects_a_missing_map_file(tmp_path):
+    missing = tmp_path / "no_such_map_6c1f.mapdata"
+
+    with pytest.raises(SystemExit, match="not found"):
+        main(["-f", str(missing), "--start", "49.0,17.0", "--goal", "49.001,17.001"])
