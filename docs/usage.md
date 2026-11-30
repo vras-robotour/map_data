@@ -44,7 +44,7 @@ query bounding box `[min_lat, min_long, max_lat, max_long]`.
 - total footway distance
 - covered area
 - UTM zone
-- the number of freehand annotations in the annotation store (`<stem>.annotations.json`)
+- the number of drawn annotations in the annotation store (`<stem>.annotations.json`)
 
 Way edits are not counted, and the statistics are for the unedited map. Like `create_mapdata`
 and `map_data_plan`, it takes a path or a name in `data/` (then `demo/`).
@@ -69,7 +69,7 @@ Roads:       12
 Footways:    47
 Barriers:    83
 Total Footway Distance: 4823.6 m
-Annotations: 3 (manual edits)
+Annotations: 3 (drawn annotations)
 ========================================
 ```
 

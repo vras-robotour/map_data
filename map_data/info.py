@@ -158,7 +158,7 @@ def get_stats(path: str) -> None:
             logger.warning("Could not read annotations sidecar %s: %s", ann_path, e)
         else:
             anns = ann_data.get("annotations", []) if isinstance(ann_data, dict) else []
-            print(f"Annotations: {len(anns)} (manual edits)")
+            print(f"Annotations: {len(anns)} (drawn annotations)")
 
     print("=" * 40)
 
