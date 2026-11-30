@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [4.2.0] — 2026-11-30
+
+Existing `.mapdata` files and annotation stores keep loading. Exports now give split segments negative way ids with a `split_of` tag; exports made earlier keep their `"<id>:<index>"` ids and are not editable after upload until re-exported from the source map. Routes do not change. Rebuild the colcon workspace.
 
 ### Changed
 
