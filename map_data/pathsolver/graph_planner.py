@@ -537,6 +537,9 @@ class GraphPlanner:
 
         Parameters
         ----------
+        path_utm : np.ndarray
+            ``(N, 2)`` UTM waypoints (easting, northing) to route through in order;
+            extra columns are ignored.
         keep_start : bool
             Prepend the first waypoint verbatim, for planning from the robot's
             own pose. Only the first: a middle waypoint would become a spur.
