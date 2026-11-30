@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 _DEFAULTS = load_config("planner_defaults.yaml")
 OBSTACLE_RADIUS = _DEFAULTS.get("obstacle_radius", 2.0)
-BUFFER_WIDTHS = _DEFAULTS.get("buffer_widths", {"road": 7, "footway": 3, "barrier": 2})
+BUFFER_WIDTHS = {"road": 7, "footway": 3, "barrier": 2, **_DEFAULTS.get("buffer_widths", {})}
 CLASSIFYING_TAGS = frozenset({"highway", "barrier", "building", "natural", "landuse", "waterway"})
 LINEAR_BARRIER_TAGS = frozenset({"barrier", "natural"})
 LINEAR_BARRIER_VALUES = frozenset(

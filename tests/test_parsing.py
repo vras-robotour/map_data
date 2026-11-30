@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import logging
 
@@ -9,6 +10,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon
 
 from map_data.map_data import MapData
+from map_data.utils import parsing
 from map_data.utils.parsing import (
     BUFFER_WIDTHS,
     combine_ways,
@@ -245,6 +247,20 @@ def test_separate_ways_fills_missing_buffer_widths_from_config(monkeypatch):
     (full,) = separate_ways(_ways_from_json(_FOOTWAY_JSON), {}, {}, {}, {"footway": 4.0})[1]
 
     assert partial.line.area == pytest.approx(full.line.area)
+
+
+def test_a_partial_buffer_widths_config_keeps_the_other_defaults(monkeypatch):
+    """A planner_defaults.yaml naming only some widths must not break every parse."""
+    monkeypatch.setattr(
+        "map_data.utils.config.load_config", lambda _name: {"buffer_widths": {"road": 6.0}}
+    )
+    spec = importlib.util.spec_from_file_location("partial_parsing", parsing.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.BUFFER_WIDTHS == {"road": 6.0, "footway": 3, "barrier": 2}
+    (footway,) = module.separate_ways(_ways_from_json(_FOOTWAY_JSON), {}, {}, {})[1]
+    assert footway.line.area > 0
 
 
 # ── parse_osm_nodes ───────────────────────────────────────────────────────────
