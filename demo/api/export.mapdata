@@ -427,7 +427,7 @@
       "in_out": ""
     },
     {
-      "id": "226910661:0",
+      "id": -1,
       "is_area": true,
       "nodes": [
         951645313,
@@ -445,6 +445,7 @@
         2356357110
       ],
       "tags": {
+        "split_of": "226910661",
         "highway": "footway",
         "surface": "sand"
       },
@@ -1389,7 +1390,7 @@
   ],
   "barriers": [
     {
-      "id": "81924208:1",
+      "id": -2,
       "is_area": true,
       "nodes": [
         -1,
@@ -1411,6 +1412,7 @@
         952897404
       ],
       "tags": {
+        "split_of": "81924208",
         "dibavod:id": "409242000100",
         "name": "Buchlovick\u00fd potok",
         "source": "dibavod",

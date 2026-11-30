@@ -198,27 +198,6 @@ async function initApp() {
         });
     });
 
-    document.querySelectorAll('.layer-row:not(summary)').forEach(row => {
-        row.addEventListener('click', e => {
-            if (e.target.tagName === 'INPUT') return;
-            const cb = row.querySelector('input[type="checkbox"]');
-            if (cb) {
-                cb.checked = !cb.checked;
-                cb.dispatchEvent(new Event('change'));
-            }
-        });
-        row.addEventListener('keydown', e => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                const cb = row.querySelector('input[type="checkbox"]');
-                if (cb) {
-                    cb.checked = !cb.checked;
-                    cb.dispatchEvent(new Event('change'));
-                }
-            }
-        });
-    });
-
     map.on('click', () => {
         if (currentMode === 'view') {
             deselectCurrent();
@@ -383,6 +362,9 @@ async function initApp() {
                     sel.appendChild(new Option(f, f));
                 }
             });
+            if (!data.mapdata.length && !STATIC_BASE) {
+                setStatus('No .mapdata files — use FETCH or GPX to create one', 'text-warning');
+            }
         }
     } catch (err) {
         setStatus(`Failed to fetch file list: ${err.message}`, 'text-danger');
@@ -425,7 +407,7 @@ async function initStaticDemo() {
     if (demoFile) {
         await selectAndLoad(demoFile);
     }
-    setStatus('Read-only demo — run map_data_viewer locally for editing & planning', 'text-info');
+    setStatus('Read-only demo', 'text-info', 'Read-only demo — run map_data_viewer locally for editing & planning');
 }
 
 initApp();

@@ -33,7 +33,7 @@ function _loadAnnotationVertices(layer) {
         const [m, vHit] = makeHandle(
             [v.lat, v.lng],
             { radius: 5, color: '#fff', weight: 2, fillColor: '#f0a500', fillOpacity: 0.9 },
-            12, 'grab', e => _onAnnVertexDragDown(e, i),
+            12, 'grab', e => _startAnnDrag(e, 'vertex', i),
         );
         annVertexLayer.addLayer(m);
         annVertexLayer.addLayer(vHit);
@@ -49,7 +49,7 @@ function _loadAnnotationVertices(layer) {
         const [mp, mpHit] = makeHandle(
             [midLat, midLng],
             { radius: 4, color: '#4af', weight: 1.5, fillColor: '#4af', fillOpacity: 0.7 },
-            10, 'crosshair', e => _onAnnMidpointDragDown(e, i),
+            10, 'crosshair', e => _startAnnDrag(e, 'midpoint', i),
         );
         annVertexLayer.addLayer(mp);
         annVertexLayer.addLayer(mpHit);
@@ -99,9 +99,6 @@ function _startAnnDrag(e, type, i) {
     map.on('mousemove', _onAnnDragMove);
     map.on('mouseup', _onAnnDragUp);
 }
-
-function _onAnnVertexDragDown(e, i) { _startAnnDrag(e, 'vertex', i); }
-function _onAnnMidpointDragDown(e, i) { _startAnnDrag(e, 'midpoint', i); }
 
 function _onAnnDragMove(e) {
     if (!annDrag.active) return;
@@ -326,9 +323,7 @@ function _startOsmDrag(e, type, idx) {
     map.on('mouseup', _onOsmDragUp);
 }
 
-function _onOsmNodeDragDown(e, nodeIndex) { _startOsmDrag(e, 'node', nodeIndex); }
 function _onOsmWayDragDown(e) { _startOsmDrag(e, 'way'); }
-function _onMidpointDragDown(e, segmentIndex) { _startOsmDrag(e, 'midpoint', segmentIndex); }
 
 function _onOsmDragMove(e) {
     if (!osmDrag.active) return;

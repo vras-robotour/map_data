@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Map Data Viewer</title>
   <meta name="description" content="View, annotate and plan routes on OSM-derived .mapdata files.">
-  <meta name="theme-color" content="#0f1524">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1524'/%3E%3Cpath d='M6 22 13 9l6 9 3-4 4 8z' fill='none' stroke='%235b8def' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#11111b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2311111b'/%3E%3Cpath d='M6 22 13 9l6 9 3-4 4 8z' fill='none' stroke='%2389b4fa' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
@@ -20,7 +20,7 @@
 <div id="app">
 
   <!-- Top bar -->
-  <header id="topbar" class="d-flex align-items-center gap-2 flex-nowrap overflow-hidden">
+  <header id="topbar" class="d-flex align-items-center gap-2 flex-wrap">
     <span class="brand me-2">Map Data Viewer</span>
 
     <select id="file-select" class="form-select form-select-sm bg-dark text-light border-secondary" aria-label="Select .mapdata file">
@@ -72,14 +72,14 @@
 
     <div class="vr mx-1"></div>
 
-    <button id="export-btn" class="btn btn-warning btn-sm" disabled>Export</button>
+    <button id="export-btn" class="btn btn-outline-warning btn-sm" disabled>Export</button>
     <button id="export-geojson-btn" class="btn btn-outline-warning btn-sm" disabled title="Export as GeoJSON (for QGIS / geojson.io)">GeoJSON</button>
 
     <div class="vr mx-2"></div>
 
     <div class="btn-group btn-group-sm me-2">
-      <button class="btn btn-outline-info app-mode-btn active" data-app-mode="viewer" title="Map data viewer and editor">VIEWER</button>
-      <button class="btn btn-outline-info app-mode-btn" data-app-mode="planner" disabled title="Planning is available only for a loaded, valid .mapdata file">PLANNER</button>
+      <button class="btn btn-outline-light app-mode-btn active" data-app-mode="viewer" title="Map data viewer and editor">VIEWER</button>
+      <button class="btn btn-outline-light app-mode-btn" data-app-mode="planner" disabled title="Planning is available only for a loaded, valid .mapdata file">PLANNER</button>
       
     </div>
 
@@ -106,7 +106,7 @@
         <details>
           <summary class="layer-row">
             <input type="checkbox" class="st-check" data-layer="road" checked aria-label="Roads" onclick="event.stopPropagation()">
-            <div class="layer-swatch" style="background:#333; border:1px solid #555;"></div>
+            <div class="layer-swatch" style="background:#333; border:1px solid #9399b2;"></div>
             <span>Roads</span>
             <span class="subtype-btn"></span>
           </summary>
@@ -135,25 +135,25 @@
         
 
         <!-- Crossroads -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="crossroad" checked aria-label="Crossroads">
           <div class="layer-swatch" style="background:#9333ea; border:1px solid #7e22ce; border-radius:50%;"></div>
           <span>Crossroads</span>
-        </div>
+        </label>
 
         <!-- Annotation -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="annotation" checked aria-label="Annotations">
           <div class="layer-swatch" style="background:#ff8c00; border:1px solid #cc5500;"></div>
           <span>Annotations</span>
-        </div>
+        </label>
 
         <!-- Waypoints -->
-        <div class="layer-row" role="button" tabindex="0">
+        <label class="layer-row">
           <input type="checkbox" class="st-check" data-layer="waypoint" aria-label="Waypoints">
           <div class="layer-swatch" style="background:#50C2F6; border:1px solid #000;"></div>
           <span>Waypoints</span>
-        </div>
+        </label>
 
         
       </div>
@@ -213,6 +213,7 @@
           <button class="btn btn-primary btn-sm mt-2" id="replan-btn">
             Replan Path
           </button>
+          <div id="replan-error" class="text-danger" style="font-size: 0.75rem;" hidden></div>
           <button class="btn btn-sm btn-outline-light" id="planner-qr-btn" disabled
                   title="QR code of the last waypoint (the goal), as the robot's qr_goal node reads it">
             QR goal
@@ -221,7 +222,7 @@
 
         <div class="planner-options mt-3 pt-3 border-top border-secondary">
           <div class="planner-section mb-3">
-            <div class="panel-title mb-2" style="font-size:0.6rem;">PLANNING MODE</div>
+            <div class="panel-title mb-2">PLANNING MODE</div>
             <div class="d-flex flex-column gap-2">
               <div class="form-check">
                 <input class="form-check-input bg-dark border-secondary" type="radio" name="plan-mode" id="mode-all-terrain" value="rrt" checked>
@@ -238,7 +239,7 @@
             </div>
           </div>
 
-          <div class="panel-title mb-2 mt-3" style="font-size:0.6rem;">ROUTING OPTIONS</div>
+          <div class="panel-title mb-2 mt-3">ROUTING OPTIONS</div>
           <div class="form-check mb-1">
             <input class="form-check-input bg-dark border-secondary" type="checkbox" id="plan-footways" checked>
             <label class="form-check-label text-secondary" for="plan-footways" style="font-size: 0.75rem;">Plan on Footways</label>
@@ -248,7 +249,7 @@
             <label class="form-check-label text-secondary" for="plan-roads" style="font-size: 0.75rem;">Plan on Roads</label>
           </div>
 
-          <div class="panel-title mb-2 mt-3" style="font-size:0.6rem;">PLANNER PARAMETERS</div>
+          <div class="panel-title mb-2 mt-3">PLANNER PARAMETERS</div>
 
           <div class="mb-2">
             <label class="text-secondary d-block mb-1" for="planner-cell-size" style="font-size: 0.7rem;">Cell Size (m)</label>
@@ -280,6 +281,9 @@
           <div class="form-check">
             <input class="form-check-input bg-dark border-secondary" type="checkbox" id="planner-show-grid">
             <label class="form-check-label text-secondary" for="planner-show-grid" style="font-size: 0.75rem;">Show Cost Grid</label>
+            <div class="cost-legend" title="Path cell cost, low to high; black = obstacle, grey = off path">
+              <span>low</span><span class="cost-legend-bar" aria-hidden="true"></span><span>high</span>
+            </div>
           </div>
           <button class="btn btn-sm btn-outline-secondary mt-2 w-100" id="planner-costs-btn" style="font-size: 0.7rem;">
             Highway Costs
@@ -302,11 +306,11 @@
       <!-- Tracker panel (initially hidden) -->
       <div id="tracker-sidebar-panel" class="panel" style="flex: 1; display:none; flex-direction: column;">
         <div class="panel-title">ROBOT STATUS</div>
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <div class="d-flex gap-1">
-            <button id="tracker-center-robot" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 0.7rem;">Center Robot</button>
-            <button id="tracker-clear-trail" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.7rem;" title="Forget the trail recorded so far">Clear Trail</button>
-            <button id="tracker-topics-btn" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.7rem;" title="Change the topics the tracker subscribes to">Topics…</button>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div class="d-flex flex-wrap gap-1">
+            <button id="tracker-center-robot" class="btn btn-sm btn-outline-info py-0 px-2 text-nowrap" style="font-size: 0.7rem;">Center Robot</button>
+            <button id="tracker-clear-trail" class="btn btn-sm btn-outline-secondary py-0 px-2 text-nowrap" style="font-size: 0.7rem;" title="Forget the trail recorded so far">Clear Trail</button>
+            <button id="tracker-topics-btn" class="btn btn-sm btn-outline-secondary py-0 px-2 text-nowrap" style="font-size: 0.7rem;" title="Change the topics the tracker subscribes to">Topics…</button>
           </div>
           <div class="form-check mb-0">
             <input class="form-check-input bg-dark border-secondary" type="checkbox" id="tracker-follow-robot">
@@ -352,7 +356,7 @@
             </div>
           </div>
           <div id="tsi-section-navigation" class="mb-3">
-            <div class="panel-title mb-1" style="font-size:0.6rem;">NAVIGATION</div>
+            <div class="panel-title mb-1">NAVIGATION</div>
             <div class="small">
               <div id="tsi-row-nav-state">State: <span id="tsi-nav-state" class="text-info">IDLE</span></div>
               <div id="tsi-row-follower">Follower: <span id="tsi-follower-state" class="text-info">—</span></div>
@@ -363,7 +367,7 @@
             </div>
           </div>
           <div class="mb-3">
-            <div class="panel-title mb-1" style="font-size:0.6rem;">MAP LEGEND</div>
+            <div class="panel-title mb-1">MAP LEGEND</div>
             <div class="small" style="line-height:1.5">
               <div id="tsi-leg-robot">Robot (heading arrow, greyed = stale fix)</div>
               <div id="tsi-leg-trail">Robot trail</div>
@@ -374,7 +378,7 @@
               <div id="tsi-leg-goal">Current goal</div>
               <div id="tsi-leg-intersections">OSM intersections</div>
               <div id="tsi-leg-active">Active intersection: enter radius
-                &nbsp;<span id="tsi-leg-active-exit-icon"></span> exit radius</div>
+                <span class="text-nowrap"><span id="tsi-leg-active-exit-icon"></span> exit radius</span></div>
             </div>
           </div>
           <div id="tsi-speech-box" class="mt-3 p-2 bg-dark border border-secondary rounded" hidden>
@@ -435,11 +439,11 @@
 
 
 <!-- Robotour goal QR code: shown full screen (white) so a laptop/tablet can be held to the robot camera -->
-<div class="modal fade" id="qr-modal" tabindex="-1">
+<div class="modal fade" id="qr-modal" tabindex="-1" aria-labelledby="qr-modal-title">
   <div class="modal-dialog modal-fullscreen">
     <div class="modal-content bg-white text-dark">
       <div class="modal-header py-2">
-        <h6 class="modal-title">Goal QR code <code id="qr-modal-text" class="ms-2"></code></h6>
+        <h6 class="modal-title" id="qr-modal-title">Goal QR code <code id="qr-modal-text" class="ms-2"></code></h6>
         <div class="ms-auto d-flex gap-2 align-items-center">
           <label class="small mb-0">Size <input type="range" id="qr-modal-size" min="20" max="100" value="70" style="width:120px;vertical-align:middle;"></label>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="qr-modal-copy">Copy geo text</button>
@@ -458,11 +462,12 @@
 </div>
 
 <!-- Fetch Area Modal -->
-<div class="modal fade" id="fetch-area-modal" tabindex="-1">
+
+<div class="modal fade" id="fetch-area-modal" tabindex="-1" aria-labelledby="fetch-area-modal-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Fetch OSM Area</h6>
+        <h6 class="modal-title" id="fetch-area-modal-title">Fetch OSM Area</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
@@ -483,29 +488,29 @@
     <div class="mt-2 d-flex flex-column gap-2">
       <div>
         <label class="form-label text-secondary mb-1" for="fetch-grid-margin" style="font-size:0.68rem;">Grid Margin (m)</label>
-        <input id="fetch-grid-margin" type="number" value="150" step="10" min="10"
+        <input id="fetch-grid-margin" type="number" step="10" min="10"
                class="form-control form-control-sm bg-dark text-light border-secondary">
       </div>
       <div>
         <label class="form-label text-secondary mb-1" for="fetch-obstacle-radius" style="font-size:0.68rem;">Obstacle Radius (m)</label>
-        <input id="fetch-obstacle-radius" type="number" value="2.0" step="0.5" min="0.1"
+        <input id="fetch-obstacle-radius" type="number" step="0.5" min="0.1"
                class="form-control form-control-sm bg-dark text-light border-secondary">
       </div>
       <div class="form-text text-secondary" style="font-size:0.65rem; margin-top:-4px;">Buffer widths (m)</div>
       <div class="d-flex gap-2">
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="fetch-buf-road" style="font-size:0.65rem;">Road</label>
-          <input id="fetch-buf-road" type="number" value="7.0" step="0.5" min="0"
+          <input id="fetch-buf-road" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="fetch-buf-footway" style="font-size:0.65rem;">Footway</label>
-          <input id="fetch-buf-footway" type="number" value="3.0" step="0.5" min="0"
+          <input id="fetch-buf-footway" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="fetch-buf-barrier" style="font-size:0.65rem;">Barrier</label>
-          <input id="fetch-buf-barrier" type="number" value="2.0" step="0.5" min="0"
+          <input id="fetch-buf-barrier" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
       </div>
@@ -523,11 +528,12 @@
 </div>
 
 <!-- GPX Upload Modal -->
-<div class="modal fade" id="gpx-upload-modal" tabindex="-1">
+
+<div class="modal fade" id="gpx-upload-modal" tabindex="-1" aria-labelledby="gpx-upload-modal-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Create Map from GPX</h6>
+        <h6 class="modal-title" id="gpx-upload-modal-title">Create Map from GPX</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
@@ -548,29 +554,29 @@
     <div class="mt-2 d-flex flex-column gap-2">
       <div>
         <label class="form-label text-secondary mb-1" for="gpx-grid-margin" style="font-size:0.68rem;">Grid Margin (m)</label>
-        <input id="gpx-grid-margin" type="number" value="150" step="10" min="10"
+        <input id="gpx-grid-margin" type="number" step="10" min="10"
                class="form-control form-control-sm bg-dark text-light border-secondary">
       </div>
       <div>
         <label class="form-label text-secondary mb-1" for="gpx-obstacle-radius" style="font-size:0.68rem;">Obstacle Radius (m)</label>
-        <input id="gpx-obstacle-radius" type="number" value="2.0" step="0.5" min="0.1"
+        <input id="gpx-obstacle-radius" type="number" step="0.5" min="0.1"
                class="form-control form-control-sm bg-dark text-light border-secondary">
       </div>
       <div class="form-text text-secondary" style="font-size:0.65rem; margin-top:-4px;">Buffer widths (m)</div>
       <div class="d-flex gap-2">
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="gpx-buf-road" style="font-size:0.65rem;">Road</label>
-          <input id="gpx-buf-road" type="number" value="7.0" step="0.5" min="0"
+          <input id="gpx-buf-road" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="gpx-buf-footway" style="font-size:0.65rem;">Footway</label>
-          <input id="gpx-buf-footway" type="number" value="3.0" step="0.5" min="0"
+          <input id="gpx-buf-footway" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
         <div class="flex-fill">
           <label class="form-label text-secondary mb-0" for="gpx-buf-barrier" style="font-size:0.65rem;">Barrier</label>
-          <input id="gpx-buf-barrier" type="number" value="2.0" step="0.5" min="0"
+          <input id="gpx-buf-barrier" type="number" step="0.5" min="0.1"
                  class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
       </div>
@@ -588,22 +594,23 @@
 </div>
 
 <!-- Highway Costs Modal -->
-<div class="modal fade" id="planner-costs-modal" tabindex="-1">
+
+<div class="modal fade" id="planner-costs-modal" tabindex="-1" aria-labelledby="planner-costs-modal-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Highway Costs</h6>
+        <h6 class="modal-title" id="planner-costs-modal-title">Highway Costs</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
       <div class="modal-body py-2" style="max-height:400px; overflow-y:auto;">
-        <div class="panel-title mb-2" style="font-size:0.6rem;">HIGHWAY TYPES</div>
+        <div class="panel-title mb-2">HIGHWAY TYPES</div>
         <p class="mb-2 text-secondary" style="font-size:0.7rem;">Set base traversal cost (0.0 = best, 1.0 = obstacle).</p>
         <div id="highway-costs-container" class="d-flex flex-column gap-2 mb-4">
           <!-- Dynamically populated -->
         </div>
 
-        <div class="panel-title mb-2" style="font-size:0.6rem;">SURFACE TYPES</div>
+        <div class="panel-title mb-2">SURFACE TYPES</div>
         <p class="mb-2 text-secondary" style="font-size:0.7rem;">Extra penalty based on surface material.</p>
         <div id="surface-costs-container" class="d-flex flex-column gap-2">
           <!-- Dynamically populated -->
@@ -620,21 +627,22 @@
 </div>
 
 <!-- Traversability Rules Modal -->
-<div class="modal fade" id="planner-rules-modal" tabindex="-1">
+
+<div class="modal fade" id="planner-rules-modal" tabindex="-1" aria-labelledby="planner-rules-modal-title">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Traversability Rules</h6>
+        <h6 class="modal-title" id="planner-rules-modal-title">Traversability Rules</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
       <div class="modal-body py-2">
         <p class="mb-2 text-secondary" style="font-size:0.7rem;">
-          First matching rule wins. <b>Apply</b> uses the rules for planning in this browser tab
-          (Paths only); <b>Save</b> also writes them to <code id="planner-rules-path"></code>
-          (ROS nodes pick it up after a restart).
+          First matching rule wins. <b>Apply</b> uses the rules for planning and the cost-grid overlay
+          in this browser tab; <b>Save</b> also writes them to <code id="planner-rules-path"></code>
+          (route_planner reads it on its next goal, osm_cloud after a restart).
         </p>
-        <textarea id="planner-rules-text" rows="22" spellcheck="false" aria-label="Traversability Rules"
+        <textarea id="planner-rules-text" rows="22" wrap="off" spellcheck="false" aria-label="Traversability Rules"
                   class="form-control bg-dark text-light border-secondary font-monospace" style="font-size:0.72rem;"></textarea>
         <div id="planner-rules-error" class="text-danger mt-2" style="font-size:0.72rem; white-space:pre-wrap;" hidden></div>
       </div>
@@ -650,11 +658,12 @@
 </div>
 
 <!-- Tracker Topics Modal -->
-<div class="modal fade" id="tracker-topics-modal" tabindex="-1">
+
+<div class="modal fade" id="tracker-topics-modal" tabindex="-1" aria-labelledby="tracker-topics-modal-title">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Tracker Topics</h6>
+        <h6 class="modal-title" id="tracker-topics-modal-title">Tracker Topics</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
@@ -684,11 +693,12 @@
 </div>
 
 <!-- Wormhole Share Modal -->
-<div class="modal fade" id="wormhole-modal" tabindex="-1">
+
+<div class="modal fade" id="wormhole-modal" tabindex="-1" aria-labelledby="wormhole-modal-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary text-center">
       <div class="modal-header border-secondary py-2">
-        <h6 class="modal-title">Share via Wormhole</h6>
+        <h6 class="modal-title" id="wormhole-modal-title">Share via Wormhole</h6>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
 
@@ -706,7 +716,8 @@
 </div>
 
 <!-- Annotation Detail Modal -->
-<div class="modal fade" id="ann-detail-modal" tabindex="-1">
+
+<div class="modal fade" id="ann-detail-modal" tabindex="-1" aria-labelledby="ann-detail-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">
@@ -770,7 +781,8 @@
 </div>
 
 <!-- Way properties edit modal -->
-<div class="modal fade" id="way-edit-modal" tabindex="-1">
+
+<div class="modal fade" id="way-edit-modal" tabindex="-1" aria-labelledby="way-edit-title">
   <div class="modal-dialog modal-sm modal-dialog-centered">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary py-2">

@@ -2,6 +2,26 @@
  * PlannerMode handles the path drawing and replanning logic.
  */
 
+// Plain words for the plan_route failure reasons (docs/planning.md).
+const PLAN_FAILURES = {
+    bad_parameter: 'A planner parameter is invalid',
+    start_blocked: 'The start is inside an obstacle',
+    goal_blocked: 'A goal is inside an obstacle',
+    cancelled: 'Planning was cancelled',
+    busy: 'Another plan is still running, try again',
+    start_outside_map: 'Start is outside the loaded map',
+    goal_outside_map: 'Goal is outside the loaded map',
+    snap_too_far: 'A waypoint is too far from any allowed way',
+    unreachable: 'The waypoints are not connected by allowed ways',
+    no_path: 'No collision-free path between the waypoints',
+    grid_too_large: 'The planning area is too large',
+    route_too_long: 'The route is too long',
+    too_few_points: 'At least 2 points required',
+    file_not_found: 'The map file was not found',
+    internal_error: 'Planner error, see the server log',
+    no_fix: 'No recent robot position',
+};
+
 class PlannerMode {
     constructor() {
         this.points = []; // [{lat, lon, marker}]
@@ -50,7 +70,7 @@ class PlannerMode {
             // Seed the planner fields with the defaults the server provides
             if (data.cell_size != null) document.getElementById('planner-cell-size').value = data.cell_size;
             if (data.inflate_obstacles != null) document.getElementById('planner-inflate').value = data.inflate_obstacles;
-            if (data.grid_cost_weight) document.getElementById('planner-grid-cost-weight').value = data.grid_cost_weight;
+            if (data.grid_cost_weight != null) document.getElementById('planner-grid-cost-weight').value = data.grid_cost_weight;
             if (data.simplify_path !== undefined) document.getElementById('planner-simplify').checked = data.simplify_path;
             if (data.smooth_path !== undefined) document.getElementById('planner-smooth').checked = data.smooth_path;
             // The toggles start from the route_planner node's parameters when the viewer reaches it
@@ -58,7 +78,7 @@ class PlannerMode {
                 data.source === 'route_planner' ? `defaults from ${data.node}` : '';
 
             // Populate advanced fields in all fetch/GPX modals with defaults
-            // (a missing default keeps the field's value from the `advanced` macro)
+            // (a missing default leaves the field empty, so the server uses its own)
             const advanced = {
                 'grid-margin': data.grid_margin,
                 'obstacle-radius': data.obstacle_radius,
@@ -324,9 +344,11 @@ class PlannerMode {
     _createCostInputRow(label, value, className) {
         const div = document.createElement('div');
         div.className = 'd-flex align-items-center gap-2';
+        const id = escHtml(`${className}-${label}`);
         div.innerHTML = `
-            <span class="text-secondary" style="font-size:0.75rem; width:80px; overflow:hidden; text-overflow:ellipsis;">${escHtml(label)}</span>
-            <input type="number" class="form-control form-control-sm bg-dark text-light border-secondary ${escHtml(className)}" 
+            <label for="${id}" class="text-secondary text-truncate flex-shrink-0" title="${escHtml(label)}"
+                   style="font-size:0.75rem; width:120px;">${escHtml(label)}</label>
+            <input type="number" id="${id}" class="form-control form-control-sm bg-dark text-light border-secondary ${escHtml(className)}"
                           data-type="${escHtml(label)}" value="${escHtml(String(value))}" step="0.05" min="0" max="1" style="font-size:0.7rem; height:24px;">
         `;
         return div;
@@ -473,13 +495,15 @@ class PlannerMode {
         this.points.forEach((p, i) => {
             const isStart = i === 0;
             const isEnd = i === this.points.length - 1;
-            const color = isStart ? '#2ecc71' : (isEnd ? '#e74c3c' : '#3498db');
+            // Okabe-Ito blue start / orange goal plus an S/G letter, so they don't rely on hue
+            const color = isStart ? '#0072b2' : (isEnd ? '#e69f00' : '#fff');
+            const isEndpoint = isStart || isEnd;
 
             const marker = L.circleMarker([p.lat, p.lon], {
-                radius: 6,
+                radius: isEndpoint ? 9 : 3,
                 fillColor: color,
-                color: '#fff',
-                weight: 2,
+                color: isEndpoint ? '#fff' : '#0d6efd',
+                weight: isEndpoint ? 2 : 1.5,
                 fillOpacity: 1,
                 draggable: true,
                 bubblingMouseEvents: false
@@ -513,7 +537,13 @@ class PlannerMode {
             marker.on('contextmenu', onWpContext);
             wpHit.on('contextmenu', onWpContext);
 
-            if (isStart && this.startAtRobot) marker.bindTooltip('Robot (start)');
+            if (isStart && this.startAtRobot) {
+                marker.bindTooltip('Robot (start)', { permanent: true, direction: 'right', offset: [8, 0] });
+            } else if (isEndpoint) {
+                marker.bindTooltip(isStart ? 'S' : 'G', {
+                    permanent: true, direction: 'center', className: isStart ? 'wp-label' : 'wp-label wp-goal',
+                });
+            }
             this.markerLayer.addLayer(marker);
             p.marker = marker;
             p.hit = wpHit;
@@ -592,6 +622,7 @@ class PlannerMode {
     }
 
     updateUI() {
+        showError('replan-error', '');
         const countEl = document.getElementById('point-count');
         if (this.points.length === 0) {
             countEl.textContent = 'Click map to start drawing a path';
@@ -756,14 +787,15 @@ class PlannerMode {
         this.currentReplanId = 'replan-' + Date.now();
         this.updateProcessingUI(true);
         setStatus('Replanning path...', 'text-warning');
+        showError('replan-error', ''); // a new attempt drops the last failure
 
         const allowedWays = this._allowedWays();
 
         const algorithm = document.querySelector('input[name="plan-mode"]:checked').value;
         const subAlgorithm = document.getElementById('sub-algorithm-select').value;
-        const cellSize = parseFloat(document.getElementById('planner-cell-size').value) || 0.25;
-        const inflate = parseFloat(document.getElementById('planner-inflate').value) || 0.25;
-        const gridCostWeight = parseFloat(document.getElementById('planner-grid-cost-weight').value) || 5.0;
+        const cellSize = readNumber('planner-cell-size');
+        const inflate = readNumber('planner-inflate');
+        const gridCostWeight = readNumber('planner-grid-cost-weight');
         const simplify = document.getElementById('planner-simplify').checked;
         const smooth = document.getElementById('planner-smooth').checked;
 
@@ -795,8 +827,7 @@ class PlannerMode {
                 if (data.status === 'cancelled') {
                     setStatus('Replanning cancelled', 'text-info');
                 } else {
-                    const reason = data.reason ? `: ${data.reason}` : ': path not found';
-                    setStatus(`Replanning failed${reason}`, 'text-danger');
+                    this._planFailed(PLAN_FAILURES[data.reason] ?? `Path not found (${data.reason})`);
                 }
             } else if (data.retrieveNum === -1) {
                 setStatus('Path is already optimal', 'text-success');
@@ -812,7 +843,7 @@ class PlannerMode {
             if (err.name === 'AbortError') {
                 setStatus('Replanning cancelled', 'text-info');
             } else {
-                setStatus(`Error: ${err.message}`, 'text-danger');
+                this._planFailed(err.message);
             }
         } finally {
             this.isProcessing = false;
@@ -820,6 +851,11 @@ class PlannerMode {
             this.currentReplanId = null;
             this.updateProcessingUI(false);
         }
+    }
+
+    _planFailed(msg) {
+        setStatus(`Replanning failed: ${msg}`, 'text-danger');
+        showError('replan-error', msg); // cleared by the next edit (updateUI)
     }
 
     async cancelReplan() {
@@ -868,7 +904,7 @@ class PlannerMode {
         if (fmt === 'track') {
             const trkpts = this.points.map(p => `      <trkpt lat="${p.lat}" lon="${p.lon}"></trkpt>`).join('\n');
             return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MapDataPlanner">
+<gpx version="1.1" creator="MapData Planner">
     <trk>
         <trkseg>
 ${trkpts}
@@ -878,7 +914,7 @@ ${trkpts}
         }
         const pts = this.points.map(p => `  <wpt lat="${p.lat}" lon="${p.lon}"></wpt>`).join('\n');
         return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MapDataPlanner">
+<gpx version="1.1" creator="MapData Planner">
 ${pts}
 </gpx>`;
     }

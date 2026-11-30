@@ -3,11 +3,12 @@
 const OSM_NODE_STYLE = { radius: 5, color: '#fff', weight: 2, fillColor: '#f0a500', fillOpacity: 0.9 };
 const OSM_NODE_SELECTED_STYLE = { radius: 6, color: '#fff', weight: 2.5, fillColor: '#ff3300', fillOpacity: 1 };
 
-function setStatus(msg, cls = 'text-secondary') {
+function setStatus(msg, cls = 'text-secondary', title = msg) {
     const el = document.getElementById('status');
     if (!el) return;
     el.textContent = msg;
-    el.className = cls + ' ms-auto';
+    el.title = title; // the line is truncated on narrow screens
+    el.className = `${cls} ms-auto px-2`;
 }
 
 // ── App Mode Switching ───────────────────────────────────────────────────────
@@ -318,7 +319,7 @@ async function loadNodesForEditing(feature, layer) {
         const [marker, hit] = makeHandle(
             [node.lat, node.lon],
             OSM_NODE_STYLE,
-            12, 'grab', e => _onOsmNodeDragDown(e, i),
+            12, 'grab', e => _startOsmDrag(e, 'node', i),
         );
         nodeLayer.addLayer(marker);
         nodeLayer.addLayer(hit); // transparent larger hit target so small nodes are easier to grab
@@ -333,7 +334,7 @@ async function loadNodesForEditing(feature, layer) {
         const [mp, mpHit] = makeHandle(
             [mlat, mlon],
             { radius: 4, color: '#4af', weight: 1.5, fillColor: '#4af', fillOpacity: 0.7 },
-            10, 'crosshair', e => _onMidpointDragDown(e, i),
+            10, 'crosshair', e => _startOsmDrag(e, 'midpoint', i),
         );
         nodeLayer.addLayer(mp);
         nodeLayer.addLayer(mpHit);
