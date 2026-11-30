@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 import utm
 from conftest import STROMOVKA_FIXTURE
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, box, shape
 
 from map_data.map_data import MapData
 from map_data.pathsolver.replan import grid_defaults
@@ -1079,6 +1079,24 @@ def test_add_way_node_and_resolution_round_trip(app_client_with_file):
     added = next(n for n in nodes if n["id"] == new_id)
     assert added["lat"] == pytest.approx(50.00025)
     assert added["lon"] == pytest.approx(14.00025)
+
+
+def test_get_way_draws_an_added_node_of_a_buffered_way_with_a_move(footway_network_mapdata):
+    path, lat0, _ = footway_network_mapdata
+    client = create_app(data_dir=str(path.parent)).test_client()
+    url = f"?file={path.name}&way_id=1"
+    # Halfway along the first 100 m leg of way 1, a buffered polygon.
+    resp = client.post(
+        f"/api/way_node{url}", json={"after_node_id": 101, "lat": lat0, "lon": 14.0007}
+    )
+    assert resp.status_code == 200
+    end = _way_nodes(client, path.name, 1)[-1]
+    _move_node(client, path.name, 1, 103, end["lat"] + 1e-5, end["lon"])
+
+    got = shape(client.get(f"/api/ways/1?file={path.name}").get_json()["geometry"])
+    [merged] = _way_features(client, path.name, 1)  # the map load places the added node right
+    want = shape(merged["geometry"])
+    assert got.symmetric_difference(want).area < 0.01 * want.area
 
 
 # ── cost grid ────────────────────────────────────────────────────────────────

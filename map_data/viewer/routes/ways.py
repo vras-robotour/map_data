@@ -125,13 +125,15 @@ def _resolve_way(
     effective_nc = nodes_cache
     if way is not None:
         pos_overrides = get_node_position_overrides(store, search_id)
+        # With the added nodes: a buffered way has no centerline vertex to place them by.
+        effective_nc = edited_nodes_cache(store, nodes_cache, search_id)
 
         def _apply_overrides(w: Any) -> Any:
             if not pos_overrides:
                 return w
             return (
                 apply_node_position_overrides(
-                    w, pos_overrides, zn, zl, nodes_cache, category=category
+                    w, pos_overrides, zn, zl, effective_nc, category=category
                 )
                 or w
             )
@@ -140,8 +142,6 @@ def _resolve_way(
             way = _apply_overrides(apply_added_nodes(way, store, zn, zl))
         else:
             way = apply_added_nodes(_apply_overrides(way), store, zn, zl)
-
-        effective_nc = edited_nodes_cache(store, nodes_cache, search_id)
 
     return _ResolvedWay(way=way, category=category, effective_nodes_cache=effective_nc)
 
