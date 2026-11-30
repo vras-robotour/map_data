@@ -9,8 +9,8 @@
 | Keys | Read by | When |
 |---|---|---|
 | `highway_costs`, `surface_costs`, `path_cost_cap` | `load_cost_tables()` for `ReplanPath` and `GraphPlanner` | every planner construction |
-| `default_off_path_cost`, `rrt` | `ReplanPath` | every construction |
-| `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`, `max_path_dist`, `grid_cost_weight` | `grid_defaults()` in `map_data/pathsolver/replan.py` | every call |
+| `rrt` | `ReplanPath` | every construction |
+| `cell_size`, `inflate_obstacles`, `simplify_path`, `smooth_path`, `max_path_dist`, `default_off_path_cost`, `grid_cost_weight` | `grid_defaults()` in `map_data/pathsolver/replan.py` | every call |
 | `grid_margin` | `MapData` (`GRID_MARGIN`) | import |
 | `obstacle_radius`, `buffer_widths` | `map_data/utils/parsing.py` | import |
 | everything | viewer `GET /api/planner_defaults` | every request |

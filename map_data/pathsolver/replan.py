@@ -38,6 +38,7 @@ GRID_DEFAULTS: dict[str, Any] = {
     "simplify_path": True,
     "smooth_path": False,
     "max_path_dist": 2.0,
+    "default_off_path_cost": 0.9,
     "grid_cost_weight": GRID_COST_WEIGHT,
 }
 
@@ -169,7 +170,7 @@ class ReplanPath:
             highway_costs,
             surface_costs,
         )
-        self.default_off_path_cost = float(defaults.get("default_off_path_cost", 0.9))
+        self.default_off_path_cost = float(grid["default_off_path_cost"])
 
         # Informed sampling and post-goal improvement default on here (off in RRTStar).
         rrt_defaults = defaults.get("rrt", {})

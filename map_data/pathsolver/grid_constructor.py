@@ -38,8 +38,8 @@ class PathGrid:
         cell_size: float,
         highway_costs: dict[str, float],
         surface_costs: dict[str, float],
-        default_off_path_cost: float = 0.9,
-        path_cost_cap: float = 0.85,
+        default_off_path_cost: float,
+        path_cost_cap: float,
     ) -> None:
         """
         Create an unfilled grid; `fill` computes the costs.
@@ -76,7 +76,8 @@ class PathGrid:
         map_data: "MapData",
         obstacles: list[sh.geometry.base.BaseGeometry],
         highway_types: list[str] | None = None,
-        max_path_dist: float = 2.0,
+        *,
+        max_path_dist: float,
         traversability: "TraversabilityRules | None" = None,
     ) -> list[sh.geometry.base.BaseGeometry]:
         """

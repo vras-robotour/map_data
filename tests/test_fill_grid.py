@@ -178,6 +178,16 @@ def test_fill_grid_no_zero_cost_cells_off_path():
     assert off_path_cells > 0
 
 
+def test_off_path_cost_falls_back_to_grid_defaults(monkeypatch):
+    """Without the key in planner_defaults.yaml the cost comes from GRID_DEFAULTS."""
+    from map_data.pathsolver.replan import GRID_DEFAULTS
+
+    monkeypatch.setattr("map_data.pathsolver.replan.load_config", lambda _name: {})
+    rp = ReplanPath([], **_make_args((_E0, _N0), (_E0 + 20, _N0 + 20)))
+
+    assert rp.path_grid.default_off_path_cost == GRID_DEFAULTS["default_off_path_cost"]
+
+
 # ── cells are sampled at their centers, not the lower-left corner ───────────
 
 
@@ -190,6 +200,8 @@ def _make_path_grid(cell_size=1.0, low=(0.0, 0.0), high=(10.0, 10.0)):
         cell_size=cell_size,
         highway_costs={},
         surface_costs={},
+        default_off_path_cost=0.9,
+        path_cost_cap=0.85,
     )
 
 
@@ -199,7 +211,7 @@ def test_fill_samples_cell_centers_and_keeps_no_flat_grid():
     pg = _make_path_grid()
     assert pg.grid_2d_cache is None
     md = SimpleNamespace(get_points=lambda: {}, footways_list=[], roads_list=[])
-    pg.fill(md, [geom.box(0.1, 0.1, 0.9, 0.9)])
+    pg.fill(md, [geom.box(0.1, 0.1, 0.9, 0.9)], max_path_dist=2.0)
     # Obstacle in cell (x=0, y=0) only: the cell centre (0.5, 0.5) is inside it
     assert pg.grid_2d_cache.shape == (10, 10)
     assert np.isinf(pg.grid_2d_cache[0, 0])
