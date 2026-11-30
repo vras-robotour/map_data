@@ -67,6 +67,29 @@ def test_run_parse_with_mocked_overpass(tmp_path, mock_overpass_client):
     assert len(md.footways_list) >= 1
 
 
+@pytest.mark.parametrize("raw", [None, "not json"])
+def test_run_queries_survives_a_failed_overpass_query(mock_overpass_client, raw):
+    """A failed request (None) or an unparseable body leaves osm_data unset."""
+    mock_overpass_client.query_raw.return_value = raw
+    md = _make_md()
+
+    md.run_queries(use_cache=False)
+
+    assert md.osm_data is None
+
+
+def test_run_queries_requeries_past_an_invalid_cache(tmp_path, mock_overpass_client):
+    md = _make_md()
+    md.coords_file = str(tmp_path / "test.gpx")
+    md._save_osm_cache("not json")
+    mock_overpass_client.query_raw.return_value = None
+
+    md.run_queries(use_cache=True)
+
+    mock_overpass_client.query_raw.assert_called_once()
+    assert md.osm_data is None
+
+
 def test_gpx_parse_creates_waypoints(tmp_path):
     gpx_content = """<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
@@ -267,11 +290,13 @@ def test_mapdata_bbox_covers_all_utm_corners():
     assert md.max_long == pytest.approx(max(lon for _, lon in corners), abs=1e-8)
 
 
-def test_mapdata_zone_check_ignores_band_letters():
+def test_mapdata_zone_check_ignores_band_letters(caplog):
     e, n, zn, _ = utm.from_latlon(_LAT, _LON)
     md = MapData([np.array([[e, n]]), int(zn), "X"], coords_type="array")
 
     md._check_utm_zone_boundary()
+
+    assert "multiple UTM zones" not in caplog.text
 
 
 def test_mapdata_zone_check_ignores_a_latitude_band_boundary(caplog):
