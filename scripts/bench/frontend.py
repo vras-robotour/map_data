@@ -38,9 +38,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "map_data" / "viewer" / "static"
 CACHE = Path(os.environ.get("MAPDATA_BENCH_CACHE", Path.home() / ".cache" / "map_data_bench"))
-DEFAULT_SRC = Path("/home/vlkjan6/Documents/mapdata_ws/src/map_data/data")
+DEFAULT_SRC = ROOT / "data"
 PNG_1PX = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
     "0000000d49444154789c6360f8ffff3f0005fe02fea7d6050d0000000049454e44ae426082"
