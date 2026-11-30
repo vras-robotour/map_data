@@ -12,6 +12,8 @@ browser, using the same algorithms as the `map_data_plan` [CLI tool](planning.md
 3. Select a planning mode and configure parameters in the sidebar.
 4. Click **Replan Path** to compute the path between the placed waypoints. Click it again
    while it is planning to cancel.
+    - If planning fails, the reason shows under the button in plain words (for example "Goal
+      is outside the loaded map"; see [failure reasons](planning.md#action-failure-reasons)).
     - A planned route replaces the waypoints. Use **Keep Endpoints** to go back to start and
       goal.
     - Right-click a waypoint to delete it or show its

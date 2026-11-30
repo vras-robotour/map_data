@@ -897,6 +897,30 @@ def run_flows(browser, base, mapname, patches) -> list[str]:
     )
     check("GPX creator", 'creator="MapData Planner"' in r.ev("plannerMode.generateGPX()"))
 
+    # a planning failure is spelled out next to Replan Path and in the (hoverable) status
+    r.ev("""(() => { plannerMode.clearAll(); const c = map.getCenter();
+      plannerMode.addPoint(c.lat, c.lng); plannerMode.addPoint(c.lat + 0.03, c.lng); })()""")
+    p.click("#mode-paths-only")
+    p.click("#replan-btn")
+    p.wait_for_function(
+        "window.__replanBodies.length > 1 && !plannerMode.isProcessing", timeout=60000
+    )
+    st = r.ev("""(() => { const s = document.getElementById('status'), e = document.getElementById('replan-error');
+      return {text: s.textContent, title: s.title, cls: s.className, err: e && !e.hidden ? e.textContent : ''}; })()""")
+    msg = "Goal is outside the loaded map"
+    check(
+        "replan failure in plain words",
+        msg in st["text"]
+        and st["title"] == st["text"]
+        and "px-2" in st["cls"]
+        and st["err"] == msg,
+    )
+    r.ev("plannerMode.addPoint(map.getCenter().lat, map.getCenter().lng)")
+    check(
+        "replan failure cleared by an edit",
+        r.ev("document.getElementById('replan-error')?.hidden === true"),
+    )
+
     check("no JS errors", not r.errors)
     for e in r.errors:
         print("   ", e)

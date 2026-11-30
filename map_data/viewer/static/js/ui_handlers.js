@@ -7,7 +7,8 @@ function setStatus(msg, cls = 'text-secondary') {
     const el = document.getElementById('status');
     if (!el) return;
     el.textContent = msg;
-    el.className = cls + ' ms-auto';
+    el.title = msg; // the line is truncated on narrow screens
+    el.className = `${cls} ms-auto px-2`;
 }
 
 // ── App Mode Switching ───────────────────────────────────────────────────────

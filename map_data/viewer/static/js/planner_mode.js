@@ -2,6 +2,26 @@
  * PlannerMode handles the path drawing and replanning logic.
  */
 
+// Plain words for the plan_route failure reasons (docs/planning.md).
+const PLAN_FAILURES = {
+    bad_parameter: 'A planner parameter is invalid',
+    start_blocked: 'The start is inside an obstacle',
+    goal_blocked: 'A goal is inside an obstacle',
+    cancelled: 'Planning was cancelled',
+    busy: 'Another plan is still running, try again',
+    start_outside_map: 'Start is outside the loaded map',
+    goal_outside_map: 'Goal is outside the loaded map',
+    snap_too_far: 'A waypoint is too far from any allowed way',
+    unreachable: 'The waypoints are not connected by allowed ways',
+    no_path: 'No collision-free path between the waypoints',
+    grid_too_large: 'The planning area is too large',
+    route_too_long: 'The route is too long',
+    too_few_points: 'At least 2 points required',
+    file_not_found: 'The map file was not found',
+    internal_error: 'Planner error, see the server log',
+    no_fix: 'No recent robot position',
+};
+
 class PlannerMode {
     constructor() {
         this.points = []; // [{lat, lon, marker}]
@@ -592,6 +612,7 @@ class PlannerMode {
     }
 
     updateUI() {
+        showError('replan-error', '');
         const countEl = document.getElementById('point-count');
         if (this.points.length === 0) {
             countEl.textContent = 'Click map to start drawing a path';
@@ -795,8 +816,7 @@ class PlannerMode {
                 if (data.status === 'cancelled') {
                     setStatus('Replanning cancelled', 'text-info');
                 } else {
-                    const reason = data.reason ? `: ${data.reason}` : ': path not found';
-                    setStatus(`Replanning failed${reason}`, 'text-danger');
+                    this._planFailed(PLAN_FAILURES[data.reason] ?? `Path not found (${data.reason})`);
                 }
             } else if (data.retrieveNum === -1) {
                 setStatus('Path is already optimal', 'text-success');
@@ -812,7 +832,7 @@ class PlannerMode {
             if (err.name === 'AbortError') {
                 setStatus('Replanning cancelled', 'text-info');
             } else {
-                setStatus(`Error: ${err.message}`, 'text-danger');
+                this._planFailed(err.message);
             }
         } finally {
             this.isProcessing = false;
@@ -820,6 +840,11 @@ class PlannerMode {
             this.currentReplanId = null;
             this.updateProcessingUI(false);
         }
+    }
+
+    _planFailed(msg) {
+        setStatus(`Replanning failed: ${msg}`, 'text-danger');
+        showError('replan-error', msg); // cleared by the next edit (updateUI)
     }
 
     async cancelReplan() {
