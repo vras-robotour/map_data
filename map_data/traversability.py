@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from map_data.utils.config import config_path
+from map_data.utils.config import config_path, load_yaml
 
 if TYPE_CHECKING:
     from map_data.utils.way import Way
@@ -183,7 +183,7 @@ class TraversabilityRules:
         """Read and validate a YAML rule file."""
         p = Path(path).expanduser()
         try:
-            data = yaml.safe_load(p.read_text())
+            data = load_yaml(p.read_text())
         except OSError as e:
             raise TraversabilityError(f"cannot read traversability rules {p}: {e}") from e
         except yaml.YAMLError as e:

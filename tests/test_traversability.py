@@ -10,7 +10,7 @@ from map_data.traversability import (
     load_traversability,
     resolve_traversability_path,
 )
-from map_data.utils.config import config_path
+from map_data.utils.config import config_path, load_config
 from map_data.utils.way import Way
 
 #: The installed share copy under a sourced ROS workspace, else the source tree's.
@@ -221,6 +221,20 @@ def test_malformed_package_default_is_an_error(tmp_path, monkeypatch):
 
     with pytest.raises(TraversabilityError, match="not valid YAML"):
         load_traversability()
+
+
+@pytest.mark.skipif(not yaml.__with_libyaml__, reason="PyYAML built without libyaml")
+def test_config_files_are_parsed_with_libyaml(monkeypatch):
+    """Every plan re-reads these; the pure-Python parser was most of a warm graph plan."""
+    loaders = []
+    real = yaml.load
+    monkeypatch.setattr(
+        yaml, "load", lambda stream, Loader: (loaders.append(Loader), real(stream, Loader))[1]
+    )
+    TraversabilityRules.from_file(DEFAULT_RULES_FILE)
+    assert load_config("planner_defaults.yaml")
+
+    assert loaders == [yaml.CSafeLoader, yaml.CSafeLoader]
 
 
 def test_load_traversability_passes_a_rule_set_through():

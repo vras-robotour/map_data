@@ -34,7 +34,7 @@ from map_data.traversability import (
     TraversabilityRules,
     load_traversability,
 )
-from map_data.utils.config import config_path, load_config
+from map_data.utils.config import config_path, load_config, load_yaml
 from map_data.utils.parsing import ways_to_shapely
 from map_data.utils.serialization import atomic_write_text
 from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES
@@ -135,7 +135,7 @@ def _request_rules(body: dict[str, Any]) -> TraversabilityRules:
             return load_traversability(_traversability_path())
         if not isinstance(text, str):
             abort(400, "traversability must be YAML text")
-        return TraversabilityRules.from_dict(yaml.safe_load(text), source="viewer")
+        return TraversabilityRules.from_dict(load_yaml(text), source="viewer")
     except (yaml.YAMLError, TraversabilityError) as e:
         abort(400, str(e))
 

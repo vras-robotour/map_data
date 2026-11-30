@@ -2,11 +2,19 @@
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import yaml
 
 logger = logging.getLogger(__name__)
+
+# libyaml's parser when PyYAML was built with it: every plan re-reads the config files.
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def load_yaml(stream: str | IO[str]) -> Any:
+    """``yaml.safe_load``, with libyaml's C parser when it is installed."""
+    return yaml.load(stream, _YAML_LOADER)
 
 
 def setup_logging(level: int = logging.INFO) -> None:
@@ -70,7 +78,7 @@ def load_config(filename: str) -> dict[str, Any]:
     if config_path_.exists():
         try:
             with config_path_.open() as f:
-                return yaml.safe_load(f) or {}
+                return load_yaml(f) or {}
         except Exception:
             logger.exception("Error loading config file %s", config_path_)
             return {}
