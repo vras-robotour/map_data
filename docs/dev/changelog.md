@@ -9,7 +9,7 @@
 - Docs: reworded for readability: shorter sentences, lists for list-like content, abbreviations expanded on first use, one term per concept
 - Viewer: Catppuccin Mocha theme with AA contrast and one active-button style; the topbar wraps instead of hiding the status, and narrow screens (768 px or less) show the map above a full-width sidebar
 - Viewer: the cost-grid overlay uses a colour-blind-safe viridis ramp (purple to green) with a legend; start and goal markers are blue and orange with S/G labels, mid waypoints small white dots
-- Viewer: a failed replan explains the reason in plain words under **Replan Path**
+- Viewer: a failed replan explains the reason in plain words under **Replan Path**, until the next replan or edit
 - Viewer: every dialog has an accessible name and each layer row is one tab stop; Highway Costs labels are whole and linked to their inputs; the rules editor does not soft-wrap; tracker buttons and legend entries stay on one line; the static demo shows a short status, and an empty data directory gets a hint
 - Viewer: **Export** gives each split segment its own negative way ID and a `split_of` tag, so the exported map can be uploaded and edited again and the graph planner still does not route across the split (older exports keep their `"<id>:<index>"` IDs)
 - Viewer: `/api/fetch_area` and `/api/upload_gpx` refuse an out-of-range `grid_margin`, `obstacle_radius` or `buffer_widths` (a 0 m radius or width included, it leaves the way without geometry) and unknown `buffer_widths` keys with 400; an empty JSON body counts as `{}`; `/api/create_replan` without `sub_algorithm` lets `plan_route` derive it

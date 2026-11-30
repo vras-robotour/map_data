@@ -787,6 +787,7 @@ class PlannerMode {
         this.currentReplanId = 'replan-' + Date.now();
         this.updateProcessingUI(true);
         setStatus('Replanning path...', 'text-warning');
+        showError('replan-error', ''); // a new attempt drops the last failure
 
         const allowedWays = this._allowedWays();
 
