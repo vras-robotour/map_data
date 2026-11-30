@@ -586,6 +586,43 @@ def _path_annotation(lat0, lon0, points, ann_id="ann-1"):
     }
 
 
+def test_segment_node_deletion_applies_to_that_segment_only(footway_network_mapdata):
+    """Way 1 split at 102; 101 deleted from segment 1:1 (no-op) and 103 from 1:1 (drops it)."""
+    path, lat0, lon0 = footway_network_mapdata
+    store = {
+        "split_ways": {"1": [102]},
+        "deleted_nodes": [{"way_id": "1:1", "node_id": 101}, {"way_id": "1:1", "node_id": 103}],
+    }
+    annotation_path_for(path).write_text(json.dumps(store))
+    md, _ = load_mapdata_with_annotations(path)
+    assert {w.id: w.nodes for w in md.footways_list if str(w.id).startswith("1")} == {
+        "1:0": [101, 102]
+    }
+    res = _plan_with_store(path, lat0, lon0, store, (0.0, 0.0), (100.0, 0.0))
+    assert res.length_m == pytest.approx(100.0, abs=5.0)
+    with pytest.raises(RoutePlanningError):
+        _plan_with_store(path, lat0, lon0, store, (0.0, 0.0), (200.0, 0.0))
+
+
+def test_drawn_obstacle_is_a_barrier_the_grid_planner_avoids(footway_network_mapdata):
+    """A wall drawn off the ways at x=150: the A* route across the grass goes around it."""
+    path, lat0, lon0 = footway_network_mapdata
+    corners = [(145.0, 35.0), (155.0, 35.0), (155.0, 65.0), (145.0, 65.0), (145.0, 35.0)]
+    ring = [list(_latlon(lat0, lon0, *p))[::-1] for p in corners]
+    obstacle = {"id": "ann-1", "geometry": {"type": "Polygon", "coordinates": [ring]}}
+    store = {"annotations": [obstacle]}
+    annotation_path_for(path).write_text(json.dumps(store))
+
+    md, _ = load_mapdata_with_annotations(path)
+    [wall] = [w for w in md.barriers_list if w.tags.get("barrier") == "wall"]
+    assert wall.line.geom_type == "Polygon"
+    assert wall.id < 0
+    start, goal = _latlon(lat0, lon0, 120.0, 50.0), _latlon(lat0, lon0, 180.0, 50.0)
+    res = plan_route(md, [start, goal], algorithm="astar", cell_size=1.0)
+    assert not LineString(res.utm[:, :2]).intersects(wall.line)
+    assert res.length_m > 65.0
+
+
 def test_drawn_path_joins_the_way_it_crosses(footway_network_mapdata):
     """Drawn across way 1 at (150,0), both ends 50 m away: the crossing is the junction."""
     path, lat0, lon0 = footway_network_mapdata
