@@ -220,7 +220,7 @@ Inserts a synthetic node after an existing one. Body `{"after_node_id": 111, "la
 
 ### `DELETE /api/way_node?node_id=<id>`
 
-Deletes a node from the way, or from one segment when `way_id` is a segment ID. A node added with `POST /api/way_node` is removed outright. **204**. **404**: unknown way.
+Deletes a node from the way, or from one segment when `way_id` is a segment ID. A node added with `POST /api/way_node` is removed outright; a split at it is undone as by `DELETE /api/ways/split`. **204**. **404**: unknown way.
 
 ### `PUT /api/way_node/restore?node_id=<id>`
 

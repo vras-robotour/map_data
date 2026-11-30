@@ -650,6 +650,30 @@ def test_split_undo_keeps_moves_of_other_nodes(app_client_3node, tmp_path):
     assert any(e["type"] == "move" for e in store["change_log"])
 
 
+def test_deleting_an_added_split_node_removes_the_split(app_client_3node, tmp_path):
+    client, _, filename = app_client_3node
+    url = f"/api/way_node?file={filename}&way_id=2"
+    added = client.post(url, json={"after_node_id": 201, "lat": 50.0001, "lon": 14.0001})
+    added_id = added.get_json()["id"]
+    client.post(f"/api/ways/split?file={filename}", json={"way_id": 2, "node_id": added_id})
+    client.post(f"/api/ways/split?file={filename}", json={"way_id": 2, "node_id": 202})
+    # Segments [201, A], [A', 202], [202', 203]; the last one is deleted.
+    client.delete(f"/api/ways/2:2?file={filename}", json={})
+
+    assert client.delete(f"{url}:0&node_id={added_id}").status_code == 204
+
+    store = json.loads((tmp_path / "three.annotations.json").read_text())
+    assert store["split_ways"] == {"2": [202]}
+    [detached_202] = [d["id"] for d in store["detached_nodes"] if d["node_id"] == 202]
+    assert len(store["detached_nodes"]) == 1
+    assert [d["id"] for d in store["deleted_ways"]] == ["2:1"]
+    assert not [e for e in store["change_log"] if e["type"] == "split" and e["node_id"] < 0]
+    segments = client.get(f"/api/ways/2/segments?file={filename}").get_json()["segments"]
+    assert [f["properties"]["id"] for f in segments] == ["2:0"]
+    assert [n["id"] for n in _way_nodes(client, filename, "2:0")] == [201, 202]
+    assert [n["id"] for n in _way_nodes(client, filename, "2:1")] == [detached_202, 203]
+
+
 # ── fetch_area / upload_gpx area limit ──────────────────────────────────────
 
 

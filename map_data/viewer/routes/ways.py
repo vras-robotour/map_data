@@ -620,46 +620,55 @@ def undo_way_split() -> Response:
     filename, way_id, node_id = _require_args("file", "way_id", "node_id")
     way_id_int = _int_param(way_id, "way_id")
     node_id_int = _int_param(node_id, "node_id")
+    md = load_mapdata_cached(str(_mapdata_path(filename)))
     ann_path = str(_annotation_path(filename))
     with annotation_store(ann_path) as store:
-        splits = store.get("split_ways", {})
-        if str(way_id_int) in splits:
-            old_splits = list(splits[str(way_id_int)])
-            new_splits = [nid for nid in old_splits if nid != node_id_int]
-
-            if len(new_splits) != len(old_splits):
-                splits[str(way_id_int)] = new_splits
-                if not new_splits:
-                    del splits[str(way_id_int)]
-
-                detached_id = get_detached_node_ids(store, way_id_int).get(node_id_int)
-                if detached_id is not None:
-                    store["detached_nodes"] = [
-                        d for d in store["detached_nodes"] if d["id"] != detached_id
-                    ]
-                    store["deleted_nodes"] = [
-                        d for d in store.get("deleted_nodes", []) if d["node_id"] != detached_id
-                    ]
-                overrides = store.get("node_position_overrides", {})
-                way_ov = overrides.get(str(way_id_int), {})
-                way_ov.pop(str(node_id_int), None)
-                way_ov.pop(str(detached_id), None)
-                if str(way_id_int) in overrides and not way_ov:
-                    del overrides[str(way_id_int)]
-                    _log_remove(store, "move", id=way_id_int)
-
-                path = _mapdata_path(filename)
-                md = load_mapdata_cached(str(path))
-                resolved = _resolve_way(md, store, way_id_int)
-                if resolved.way is not None:
-                    update_segment_annotations_for_split_change(
-                        store, way_id_int, resolved.way, old_splits, new_splits
-                    )
-
-        _log_remove(store, "split", way_id=way_id_int, node_id=node_id_int)
+        _remove_split(md, store, way_id_int, node_id_int)
 
     segments = _get_way_segments_geojson(filename, str(way_id_int))
     return jsonify({"segments": segments})
+
+
+def _remove_split(md: MapData, store: dict[str, Any], way_id: int, node_id: int) -> None:
+    """
+    Drop split point *node_id* of way *way_id* from *store* (its ``split`` log entry too).
+
+    Its detached copy and any deletion of that copy go, the moves of both ends
+    are discarded (with the way's ``move`` change-log entry once no moved node
+    is left), and the segment-keyed edits are renumbered for the new segments.
+    No-op but for the log entry if the way is not split at *node_id*.
+    """
+    _log_remove(store, "split", way_id=way_id, node_id=node_id)
+    splits = store.get("split_ways", {})
+    old_splits = list(splits.get(str(way_id), []))
+    new_splits = [nid for nid in old_splits if nid != node_id]
+    if len(new_splits) == len(old_splits):
+        return
+    # Resolved first: an added split node is still on the way, as the old segments need.
+    resolved = _resolve_way(md, store, way_id)
+
+    splits[str(way_id)] = new_splits
+    if not new_splits:
+        del splits[str(way_id)]
+
+    detached_id = get_detached_node_ids(store, way_id).get(node_id)
+    if detached_id is not None:
+        store["detached_nodes"] = [d for d in store["detached_nodes"] if d["id"] != detached_id]
+        store["deleted_nodes"] = [
+            d for d in store.get("deleted_nodes", []) if d["node_id"] != detached_id
+        ]
+    overrides = store.get("node_position_overrides", {})
+    way_ov = overrides.get(str(way_id), {})
+    way_ov.pop(str(node_id), None)
+    way_ov.pop(str(detached_id), None)
+    if str(way_id) in overrides and not way_ov:
+        del overrides[str(way_id)]
+        _log_remove(store, "move", id=way_id)
+
+    if resolved.way is not None:
+        update_segment_annotations_for_split_change(
+            store, way_id, resolved.way, old_splits, new_splits
+        )
 
 
 @bp.route("/api/ways/<way_id>/hide", methods=["PUT"])
@@ -791,7 +800,8 @@ def delete_way_node() -> Response:
 
     Query: ``file``, ``way_id``, ``node_id``. A node added by
     `add_way_node` is removed from ``added_nodes`` together with its
-    move. Any other node, including a detached split end, is recorded in
+    move, and its split point is dropped as by `undo_way_split`. Any
+    other node, including a detached split end, is recorded in
     ``store["deleted_nodes"]`` under the given ``way_id``, so a segment ID
     deletes it from that segment only. Returns 204; 400 if a parameter is
     missing or invalid or the way is a ``MultiPolygon``; 404 if the way is unknown.
@@ -814,6 +824,7 @@ def delete_way_node() -> Response:
             (a for a in added if a.get("way_id") == way_id_int and a.get("id") == node_id), None
         )
         if removed is not None:
+            _remove_split(md, store, way_id_int, node_id)
             added.remove(removed)
             # Nodes added after this one would lose their anchor and vanish.
             for a in added:
