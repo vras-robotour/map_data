@@ -912,6 +912,8 @@ class TestOSMCloudParameterCallback:
             {"highway_types": ["foo"]},
             {"highway_types": []},
             {"highway_types": None},
+            # the map has no roads
+            {"highway_types": ["road"]},
             # an unknown one zeroes every cost
             {"neighbor_cost": "cubic"},
         ],

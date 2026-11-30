@@ -14,7 +14,7 @@
 - Viewer: **Export** gives each split segment its own negative way ID and a `split_of` tag, so the exported map can be uploaded and edited again and the graph planner still does not route across the split (older exports keep their `"<id>:<index>"` IDs)
 - Viewer: `/api/fetch_area` and `/api/upload_gpx` refuse an out-of-range `grid_margin`, `obstacle_radius` or `buffer_widths` (a 0 m radius or width included, it leaves the way without geometry) and unknown `buffer_widths` keys with 400; an empty JSON body counts as `{}`; `/api/create_replan` without `sub_algorithm` lets `plan_route` derive it
 - Viewer: GPX files name their creator "MapData Planner" like the Python side; `create_gpx_track` drops its unused `creator_name` parameter
-- `route_planner`: `ros2 param set` refuses planner values every goal would fail with (unknown algorithm or way type, non-positive `cell_size`, ...); `osm_cloud` refuses a `highway_types` with neither `footway` nor `road` and an unknown `neighbor_cost`
+- `route_planner`: `ros2 param set` refuses planner values every goal would fail with (unknown algorithm or way type, non-positive `cell_size`, ...); `osm_cloud` refuses a `highway_types` that selects no way of the map and an unknown `neighbor_cost`
 - `osm_cloud.launch.py` declares and forwards `use_sim_time`
 - `map_data_info` labels its count "drawn annotations"
 - Docs: AA contrast for the light theme's syntax highlighting, links and footer; identifiers in table cells no longer break mid-word

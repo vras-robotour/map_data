@@ -181,7 +181,8 @@ rejected (`SetParametersResult(successful=False)`).
 `ros2 param set` applies these parameters at runtime: `max_path_dist`, `neighbor_cost`,
 `highway_types`, `grid_res`, `grid_min`, `grid_max` and `publish_intersections`. Each change
 rebuilds and re-publishes the grid. A change that would make the grid's bounding box larger than
-1e8 cells, a `highway_types` with neither `footway` nor `road`, or a `neighbor_cost` other than
+1e8 cells, a `highway_types` that selects no way of the map (neither `footway` nor `road`, or
+only types the map has no ways of), or a `neighbor_cost` other than
 `linear`, `quadratic` or `zero` is refused.
 
 All other parameters are read at startup. Setting one is refused with `<name> is read at startup;

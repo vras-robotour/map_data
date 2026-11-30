@@ -468,13 +468,16 @@ class OSMCloud(Node):
         for name in ("grid_min", "grid_max"):
             if name in values and len(values[name]) != 2:
                 return f"{name} must have 2 values (x, y), got {len(values[name])}"
-        # No known way type would latch an empty grid over the good one.
-        types = values.get("highway_types", DEFAULT_HIGHWAY_TYPES) or ()
-        if not any(t in HIGHWAY_TYPE_KEYS for t in types):
-            return (
-                f"highway_types must name {' and/or '.join(HIGHWAY_TYPE_KEYS)}, "
-                f"got {values['highway_types']}"
-            )
+        # Types without a way in the map (unknown ones included) would latch an empty
+        # grid over the good one.
+        if "highway_types" in values:
+            ways = self.map_data.get_ways()
+            types = [t for t in values["highway_types"] or () if t in HIGHWAY_TYPE_KEYS]
+            if not any(ways.get(HIGHWAY_TYPE_KEYS[t]) for t in types):
+                return (
+                    f"highway_types must name {' and/or '.join(HIGHWAY_TYPE_KEYS)} with ways "
+                    f"in the map, got {values['highway_types']}"
+                )
         if "neighbor_cost" in values and values["neighbor_cost"] not in NEIGHBOR_COSTS:
             return f"neighbor_cost must be one of {NEIGHBOR_COSTS}, got {values['neighbor_cost']!r}"
         # Only a change to the grid's size is capped: the bounds the node already runs with
