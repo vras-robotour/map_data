@@ -64,7 +64,7 @@ A merged relation ring has the ID `-(relation_id * 1000 + k)` for the k-th chain
 
 ### Export
 
-The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same schema with every annotation applied (`apply_store`); a split segment becomes a way of its own with the next free negative ID, so the export can be uploaded and edited again. **GeoJSON** downloads the same merged map as `<stem>.geojson`, a `FeatureCollection` (`mapdata_to_geojson` in `map_data/viewer/helpers.py`) for QGIS or geojson.io. Nothing is written to the data directory.
+The viewer's **Export** button downloads `<stem>.exported.mapdata`: the same schema with every annotation applied (`apply_store`); a split segment becomes a way of its own with the next free negative ID and a `split_of` tag holding the original way ID, so the export can be uploaded and edited again. The graph planner joins loose ends of other negative-ID ways (drawn paths) to nearby edges, but not of `split_of` ways, so the split stays a split. **GeoJSON** downloads the same merged map as `<stem>.geojson`, a `FeatureCollection` (`mapdata_to_geojson` in `map_data/viewer/helpers.py`) for QGIS or geojson.io. Nothing is written to the data directory.
 
 ---
 

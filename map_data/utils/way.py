@@ -22,6 +22,11 @@ FOOTWAY_VALUES = frozenset(
 #: `map_data.map_data.MapData.apply_traversability`.
 NON_ROUTABLE_HIGHWAY_VALUES = frozenset({"steps"})
 
+#: Tag of a split segment that an exported map gave a negative way ID of its own; the
+#: value is the original way ID. The graph planner splices loose ends of negative-ID
+#: ways (drawn paths) onto nearby edges, but not of these: the split stays a split.
+SPLIT_OF_TAG = "split_of"
+
 
 @dataclass
 class Way:

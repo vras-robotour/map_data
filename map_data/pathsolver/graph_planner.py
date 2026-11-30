@@ -16,7 +16,7 @@ from map_data.pathsolver.astar import astar_search
 from map_data.pathsolver.walkable_area import ENTRY_TOLERANCE, WalkableArea
 from map_data.pathsolver.way_cost import DEFAULT_HIGHWAY_TYPES, load_cost_tables, way_cost
 from map_data.traversability import TraversabilityRules, load_traversability
-from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES, Way
+from map_data.utils.way import NON_ROUTABLE_HIGHWAY_VALUES, SPLIT_OF_TAG, Way
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +165,7 @@ class GraphPlanner:
             if tree:
                 for way in self._allowed_ways:
                     # Only annotations (negative int ids) are spliced, not OSM or split ways.
-                    if not isinstance(way.id, int) or way.id >= 0:
+                    if not isinstance(way.id, int) or way.id >= 0 or SPLIT_OF_TAG in way.tags:
                         continue
                     if not way.nodes:
                         continue

@@ -112,7 +112,7 @@ Saves an uploaded `.mapdata` file (`multipart/form-data`, field `file`) under th
 
 ### `GET /api/export?file=<name>`
 
-Downloads `<stem>.exported.mapdata`: the map with every annotation applied, as `.mapdata` JSON. Each split segment becomes a way of its own with the next free negative ID, so the export can be uploaded and edited again. Nothing is written to the data directory.
+Downloads `<stem>.exported.mapdata`: the map with every annotation applied, as `.mapdata` JSON. Each split segment becomes a way of its own with the next free negative ID and a `split_of` tag holding the original way ID, so the export can be uploaded and edited again, and the graph planner still does not route across the split. Nothing is written to the data directory.
 
 ### `GET /api/export/geojson?file=<name>`
 

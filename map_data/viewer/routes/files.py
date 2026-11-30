@@ -32,6 +32,7 @@ from map_data.annotations import apply_way_and_tag_edits
 from map_data.edits import load_annotations
 from map_data.map_data import MapData
 from map_data.utils.serialization import map_data_to_dict
+from map_data.utils.way import SPLIT_OF_TAG
 
 from ..cache import load_mapdata_cached, mapdata_geojson_cached
 from ..helpers import mapdata_to_geojson
@@ -600,8 +601,9 @@ def export_mapdata() -> Response:
     Download a mapdata file with all its edits applied as ``<stem>.exported.mapdata``.
 
     Query: ``file``. A split segment (``"<id>:<index>"``) is a way of its own
-    there, with the next free negative ID, so the viewer can edit it once the
-    export is uploaded. Nothing is written to the data directory. 400 if
+    there, with the next free negative ID and a ``split_of`` tag
+    holding the original way ID, so the viewer can edit it once the export is
+    uploaded. Nothing is written to the data directory. 400 if
     ``file`` is missing, 404 if the file doesn't exist.
     """
     filename = _require_args("file")
@@ -617,6 +619,8 @@ def export_mapdata() -> Response:
     next_id = min([0, *(int(str(w["id"]).split(":")[0]) for w in ways)]) - 1
     for w in ways:
         if ":" in str(w["id"]):
+            # A re-split segment keeps the tag of the export it came from.
+            w["tags"] = {SPLIT_OF_TAG: str(w["id"]).split(":")[0], **w["tags"]}
             w["id"], next_id = next_id, next_id - 1
 
     base = Path(filename).stem

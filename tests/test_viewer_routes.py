@@ -1884,6 +1884,26 @@ def test_an_exported_split_way_stays_editable_after_a_reupload(app_client_3node)
     assert sorted(map(str, way_ids)) == sorted([str(segments[(201, 202)]), f"{seg}:1"])
 
 
+def test_an_exported_split_stays_a_split_for_the_graph_planner(app_client_3node):
+    """The renumbered segments are not drawn paths whose loose ends get spliced on."""
+    client, _, filename = app_client_3node
+    _split_at_202(client, filename)
+    exported = client.get(f"/api/export?file={filename}").data
+    assert {w["tags"].get("split_of") for w in json.loads(exported)["footways"]} == {"2"}
+    resp = client.post(
+        "/api/upload_mapdata",
+        data={"file": (io.BytesIO(exported), "re.mapdata")},
+        content_type="multipart/form-data",
+    )
+    re_file = resp.get_json()["filename"]
+
+    ends = [[n["lat"], n["lon"]] for n in _way_nodes(client, filename, 2)[::2]]
+    for f in (filename, re_file):
+        body = {"points": ends, "file": f, "algorithm": "graph"}
+        data = client.post("/api/create_replan", json=body).get_json()
+        assert (data["retrieveNum"], data.get("reason")) == (1, "unreachable"), f
+
+
 def test_export_renumbers_only_split_segments(app_client_3node):
     """An older map's string way ID (a merged relation chain) is not a split segment."""
     client, tmp_path, filename = app_client_3node
